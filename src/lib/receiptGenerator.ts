@@ -682,11 +682,10 @@ export async function generateReceiptPng(
     : 36;
 
   const hasPaymentQr = Boolean(paymentQr?.url);
-  const paymentQrHeight = hasPaymentQr ? 88 : 0;
 
   const topPad = toothH + 16;
   const headerHeight = 42;
-  const metaHeight = 64;
+  const metaHeight = 66;
   const openingBalHeight = 30;
   const tableHeaderHeight = 22;
   const tableSpacing = 8;
@@ -704,7 +703,6 @@ export async function generateReceiptPng(
     + tableSpacing 
     + totalsHeight 
     + balanceHeight 
-    + paymentQrHeight
     + barcodeHeight 
     + bottomPad;
 
@@ -783,7 +781,8 @@ export async function generateReceiptPng(
   ctx.font = fontStack(8.5, 'normal');
   ctx.fillText(`${dateStr} · ${timeStr}`, width - padX, curY + 10);
 
-  const displayCustName = customerName.length > 24 ? customerName.slice(0, 22) + '..' : customerName;
+  const nameCharLimit = hasPaymentQr ? 19 : 24;
+  const displayCustName = customerName.length > nameCharLimit ? customerName.slice(0, nameCharLimit - 2) + '..' : customerName;
   ctx.textAlign = 'left';
   ctx.font = fontStack(8.5, '600');
   ctx.fillStyle = colors.textMuted;
@@ -811,7 +810,20 @@ export async function generateReceiptPng(
     curY + 56
   );
 
-  curY += 66;
+  // Payment QR tucked cleanly into top-right metadata space (zero explanations)
+  if (hasPaymentQr && paymentQr?.url) {
+    const topQrSize = 46;
+    drawPaymentQrBox(ctx, paymentQr.url, width - padX - topQrSize, curY + 17, topQrSize, {
+      padding: 3.5,
+      radius: 7,
+      bgColor: '#FFFFFF',
+      fgColor: '#0D0D0E',
+      pupilColor: '#8E929B',
+      borderColor: isDark ? '#27272A' : '#E2E8F0',
+    });
+  }
+
+  curY += 68;
   drawHairline(curY, colors.hairline, 0.75);
   curY += 8;
 
@@ -1014,48 +1026,6 @@ export async function generateReceiptPng(
   curY += 52;
   drawHairline(curY, colors.hairline, 0.75);
   curY += 10;
-
-  // 7B. COMPACT QUICK-PAYBACK PAYMENT QR STRIP (matches Dark Mode visual QR in both modes)
-  if (hasPaymentQr && paymentQr?.url) {
-    const qrBoxSize = 66;
-    const qrBoxX = width - padX - qrBoxSize;
-    const qrBoxY = curY + 4;
-    const textMaxW = contentWidth - qrBoxSize - 14;
-
-    ctx.textAlign = 'left';
-    ctx.font = fontStack(8.5, '600');
-    ctx.fillStyle = colors.textValue;
-    ctx.fillText(lang === 'bn' ? 'দ্রুত পরিশোধের QR' : 'QUICK PAYBACK', padX, curY + 18);
-
-    ctx.font = fontStack(7.75, 'normal');
-    ctx.fillStyle = colors.textMuted;
-    const hintText = lang === 'bn'
-      ? 'পেমেন্ট তথ্য দেখতে ক্যামেরায় স্ক্যান করুন'
-      : 'Scan QR to view MFS or bank details';
-    const hintLines = wrapCanvasLines(ctx, hintText, textMaxW).slice(0, 2);
-    hintLines.forEach((line, idx) => {
-      ctx.fillText(line, padX, curY + 33 + idx * 12);
-    });
-
-    if (paymentQr.qrId) {
-      ctx.font = fontStack(7.5, '500');
-      ctx.fillStyle = colors.textSubtle;
-      ctx.fillText(`QR ID: ${paymentQr.qrId}`, padX, curY + 62);
-    }
-
-    drawPaymentQrBox(ctx, paymentQr.url, qrBoxX, qrBoxY, qrBoxSize, {
-      padding: 5,
-      radius: 9,
-      bgColor: '#FFFFFF',
-      fgColor: '#0D0D0E',
-      pupilColor: '#8E929B',
-      borderColor: isDark ? '#27272A' : '#E2E8F0',
-    });
-
-    curY += 78;
-    drawHairline(curY, colors.hairline, 0.75);
-    curY += 10;
-  }
 
   // 8. BARCODE STRIP (Clean monochrome footer)
   ctx.save();
@@ -1323,8 +1293,9 @@ export async function generateCreditCardStatementPdf(
     const afterW = after ? pCtx.measureText(after).width : 0;
     pCtx.font = takaFont;
     const takaW = pCtx.measureText('৳').width;
+    const takaGap = after ? Math.max(2.2, size * 0.24) : 0;
 
-    const totalW = beforeW + takaW + afterW;
+    const totalW = beforeW + takaW + takaGap + afterW;
     let curX = align === 'right' ? x - totalW : x;
 
     pCtx.textAlign = 'left';
@@ -1334,12 +1305,9 @@ export async function generateCreditCardStatementPdf(
       curX += beforeW;
     }
 
-    const prevAlpha = pCtx.globalAlpha;
-    pCtx.globalAlpha = prevAlpha * 0.56;
     pCtx.font = takaFont;
     pCtx.fillText('৳', curX, y);
-    pCtx.globalAlpha = prevAlpha;
-    curX += takaW;
+    curX += takaW + takaGap;
 
     if (after) {
       pCtx.font = mainFont;
@@ -1476,12 +1444,27 @@ export async function generateCreditCardStatementPdf(
     ctx.font = fontMono(10, '500');
     ctx.fillText(`${startDateNumStr} — ${endDateNumStr}`, padX, 149);
 
-    // 2. Top Right: Original Vector CLYDE Wordmark + Barcode + Unique Biller ID
+    // 2. Top Right: Original Vector CLYDE Wordmark + Payment QR (top-right corner) + Barcode
     drawClydeWordmark(ctx, rightX, 53.5, 13.5, inkPrimary, true);
 
-    const barcodeW = 118;
+    let qrDrawn = false;
+    const qrSize = 54;
+    const qrX = rightX - qrSize;
+    if (paymentQr?.url) {
+      qrDrawn = drawPaymentQrBox(ctx, paymentQr.url, qrX, 74, qrSize, {
+        padding: 4.5,
+        radius: 8,
+        bgColor: '#FFFFFF',
+        fgColor: '#0D0D0E',
+        pupilColor: '#8E929B',
+        borderColor: '#E4E4E7',
+      });
+    }
+
+    const barcodeRightX = qrDrawn ? qrX - 14 : rightX;
+    const barcodeW = qrDrawn ? 112 : 118;
     const barcodeH = 20;
-    const barcodeX = rightX - barcodeW;
+    const barcodeX = barcodeRightX - barcodeW;
     const barcodeY = 82;
     drawBarcode(ctx, barcodeX, barcodeY, barcodeW, barcodeH, uniqueBillerId);
 
@@ -1490,7 +1473,7 @@ export async function generateCreditCardStatementPdf(
     ctx.textAlign = 'right';
     ctx.font = fontMono(8, 'normal');
     ctx.fillStyle = inkMuted;
-    ctx.fillText(uniqueBillerId, rightX, barcodeY + barcodeH + 12);
+    ctx.fillText(uniqueBillerId, barcodeRightX, barcodeY + barcodeH + 12);
     ctx.restore();
 
     drawRule(ctx, 166, hairline, 0.75);
@@ -1686,67 +1669,6 @@ export async function generateCreditCardStatementPdf(
     drawPdfAmount(ctx, `${currencySymbol}${safeFormatNumber(statementBalance, lang)}`, colTotalX, curY, 'right', 10.25, 'bold');
 
     drawRule(ctx, curY + 10, hairline, 0.75);
-    curY += 24;
-  }
-
-  // Quick Payback QR strip placed cleanly after statement totals/empty notice
-  if (paymentQr?.url) {
-    if (curY + 94 > pageH - 84) {
-      ctx = createPageCanvas();
-      drawPageHeader(ctx);
-      curY = 192;
-    }
-
-    const qrBoxSize = 70;
-    const qrY = curY + 6;
-    const qrOk = drawPaymentQrBox(ctx, paymentQr.url, padX, qrY, qrBoxSize, {
-      padding: 6,
-      radius: 10,
-      bgColor: '#FFFFFF',
-      fgColor: '#0D0D0E',
-      pupilColor: '#8E929B',
-      borderColor: '#E4E4E7',
-    });
-
-    if (qrOk) {
-      const textX = padX + qrBoxSize + 16;
-      const textMaxW = rightX - textX;
-
-      ctx.save();
-      setTracking(ctx, '0.8px');
-      ctx.textAlign = 'left';
-      ctx.font = fontMono(8, '600');
-      ctx.fillStyle = inkMuted;
-      ctx.fillText(lang === 'bn' ? 'দ্রুত পরিশোধের QR' : 'QUICK PAYBACK', textX, qrY + 14);
-      ctx.restore();
-
-      ctx.textAlign = 'left';
-      ctx.font = fontSans(11, '600');
-      ctx.fillStyle = inkPrimary;
-      ctx.fillText(
-        lang === 'bn' ? 'দ্রুত পরিশোধ করতে QR কোড স্ক্যান করুন' : 'Scan QR to view payment channels & settle faster',
-        textX,
-        qrY + 31
-      );
-
-      ctx.font = fontSans(9, 'normal');
-      ctx.fillStyle = inkSecondary;
-      const sub = lang === 'bn'
-        ? 'যেকোনো ক্যামেরা দিয়ে স্ক্যান করলে মোবাইল ব্যাংকিং ও ব্যাংক অ্যাকাউন্ট নম্বর দেখা যাবে।'
-        : 'Point your phone camera here to view and copy MFS or bank account details directly.';
-      const subLines = wrapCanvasLines(ctx, sub, textMaxW).slice(0, 2);
-      subLines.forEach((line, idx) => {
-        ctx.fillText(line, textX, qrY + 46 + idx * 12);
-      });
-
-      if (paymentQr.qrId) {
-        ctx.font = fontMono(8, '500');
-        ctx.fillStyle = inkMuted;
-        ctx.fillText(`QR ID: ${paymentQr.qrId}`, textX, qrY + 68);
-      }
-
-      drawRule(ctx, qrY + qrBoxSize + 12, hairline, 0.75);
-    }
   }
 
   // Stamp footer and disclaimer on all pages

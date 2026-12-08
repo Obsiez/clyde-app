@@ -669,7 +669,7 @@ const Dashboard = React.memo(function Dashboard({
           </span>
         </div>
 
-        <div className="horizontal-snap-strip flex md:grid md:grid-cols-3 gap-3.5 snap-x snap-proximity hide-scrollbar">
+        <div className="horizontal-snap-strip flex md:grid md:grid-cols-3 gap-3.5 snap-x snap-mandatory hide-scrollbar">
           {/* Card 1: Collected Today */}
           <StaggerReveal index={0} staggerMs={45} className="w-[82%] sm:w-[48%] md:w-full snap-start shrink-0">
             <SpotlightCard className="h-full surface-glass rounded-[26px] p-5 flex flex-col justify-between gap-3.5 relative overflow-hidden">
@@ -832,7 +832,7 @@ const Dashboard = React.memo(function Dashboard({
             {lang === 'bn' ? 'শীর্ষ বকেয়া অ্যাকাউন্ট' : 'Priority Receivables'}
           </span>
 
-          <div className="horizontal-snap-strip flex md:grid md:grid-cols-3 gap-3.5 snap-x snap-proximity hide-scrollbar">
+          <div className="horizontal-snap-strip flex md:grid md:grid-cols-3 gap-3.5 snap-x snap-mandatory hide-scrollbar">
             {stats.topDebtors.slice(0, 3).map((debtor, idx) => {
               const initial = debtor.name.trim().charAt(0).toUpperCase() || 'C';
               return (

@@ -698,9 +698,9 @@ function QuickEntryModalInner({
                       setPaymentQuickFillIntent(null);
                       setAmountInput('');
                     }}
-                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium leading-none transition-all cursor-pointer shrink-0 ${
+                    className={`px-1 py-0.5 text-[11px] font-medium leading-none transition-opacity duration-150 cursor-pointer shrink-0 ${
                       amountInput
-                        ? 'opacity-100 bg-rose-500/10 hover:bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                        ? 'opacity-100 text-rose-500 hover:text-rose-600 dark:text-rose-400 dark:hover:text-rose-300'
                         : 'opacity-0 pointer-events-none text-transparent'
                     }`}
                   >
@@ -1143,7 +1143,7 @@ function QuickEntryModalInner({
             </div>
 
             {/* Sticky Bottom Confirm */}
-            <div className="px-5 sm:px-6 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-5 border-t border-slate-900/[0.06] dark:border-white/[0.06] bg-white/45 dark:bg-black/25 shrink-0">
+            <div className="px-5 sm:px-6 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-5 border-t border-slate-900/[0.06] dark:border-white/[0.06] bg-white/60 dark:bg-[#111214]/55 backdrop-blur-md shrink-0">
               {errorMsg && (
                 <div className="p-3 mb-3 bg-rose-500/10 rounded-2xl text-rose-600 dark:text-rose-400 font-medium text-xs flex items-start gap-2">
                   <SolarIcon icon={DangerTriangleIcon} className="w-4 h-4 shrink-0 mt-0.5" />
@@ -1155,10 +1155,10 @@ function QuickEntryModalInner({
                 ref={submitBtnRef}
                 type="submit"
                 disabled={isSubmitting}
-                className={`w-full py-3.5 rounded-full font-semibold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer select-none touch-press text-white shadow-sm ${
+                className={`w-full py-3.5 rounded-full font-semibold text-sm flex items-center justify-center gap-2 transition-[background-color,box-shadow,border-color,opacity,filter] duration-200 cursor-pointer select-none active:brightness-95 text-white backdrop-blur-md backdrop-saturate-150 border ${
                   type === 'due'
-                    ? 'bg-rose-600 hover:bg-rose-700'
-                    : 'bg-emerald-600 hover:bg-emerald-700'
+                    ? 'bg-rose-600/86 hover:bg-rose-600/94 dark:bg-rose-500/78 dark:hover:bg-rose-500/88 border-white/25 dark:border-rose-300/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_10px_24px_-8px_rgba(225,29,72,0.42)]'
+                    : 'bg-emerald-600/86 hover:bg-emerald-600/94 dark:bg-emerald-500/78 dark:hover:bg-emerald-500/88 border-white/25 dark:border-emerald-300/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_10px_24px_-8px_rgba(5,150,105,0.40)]'
                 } ${
                   isSubmitting ? 'opacity-70 cursor-not-allowed' : ''
                 }`}

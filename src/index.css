@@ -1265,8 +1265,8 @@ button, a, input, select, textarea {
   -webkit-overflow-scrolling: touch;
 }
 
-.horizontal-snap-strip.md\:grid {
-  @media (min-width: 768px) {
+@media (min-width: 768px) {
+  .horizontal-snap-strip.md\:grid {
     overflow: visible;
     padding: 0;
     margin: 0;
@@ -1341,7 +1341,7 @@ button, a, input, select, textarea {
 
 .motion-stagger-item {
   opacity: 0;
-  transform: translate3d(0, 10px, 0) scale(0.99);
+  transform: translate3d(0, 10px, 0);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   transition:
@@ -1355,7 +1355,7 @@ button, a, input, select, textarea {
 
 .motion-stagger-item.is-visible {
   opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
+  transform: translate3d(0, 0, 0);
   will-change: auto;
 }
 
