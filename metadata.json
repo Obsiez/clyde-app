@@ -1,0 +1,10 @@
+{
+  "name": "CLYDE — Minimalist Business Ledger",
+  "description": "CLYDE is a minimalist, offline-ready business ledger and credit-management workspace engineered for international freelancers and SMEs. Track client receivables, automate reminders, and sync across devices.",
+  "requestFramePermissions": [
+    "notifications"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,13 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+desktop.ini
+Thumbs.db
+*.log
+.env*
+!.env.example
+.aistudio/
+public/assets/aistudio/
+*.patch
