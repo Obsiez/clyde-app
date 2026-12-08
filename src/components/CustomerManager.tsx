@@ -79,10 +79,8 @@ import TransactionDatePicker, {
 } from './TransactionDatePicker';
 import { auth  } from '../firebase';
 import {
-  buildPaymentStashUrl,
   fetchPaymentStashForViewer,
   formatPaymentDetailsForMessage,
-  getDefaultPaymentStash,
   loadLocalPaymentStash,
 } from '../lib/paymentStash';
 
@@ -1844,13 +1842,6 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
     });
 
     try {
-      const activeUid = auth.currentUser?.uid || (typeof localStorage !== 'undefined' && localStorage.getItem('local_guest_session') === 'true' ? 'local-guest-session' : '');
-      const resolvedStash = ownerPaymentDetails
-        || (activeUid ? loadLocalPaymentStash(activeUid) || getDefaultPaymentStash(activeUid, 'CLYDE Owner', null) : null);
-      const paymentQrOpt = resolvedStash
-        ? { url: buildPaymentStashUrl(resolvedStash, true), qrId: resolvedStash.qrId }
-        : null;
-
       if (isStatementPdf) {
         const statementTxs =
           statementType === 'unbilled'
@@ -1861,8 +1852,7 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
           statementTxs,
           creditCardCycleData,
           lang,
-          statementType,
-          paymentQrOpt
+          statementType
         );
         setReceiptResult(result);
       } else {
@@ -1873,8 +1863,7 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
           selectedCustomer,
           selectedCustomerAllTransactions,
           lang,
-          currentTheme,
-          paymentQrOpt
+          currentTheme
         );
         setReceiptResult(result);
       }

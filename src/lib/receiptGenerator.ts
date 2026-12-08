@@ -1,7 +1,6 @@
 import React from 'react';
 import { renderToStaticMarkup  } from 'react-dom/server';
 import { jsPDF  } from 'jspdf';
-import QRCode from 'qrcode';
 import { Customer, Transaction  } from '../types';
 import { Language, formatNumber  } from './translations';
 import { getCurrencySymbol  } from './currency';
@@ -11,11 +10,6 @@ import {
   CLYDE_WORDMARK_VIEWBOX,
   CLYDE_WORDMARK_PATHS,
 } from '../components/ClydeLogo';
-
-export interface ReceiptPaymentQrOptions {
-  url: string;
-  qrId?: string;
-}
 
 function wrapCanvasLines(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
   const clean = text.trim();
@@ -34,113 +28,6 @@ function wrapCanvasLines(ctx: CanvasRenderingContext2D, text: string, maxW: numb
   }
   if (current) lines.push(current);
   return lines.slice(0, 2);
-}
-
-function drawRoundedRectPath(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number
-) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-  ctx.lineTo(x + w, y + h - r);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  ctx.lineTo(x + r, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
-}
-
-function drawPaymentQrBox(
-  ctx: CanvasRenderingContext2D,
-  url: string,
-  boxX: number,
-  boxY: number,
-  boxSize: number,
-  options?: {
-    padding?: number;
-    radius?: number;
-    bgColor?: string;
-    fgColor?: string;
-    pupilColor?: string;
-    borderColor?: string;
-  }
-): boolean {
-  try {
-    let qr;
-    try {
-      qr = QRCode.create(url, { errorCorrectionLevel: 'M' });
-    } catch {
-      qr = QRCode.create(url, { errorCorrectionLevel: 'L' });
-    }
-    const size = qr.modules.size;
-    const pad = options?.padding ?? 6;
-    const radius = options?.radius ?? 10;
-    const bgColor = options?.bgColor ?? '#FFFFFF';
-    const fgColor = options?.fgColor ?? '#0D0D0E';
-    const pupilColor = options?.pupilColor ?? '#8E929B';
-
-    ctx.save();
-    drawRoundedRectPath(ctx, boxX, boxY, boxSize, boxSize, radius);
-    ctx.fillStyle = bgColor;
-    ctx.fill();
-    if (options?.borderColor) {
-      ctx.lineWidth = 0.85;
-      ctx.strokeStyle = options.borderColor;
-      ctx.stroke();
-    }
-
-    const qrInner = boxSize - pad * 2;
-    const mod = qrInner / size;
-    const ox = boxX + pad;
-    const oy = boxY + pad;
-    const isFinder = (r: number, c: number) =>
-      (r < 7 && c < 7) ||
-      (r < 7 && c >= size - 7) ||
-      (r >= size - 7 && c < 7);
-
-    ctx.fillStyle = fgColor;
-    for (let r = 0; r < size; r++) {
-      for (let c = 0; c < size; c++) {
-        if (isFinder(r, c)) continue;
-        if (qr.modules.get(r, c)) {
-          const cx = ox + (c + 0.5) * mod;
-          const cy = oy + (r + 0.5) * mod;
-          ctx.beginPath();
-          ctx.arc(cx, cy, mod * 0.42, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-    }
-
-    const drawFinder = (r0: number, c0: number) => {
-      const fx = ox + c0 * mod;
-      const fy = oy + r0 * mod;
-      const fs = 7 * mod;
-      drawRoundedRectPath(ctx, fx + mod * 0.45, fy + mod * 0.45, fs - mod * 0.9, fs - mod * 0.9, mod * 1.85);
-      ctx.strokeStyle = fgColor;
-      ctx.lineWidth = mod * 0.92;
-      ctx.stroke();
-
-      drawRoundedRectPath(ctx, fx + mod * 2, fy + mod * 2, 3 * mod, 3 * mod, mod * 1.15);
-      ctx.fillStyle = pupilColor;
-      ctx.fill();
-    };
-
-    drawFinder(0, 0);
-    drawFinder(0, size - 7);
-    drawFinder(size - 7, 0);
-    ctx.restore();
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 let cachedMarkPaths: Path2D[] | null = null;
@@ -516,8 +403,7 @@ export async function generateReceiptPng(
   customer: Customer,
   transactions: Transaction[] = [],
   lang: Language = 'en',
-  theme?: 'light' | 'dark',
-  paymentQr?: ReceiptPaymentQrOptions | null
+  theme?: 'light' | 'dark'
 ): Promise<ReceiptImageResult> {
   await ensureReceiptFontsLoaded();
 
@@ -681,11 +567,9 @@ export async function generateReceiptPng(
     ? displayTxs.reduce((acc, tx, idx) => acc + getRowHeight(tx, idx), 0)
     : 36;
 
-  const hasPaymentQr = Boolean(paymentQr?.url);
-
   const topPad = toothH + 16;
   const headerHeight = 42;
-  const metaHeight = 66;
+  const metaHeight = 64;
   const openingBalHeight = 30;
   const tableHeaderHeight = 22;
   const tableSpacing = 8;
@@ -781,8 +665,7 @@ export async function generateReceiptPng(
   ctx.font = fontStack(8.5, 'normal');
   ctx.fillText(`${dateStr} · ${timeStr}`, width - padX, curY + 10);
 
-  const nameCharLimit = hasPaymentQr ? 19 : 24;
-  const displayCustName = customerName.length > nameCharLimit ? customerName.slice(0, nameCharLimit - 2) + '..' : customerName;
+  const displayCustName = customerName.length > 24 ? customerName.slice(0, 22) + '..' : customerName;
   ctx.textAlign = 'left';
   ctx.font = fontStack(8.5, '600');
   ctx.fillStyle = colors.textMuted;
@@ -810,20 +693,7 @@ export async function generateReceiptPng(
     curY + 56
   );
 
-  // Payment QR tucked cleanly into top-right metadata space (zero explanations)
-  if (hasPaymentQr && paymentQr?.url) {
-    const topQrSize = 46;
-    drawPaymentQrBox(ctx, paymentQr.url, width - padX - topQrSize, curY + 17, topQrSize, {
-      padding: 3.5,
-      radius: 7,
-      bgColor: '#FFFFFF',
-      fgColor: '#0D0D0E',
-      pupilColor: '#8E929B',
-      borderColor: isDark ? '#27272A' : '#E2E8F0',
-    });
-  }
-
-  curY += 68;
+  curY += 66;
   drawHairline(curY, colors.hairline, 0.75);
   curY += 8;
 
@@ -1148,8 +1018,7 @@ export async function generateCreditCardStatementPdf(
   statementTransactions: Transaction[] = [],
   meta?: CreditCardStatementMeta | null,
   lang: Language = 'en',
-  statementType: 'billed' | 'unbilled' = 'billed',
-  paymentQr?: ReceiptPaymentQrOptions | null
+  statementType: 'billed' | 'unbilled' = 'billed'
 ): Promise<CreditCardStatementPdfResult> {
   await ensureReceiptFontsLoaded();
 
@@ -1444,27 +1313,12 @@ export async function generateCreditCardStatementPdf(
     ctx.font = fontMono(10, '500');
     ctx.fillText(`${startDateNumStr} — ${endDateNumStr}`, padX, 149);
 
-    // 2. Top Right: Original Vector CLYDE Wordmark + Payment QR (top-right corner) + Barcode
+    // 2. Top Right: Original Vector CLYDE Wordmark + Barcode + Unique Biller ID
     drawClydeWordmark(ctx, rightX, 53.5, 13.5, inkPrimary, true);
 
-    let qrDrawn = false;
-    const qrSize = 54;
-    const qrX = rightX - qrSize;
-    if (paymentQr?.url) {
-      qrDrawn = drawPaymentQrBox(ctx, paymentQr.url, qrX, 74, qrSize, {
-        padding: 4.5,
-        radius: 8,
-        bgColor: '#FFFFFF',
-        fgColor: '#0D0D0E',
-        pupilColor: '#8E929B',
-        borderColor: '#E4E4E7',
-      });
-    }
-
-    const barcodeRightX = qrDrawn ? qrX - 14 : rightX;
-    const barcodeW = qrDrawn ? 112 : 118;
+    const barcodeW = 118;
     const barcodeH = 20;
-    const barcodeX = barcodeRightX - barcodeW;
+    const barcodeX = rightX - barcodeW;
     const barcodeY = 82;
     drawBarcode(ctx, barcodeX, barcodeY, barcodeW, barcodeH, uniqueBillerId);
 
@@ -1473,7 +1327,7 @@ export async function generateCreditCardStatementPdf(
     ctx.textAlign = 'right';
     ctx.font = fontMono(8, 'normal');
     ctx.fillStyle = inkMuted;
-    ctx.fillText(uniqueBillerId, barcodeRightX, barcodeY + barcodeH + 12);
+    ctx.fillText(uniqueBillerId, rightX, barcodeY + barcodeH + 12);
     ctx.restore();
 
     drawRule(ctx, 166, hairline, 0.75);
