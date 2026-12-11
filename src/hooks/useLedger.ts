@@ -117,7 +117,7 @@ export function useLedger(
 
   const normalizeTxDescription = (desc: any): string => {
     if (typeof desc !== 'string') return '';
-    if (desc === 'পূর্ববর্তী জের সমন্বয় / Initial Balance Adjustment') {
+    if (desc === 'পূর্ববর্তী জের সমন্বয় / Initial Balance Adjustment') {
       return 'Initial Balance Adjustment';
     }
     if (desc === 'Last Month Billed Statement Payment') {
@@ -229,6 +229,10 @@ export function useLedger(
   const [isOfflineFallback, setIsOfflineFallback] = useState(false);
   const [customerTxLimit, setCustomerTxLimit] = useState(5);
 
+  useEffect(() => {
+    setCustomerTxLimit(5);
+  }, [activeCustomerId]);
+
   const mergeTagIntelligenceList = (
     prevList: Transaction[],
     upserts: Transaction[],
@@ -293,19 +297,51 @@ export function useLedger(
       .slice(0, 2500);
   };
 
+  const tagIntelPersistTimerRef = useRef<number | null>(null);
+  const tagIntelPendingRef = useRef<{ uid: string; data: Transaction[] } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (tagIntelPersistTimerRef.current !== null) {
+        window.clearTimeout(tagIntelPersistTimerRef.current);
+        tagIntelPersistTimerRef.current = null;
+      }
+      if (tagIntelPendingRef.current) {
+        const { uid, data } = tagIntelPendingRef.current;
+        tagIntelPendingRef.current = null;
+        try {
+          localStorage.setItem(`easy_due_tag_intelligence_${uid}`, JSON.stringify(data));
+        } catch {}
+      }
+    };
+  }, []);
+
   const updateTagIntelligenceCache = (
     upserts: Transaction[],
     removeIds: string[] = [],
     replaceAll = false
   ) => {
     if (!userId) return;
+    if (!replaceAll && removeIds.length === 0 && !upserts.some((tx) => typeof tx?.tag === 'string' && tx.tag.trim().length > 0)) {
+      return;
+    }
     setTagIntelligenceTransactions((prev) => {
       const next = mergeTagIntelligenceList(prev, upserts, removeIds, replaceAll);
-      try {
-        localStorage.setItem(`easy_due_tag_intelligence_${userId}`, JSON.stringify(next));
-      } catch (e) {
-        console.warn('Failed to persist tag intelligence cache:', e);
+      tagIntelPendingRef.current = { uid: userId, data: next };
+      if (tagIntelPersistTimerRef.current !== null) {
+        window.clearTimeout(tagIntelPersistTimerRef.current);
       }
+      tagIntelPersistTimerRef.current = window.setTimeout(() => {
+        tagIntelPersistTimerRef.current = null;
+        const pending = tagIntelPendingRef.current;
+        if (!pending) return;
+        tagIntelPendingRef.current = null;
+        try {
+          localStorage.setItem(`easy_due_tag_intelligence_${pending.uid}`, JSON.stringify(pending.data));
+        } catch (e) {
+          console.warn('Failed to persist tag intelligence cache:', e);
+        }
+      }, 450);
       return next;
     });
   };
@@ -464,9 +500,11 @@ const lastSubmitRef = useRef<{
       }
       const seededTagIntel = mergeTagIntelligenceList(parsedTagIntel, parsedLocalTxs);
       setTagIntelligenceTransactions(seededTagIntel);
-       try {
-         localStorage.setItem(`easy_due_tag_intelligence_${userId}`, JSON.stringify(seededTagIntel));
-       } catch {}
+      if (!storedTagIntel || seededTagIntel.length !== parsedTagIntel.length) {
+        try {
+          localStorage.setItem(`easy_due_tag_intelligence_${userId}`, JSON.stringify(seededTagIntel));
+        } catch {}
+      }
 
       const storedTagCfg = localStorage.getItem(`easy_due_tag_config_${userId}`);
       if (storedTagCfg) {
@@ -4173,7 +4211,7 @@ const lastSubmitRef = useRef<{
     onProgress?.({
       stage: 'done',
       percent: 100,
-      message: isBn ? 'ইম্পোর্ট সফলভাবে সম্পন্ন হয়েছে!' : 'Data imported successfully!'
+      message: isBn ? 'ইম্পোর্ট সফলভাবে সম্পন্ন হয়েছে!' : 'Data imported successfully!'
     });
   };
 

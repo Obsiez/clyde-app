@@ -39,9 +39,11 @@ import {
   applyIconTheme,
 } from '../lib/accentTheme';
 import { triggerHaptic  } from '../lib/haptics';
+import { useBackLayer } from '../lib/backNavigation';
 import { Language, formatNumber  } from '../lib/translations';
 import ScrollSafeSlider from './ScrollSafeSlider';
 import ModalPortal from './ModalPortal';
+import NativeColorPicker from './NativeColorPicker';
 import { SolarIcon  } from './SolarIcon';
 
 interface AccentColorPickerModalProps {
@@ -78,6 +80,11 @@ export default function AccentColorPickerModal({
       setIconCustomSecondary(getSavedIconCustomSecondary());
     }
   }, [isOpen]);
+
+  useBackLayer(isOpen, () => {
+    triggerHaptic('tick');
+    onClose();
+  }, 'accent-color-picker');
 
   useEffect(() => {
     if (!isOpen) return;
@@ -341,55 +348,25 @@ export default function AccentColorPickerModal({
               {/* Conditional Custom Pickers */}
               {iconCombo === 'custom' && (
                 <div className="grid grid-cols-2 gap-2.5 pt-1">
-                  <label className="surface-subcard border rounded-2xl px-3 py-2 flex items-center justify-between gap-2 cursor-pointer">
-                    <span className="text-xs font-normal text-slate-700 dark:text-slate-200">
-                      {lang === 'bn' ? 'মূল রঙ' : 'Primary'}
-                    </span>
-                    <div className="relative flex items-center gap-1.5">
-                      <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                        {iconCustomPrimary}
-                      </span>
-                      <span
-                        className="w-4 h-4 rounded-full border border-black/15 dark:border-white/25"
-                        style={{ backgroundColor: iconCustomPrimary }}
-                      />
-                      <input
-                        type="color"
-                        value={iconCustomPrimary}
-                        onChange={(e) => {
-                          const hex = e.target.value.toUpperCase();
-                          setIconCustomPrimary(hex);
-                          applyIconTheme({ combo: 'custom', customPrimary: hex });
-                        }}
-                        className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
-                      />
-                    </div>
-                  </label>
+                  <NativeColorPicker
+                    value={iconCustomPrimary}
+                    onChange={(hex) => {
+                      setIconCustomPrimary(hex);
+                      applyIconTheme({ combo: 'custom', customPrimary: hex });
+                    }}
+                    lang={lang}
+                    label={lang === 'bn' ? 'মূল রঙ' : 'Primary'}
+                  />
 
-                  <label className="surface-subcard border rounded-2xl px-3 py-2 flex items-center justify-between gap-2 cursor-pointer">
-                    <span className="text-xs font-normal text-slate-700 dark:text-slate-200">
-                      {lang === 'bn' ? 'ফিল টোন' : 'Fill Tone'}
-                    </span>
-                    <div className="relative flex items-center gap-1.5">
-                      <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                        {iconCustomSecondary}
-                      </span>
-                      <span
-                        className="w-4 h-4 rounded-full border border-black/15 dark:border-white/25"
-                        style={{ backgroundColor: iconCustomSecondary }}
-                      />
-                      <input
-                        type="color"
-                        value={iconCustomSecondary}
-                        onChange={(e) => {
-                          const hex = e.target.value.toUpperCase();
-                          setIconCustomSecondary(hex);
-                          applyIconTheme({ combo: 'custom', customSecondary: hex });
-                        }}
-                        className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
-                      />
-                    </div>
-                  </label>
+                  <NativeColorPicker
+                    value={iconCustomSecondary}
+                    onChange={(hex) => {
+                      setIconCustomSecondary(hex);
+                      applyIconTheme({ combo: 'custom', customSecondary: hex });
+                    }}
+                    lang={lang}
+                    label={lang === 'bn' ? 'ফিল টোন' : 'Fill Tone'}
+                  />
                 </div>
               )}
 

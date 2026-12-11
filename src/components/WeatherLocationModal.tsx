@@ -133,7 +133,7 @@ export default function WeatherLocationModal({
           setIsSearching(false);
           setErrorMsg(
             lang === 'bn'
-              ? 'এলাকা খুঁজে পাওয়া যায়নি। আবার চেষ্টা করুন।'
+              ? 'এলাকা খুঁজে পাওয়া যায়নি। আবার চেষ্টা করুন।'
               : 'Could not search areas right now. Please try again.'
           );
         }
@@ -175,7 +175,7 @@ export default function WeatherLocationModal({
           setIsLocating(false);
           setErrorMsg(
             lang === 'bn'
-              ? 'লোকেশন শনাক্ত করা যায়নি।'
+              ? 'লোকেশন শনাক্ত করা যায়নি।'
               : 'Unable to determine your area.'
           );
         }
@@ -185,13 +185,13 @@ export default function WeatherLocationModal({
         if (err.code === err.PERMISSION_DENIED) {
           setErrorMsg(
             lang === 'bn'
-              ? 'লোকেশন অনুমতি দেওয়া হয়নি। নিচে আপনার এলাকা সার্চ করুন।'
+              ? 'লোকেশন অনুমতি দেওয়া হয়নি। নিচে আপনার এলাকা সার্চ করুন।'
               : 'Location permission denied. Search your area below instead.'
           );
         } else {
           setErrorMsg(
             lang === 'bn'
-              ? 'বর্তমান লোকেশন পাওয়া যায়নি। নিচে আপনার এলাকা সার্চ করুন।'
+              ? 'বর্তমান লোকেশন পাওয়া যায়নি। নিচে আপনার এলাকা সার্চ করুন।'
               : 'Could not pinpoint your location. Search an area below.'
           );
         }
@@ -234,7 +234,7 @@ export default function WeatherLocationModal({
               <div className="px-5 py-4 border-b border-slate-900/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className={lang === 'bn' ? 'text-[11px] font-medium text-slate-500 dark:text-slate-400' : 'micro-mono-label text-slate-500 dark:text-slate-400'}>
-                    {lang === 'bn' ? 'আবহাওয়া ও অবস্থান' : 'Weather & Location'}
+                    {lang === 'bn' ? 'আবহাওয়া ও অবস্থান' : 'Weather & Location'}
                   </p>
                   <h3 className="font-display text-lg font-medium text-slate-950 dark:text-white tracking-tight truncate mt-0.5">
                     {currentLocation.name}
@@ -281,7 +281,7 @@ export default function WeatherLocationModal({
                           )}
                         </div>
                         <p className="text-xs font-medium text-slate-600 dark:text-slate-300 mt-1 truncate">
-                          {weatherMeta?.label || (lang === 'bn' ? 'আবহাওয়া লোড হচ্ছে...' : 'Loading weather...')}
+                          {weatherMeta?.label || (lang === 'bn' ? 'আবহাওয়া লোড হচ্ছে...' : 'Loading weather...')}
                         </p>
                       </div>
                     </div>
@@ -334,7 +334,7 @@ export default function WeatherLocationModal({
                   )}
                   <span>
                     {isLocating
-                      ? (lang === 'bn' ? 'অবস্থান নির্ণয় করা হচ্ছে...' : 'Pinpointing your location...')
+                      ? (lang === 'bn' ? 'অবস্থান নির্ণয় করা হচ্ছে...' : 'Pinpointing your location...')
                       : (lang === 'bn' ? 'বর্তমান অবস্থান ব্যবহার করুন' : 'Use Current Location')}
                   </span>
                 </button>
@@ -395,7 +395,7 @@ export default function WeatherLocationModal({
 
                   {searchQuery.trim().length >= 2 && !isSearching && results.length === 0 && !errorMsg && (
                     <p className="text-xs text-slate-500 dark:text-slate-400 px-1">
-                      {lang === 'bn' ? 'কোনো এলাকা পাওয়া যায়নি।' : 'No matching areas found.'}
+                      {lang === 'bn' ? 'কোনো এলাকা পাওয়া যায়নি।' : 'No matching areas found.'}
                     </p>
                   )}
                 </div>

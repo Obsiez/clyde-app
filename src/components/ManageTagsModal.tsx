@@ -17,12 +17,18 @@ import {
   TagIcon,
   LinkMinimalistic2Icon,
 } from '@solar-icons/react/dynamic';
-import { SolarIcon  } from './SolarIcon';
-import { LazySolarIcon } from '../lib/solarIconLoader';
-import { toast  } from 'sonner';
+import { SolarIcon } from './SolarIcon';
+import {
+  LazySolarIcon,
+  prefetchNativeSolarIcons,
+  warmupNativeSolarCatalog,
+} from '../lib/solarIconLoader';
+import { toast } from 'sonner';
 import ModalPortal from './ModalPortal';
-import { triggerHaptic  } from '../lib/haptics';
-import { Language, formatNumber  } from '../lib/translations';
+import NativeColorPicker from './NativeColorPicker';
+import { useBackLayer } from '../lib/backNavigation';
+import { triggerHaptic } from '../lib/haptics';
+import { Language, formatNumber } from '../lib/translations';
 import { CustomTagDefinition, UserTagConfig  } from '../types';
 import {
   EXPENSE_TAGS,
@@ -95,7 +101,15 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
       return;
     }
     setVisibleIconCount(90);
+    warmupNativeSolarCatalog(160);
   }, [isIconPickerOpen]);
+
+  useEffect(() => {
+    if (!isIconPickerOpen) return;
+    const prefetchLimit = Math.min(filteredIconOptions.length, visibleIconCount + 60);
+    const visibleIds = filteredIconOptions.slice(0, prefetchLimit).map((o) => o.id);
+    void prefetchNativeSolarIcons(visibleIds, 14);
+  }, [isIconPickerOpen, visibleIconCount, filteredIconOptions]);
 
   useEffect(() => {
     setVisibleIconCount(90);
@@ -131,51 +145,14 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
     height: number;
   } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const pendingHistoryPopsRef = useRef(0);
-  const hasListHistoryRef = useRef(false);
-  const hasDraftHistoryRef = useRef(false);
-  const hasIconsHistoryRef = useRef(false);
-  const hasDeleteHistoryRef = useRef(false);
-
-  const isOpenRef = useRef(isOpen);
-  isOpenRef.current = isOpen;
-  const draftRef = useRef(draft);
-  draftRef.current = draft;
-  const iconPickerOpenRef = useRef(isIconPickerOpen);
-  iconPickerOpenRef.current = isIconPickerOpen;
-  const deleteConfirmRef = useRef(deleteConfirmTag);
-  deleteConfirmRef.current = deleteConfirmTag;
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-
-  const pushTagsHistory = (stage: 'list' | 'draft' | 'delete' | 'icons') => {
-    try {
-      window.history.pushState({ ...window.history.state, manageTagsModal: stage }, '');
-      if (stage === 'list') hasListHistoryRef.current = true;
-      if (stage === 'draft') hasDraftHistoryRef.current = true;
-      if (stage === 'delete') hasDeleteHistoryRef.current = true;
-      if (stage === 'icons') hasIconsHistoryRef.current = true;
-    } catch {}
-  };
 
   const openIconPicker = () => {
     triggerHaptic('single');
-    pushTagsHistory('icons');
     setIsIconPickerOpen(true);
   };
 
   const closeIconPicker = () => {
     setIsIconPickerOpen(false);
-    if (hasIconsHistoryRef.current && window.history.state?.manageTagsModal === 'icons') {
-      hasIconsHistoryRef.current = false;
-      pendingHistoryPopsRef.current += 1;
-      window.history.back();
-      setTimeout(() => {
-        if (pendingHistoryPopsRef.current > 0) pendingHistoryPopsRef.current -= 1;
-      }, 450);
-    } else {
-      hasIconsHistoryRef.current = false;
-    }
   };
 
   const closeDraftToManageList = () => {
@@ -183,55 +160,22 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
     setDraft(null);
     setLogoInfo(null);
     setAutoPickedHex(null);
-    let steps = 0;
-    if (hasIconsHistoryRef.current) {
-      hasIconsHistoryRef.current = false;
-      steps += 1;
-    }
-    if (hasDraftHistoryRef.current) {
-      hasDraftHistoryRef.current = false;
-      steps += 1;
-    }
-    if (steps > 0 && (window.history.state?.manageTagsModal === 'draft' || window.history.state?.manageTagsModal === 'icons')) {
-      pendingHistoryPopsRef.current += 1;
-      window.history.go(-steps);
-      setTimeout(() => {
-        if (pendingHistoryPopsRef.current > 0) pendingHistoryPopsRef.current -= 1;
-      }, 450);
-    }
   };
 
   const closeModalCleanly = () => {
-    let steps = 0;
-    if (hasIconsHistoryRef.current) steps += 1;
-    if (hasDeleteHistoryRef.current) steps += 1;
-    if (hasDraftHistoryRef.current) steps += 1;
-    if (hasListHistoryRef.current) steps += 1;
-    hasIconsHistoryRef.current = false;
-    hasDeleteHistoryRef.current = false;
-    hasDraftHistoryRef.current = false;
-    hasListHistoryRef.current = false;
     setIsIconPickerOpen(false);
-    if (steps > 0) {
-      pendingHistoryPopsRef.current += 1;
-      window.history.go(-steps);
-      setTimeout(() => {
-        if (pendingHistoryPopsRef.current > 0) pendingHistoryPopsRef.current -= 1;
-      }, 450);
-    }
     onClose();
   };
 
+  // Strict single-layer LIFO back gesture navigation:
+  // Icon Library / Delete Confirm -> New/Edit Tag Draft -> Manage Tags List -> Close
+  useBackLayer(isOpen, onClose, 'manage-tags-list');
+  useBackLayer(Boolean(isOpen && draft), closeDraftToManageList, 'manage-tags-draft');
+  useBackLayer(Boolean(isOpen && deleteConfirmTag), () => setDeleteConfirmTag(null), 'manage-tags-delete');
+  useBackLayer(Boolean(isOpen && draft && isIconPickerOpen), () => setIsIconPickerOpen(false), 'manage-tags-icons');
+
   useEffect(() => {
-    if (isOpen) {
-      if (!hasListHistoryRef.current) {
-        pushTagsHistory('list');
-      }
-    } else {
-      hasListHistoryRef.current = false;
-      hasDraftHistoryRef.current = false;
-      hasIconsHistoryRef.current = false;
-      hasDeleteHistoryRef.current = false;
+    if (!isOpen) {
       setIsIconPickerOpen(false);
       setDraft(null);
       setSearchQuery('');
@@ -242,49 +186,7 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
     }
   }, [isOpen]);
 
-  // Android / browser Back gesture support: Native Icons -> New/Edit Tag -> Manage Tags -> Close popup
-  useEffect(() => {
-    const handlePopState = (e: PopStateEvent) => {
-      if (pendingHistoryPopsRef.current > 0) {
-        pendingHistoryPopsRef.current -= 1;
-        return;
-      }
-      if (!isOpenRef.current) return;
-      const stage = e.state?.manageTagsModal;
-
-      if (iconPickerOpenRef.current && stage !== 'icons') {
-        hasIconsHistoryRef.current = false;
-        setIsIconPickerOpen(false);
-        return;
-      }
-      if (deleteConfirmRef.current && stage !== 'delete') {
-        hasDeleteHistoryRef.current = false;
-        setDeleteConfirmTag(null);
-        return;
-      }
-      if (draftRef.current && stage !== 'draft' && stage !== 'icons') {
-        hasDraftHistoryRef.current = false;
-        hasIconsHistoryRef.current = false;
-        setIsIconPickerOpen(false);
-        setDraft(null);
-        setLogoInfo(null);
-        setAutoPickedHex(null);
-        return;
-      }
-      if (stage !== 'list' && stage !== 'draft' && stage !== 'delete' && stage !== 'icons') {
-        hasListHistoryRef.current = false;
-        hasDraftHistoryRef.current = false;
-        hasIconsHistoryRef.current = false;
-        hasDeleteHistoryRef.current = false;
-        setIsIconPickerOpen(false);
-        onCloseRef.current();
-      }
-    };
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
-
-  // Close with Escape cleanly
+  // Close top active layer cleanly with Escape
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -293,11 +195,6 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
         closeIconPicker();
       } else if (deleteConfirmTag) {
         setDeleteConfirmTag(null);
-        if (hasDeleteHistoryRef.current && window.history.state?.manageTagsModal === 'delete') {
-          hasDeleteHistoryRef.current = false;
-          pendingHistoryPopsRef.current += 1;
-          window.history.back();
-        }
       } else if (draft) {
         closeDraftToManageList();
       } else {
@@ -440,11 +337,6 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
     const targetId = deleteConfirmTag.id;
     triggerHaptic('double');
     setDeleteConfirmTag(null);
-    if (hasDeleteHistoryRef.current && window.history.state?.manageTagsModal === 'delete') {
-      hasDeleteHistoryRef.current = false;
-      pendingHistoryPopsRef.current += 1;
-      window.history.back();
-    }
     await persistConfig({
       ...tagConfig,
       customTags: tagConfig.customTags.filter((c) => c.id !== targetId),
@@ -464,7 +356,6 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
     triggerHaptic('single');
     setLogoInfo(null);
     setAutoPickedHex(null);
-    pushTagsHistory('draft');
     setDraft({
       id: null,
       type: activeTab,
@@ -482,7 +373,6 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
     triggerHaptic('single');
     setLogoInfo(null);
     setAutoPickedHex(null);
-    pushTagsHistory('draft');
     setDraft({
       id: tag.id,
       type: tag.type,
@@ -648,11 +538,6 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
             if (saving || optimizingImg) return;
             if (deleteConfirmTag) {
               setDeleteConfirmTag(null);
-              if (hasDeleteHistoryRef.current && window.history.state?.manageTagsModal === 'delete') {
-                hasDeleteHistoryRef.current = false;
-                pendingHistoryPopsRef.current += 1;
-                window.history.back();
-              }
               return;
             }
             closeModalCleanly();
@@ -1109,18 +994,16 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
                         </button>
                       );
                     })}
-                    <label
-                      className="relative w-8 h-8 rounded-full border border-slate-900/15 dark:border-white/25 bg-white/80 dark:bg-white/10 flex items-center justify-center cursor-pointer hover:scale-105 transition-transform"
-                      title={isBn ? 'কাস্টম রঙ' : 'Custom color'}
-                    >
-                      <input
-                        type="color"
-                        value={draft.color}
-                        onChange={(e) => setDraft({ ...draft, color: e.target.value })}
-                        className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
-                      />
-                      <SolarIcon icon={PipetteIcon} className="w-3.5 h-3.5 text-slate-700 dark:text-slate-200" />
-                    </label>
+                    <NativeColorPicker
+                      variant="swatch"
+                      value={draft.color}
+                      onChange={(hex) => setDraft({ ...draft, color: hex })}
+                      lang={lang}
+                      label={isBn ? 'কাস্টম ট্যাগের রং' : 'Custom Tag Color'}
+                      ariaLabel={isBn ? 'কাস্টম রং' : 'Custom color'}
+                      className="relative w-8 h-8 rounded-full border border-slate-900/15 dark:border-white/25 bg-white/80 dark:bg-white/10 flex items-center justify-center cursor-pointer hover:scale-105 transition-transform touch-press"
+                      triggerContent={<SolarIcon icon={PipetteIcon} className="w-3.5 h-3.5 text-slate-700 dark:text-slate-200" />}
+                    />
                   </div>
                 </div>
 
@@ -1263,7 +1146,6 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
                                 type="button"
                                 onClick={() => {
                                   triggerHaptic('single');
-                                  pushTagsHistory('delete');
                                   setDeleteConfirmTag(tag);
                                 }}
                                 className="w-9 h-9 sm:w-8 sm:h-8 rounded-full hover:bg-rose-500/12 flex items-center justify-center text-rose-600 dark:text-rose-400 cursor-pointer transition-colors"
@@ -1467,11 +1349,6 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
             <div
               onClick={() => {
                 setDeleteConfirmTag(null);
-                if (hasDeleteHistoryRef.current && window.history.state?.manageTagsModal === 'delete') {
-                  hasDeleteHistoryRef.current = false;
-                  pendingHistoryPopsRef.current += 1;
-                  window.history.back();
-                }
               }}
               className="absolute inset-0 z-20 bg-slate-950/30 dark:bg-black/42 flex items-center justify-center p-5 animate-backdrop-blur"
             >
@@ -1521,11 +1398,6 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
                     disabled={saving}
                     onClick={() => {
                       setDeleteConfirmTag(null);
-                      if (hasDeleteHistoryRef.current && window.history.state?.manageTagsModal === 'delete') {
-                        hasDeleteHistoryRef.current = false;
-                        pendingHistoryPopsRef.current += 1;
-                        window.history.back();
-                      }
                     }}
                     className="flex-1 h-10 rounded-full surface-subcard border text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.08] transition-colors"
                   >

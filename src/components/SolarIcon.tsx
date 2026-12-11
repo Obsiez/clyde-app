@@ -53,6 +53,7 @@ export const SolarThemeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [isDark, setIsDark] = useState<boolean>(() =>
     typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : true
   );
+  const lastDarkRef = React.useRef<boolean>(isDark);
 
   useEffect(() => {
     syncIconRootCssVariables();
@@ -73,6 +74,8 @@ export const SolarThemeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       typeof MutationObserver !== 'undefined'
         ? new MutationObserver(() => {
             const darkNow = document.documentElement.classList.contains('dark');
+            if (darkNow === lastDarkRef.current) return;
+            lastDarkRef.current = darkNow;
             setIsDark(darkNow);
             setAccentHex(getSavedAccentColor(darkNow));
             syncIconRootCssVariables();

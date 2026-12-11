@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200;12..96,300;12..96,400;12..96,500;12..96,600&family=Hind+Siliguri:wght@300;400;500;600&family=IBM+Plex+Mono:wght@300;400;500&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500&family=Manrope:wght@200;300;400;500;600&family=Noto+Sans+Bengali:wght@300;400;500;600&family=Noto+Serif+Bengali:wght@300;400;500;600&family=Outfit:wght@200;300;400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@300;400;500;600&family=Bricolage+Grotesque:opsz,wght@12..96,200;12..96,300;12..96,400;12..96,500;12..96,600&family=Hind+Siliguri:wght@300;400;500;600&family=IBM+Plex+Mono:wght@300;400;500&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500&family=Manrope:wght@200;300;400;500;600&family=Noto+Sans+Bengali:wght@300;400;500;600&family=Noto+Serif+Bengali:wght@300;400;500;600&family=Outfit:wght@200;300;400;500;600&display=swap');
 @import "tailwindcss";
 
 @theme {
@@ -147,12 +147,36 @@ button, input, select, textarea, code, pre, kbd, samp {
 }
 
 @font-face {
-  font-family: 'Noto Serif Bengali Symbols';
+  font-family: 'Siyam Rupali Symbols';
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
-  src: url('https://fonts.gstatic.com/s/notoserifbengali/v31/hYk7PvggTvnzO14VSXltirUdnnkt1pwmWrprmO7RjE0a5BtdATYU1crFaM_5JfdeHhiswkgIg2-FoJjQJ3Y5bfKy&skey=17f0135006dfe1d9&v=v31') format('woff2');
-  unicode-range: U+0028-0029, U+002B-002F, U+003A, U+2212;
+  size-adjust: 95%;
+  src: url('/fonts/SiyamRupali.woff2') format('woff2'),
+       url('/fonts/SiyamRupali.woff') format('woff');
+  unicode-range: U+0025, U+0028-0029, U+002A-002F, U+003A-003B, U+003D, U+005B, U+005D, U+007B, U+007D;
+}
+
+@font-face {
+  font-family: 'Siyam Rupali Numerals';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 95%;
+  src: url('/fonts/SiyamRupali.woff2') format('woff2'),
+       url('/fonts/SiyamRupali.woff') format('woff');
+  unicode-range: U+0964-0965, U+09E6-09EF, U+09F4-09FD;
+}
+
+@font-face {
+  font-family: 'Siyam Rupali Letters';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 95%;
+  src: url('/fonts/SiyamRupali.woff2') format('woff2'),
+       url('/fonts/SiyamRupali.woff') format('woff');
+  unicode-range: U+0951-0952, U+0980-09E5, U+09F0-09F2, U+09F4-09FE, U+200C-200D, U+25CC;
 }
 
 /* Subsetted '%' glyph from Studio Modern so Editorial Classic Bangla shares identical '%' symbol */
@@ -210,6 +234,66 @@ button, input, select, textarea, code, pre, kbd, samp {
   unicode-range: U+09F3;
 }
 
+
+
+/* Letter-only Bengali display faces (strictly omit ASCII 0-9, Bengali ০-৯, and ৳ U+09F3).
+   Uses Noto Sans Bengali variable font (209 GSUB lookups including cjct, vatu, abvs, blws, psts, ccmp)
+   so Studio Modern renders all Bengali consonant conjuncts accurately across weights 100-900. */
+@font-face {
+  font-family: 'Noto Sans Bengali Letters';
+  font-style: normal;
+  font-weight: 100 900;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url('https://fonts.gstatic.com/s/notosansbengali/v33/Cn-fJsCGWQxOjaGwMQ6fIiMywrNJIky6nvd8BjzVMvJx2mc4I3mYvNY.woff2') format('woff2');
+  unicode-range: U+0951-0952, U+0980-09E5, U+09F0-09F2, U+09F4-09FE, U+200C-200D, U+25CC;
+}
+
+@font-face {
+  font-family: 'Hind Siliguri Letters';
+  font-style: normal;
+  font-weight: 100 300;
+  font-display: swap;
+  src: url('https://fonts.gstatic.com/s/hindsiliguri/v14/ijwOs5juQtsyLLR5jN4cxBEoRDf40vQVKxGv.woff2') format('woff2');
+  unicode-range: U+0951-0952, U+0980-09E5, U+09F0-09F2, U+09F4-09FE, U+200C-200D, U+25CC;
+}
+
+@font-face {
+  font-family: 'Hind Siliguri Letters';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://fonts.gstatic.com/s/hindsiliguri/v14/ijwTs5juQtsyLLR5jN4cxBEoTI7ax9k0.woff2') format('woff2');
+  unicode-range: U+0951-0952, U+0980-09E5, U+09F0-09F2, U+09F4-09FE, U+200C-200D, U+25CC;
+}
+
+@font-face {
+  font-family: 'Hind Siliguri Letters';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('https://fonts.gstatic.com/s/hindsiliguri/v14/ijwOs5juQtsyLLR5jN4cxBEoRG_50vQVKxGv.woff2') format('woff2');
+  unicode-range: U+0951-0952, U+0980-09E5, U+09F0-09F2, U+09F4-09FE, U+200C-200D, U+25CC;
+}
+
+@font-face {
+  font-family: 'Hind Siliguri Letters';
+  font-style: normal;
+  font-weight: 600 900;
+  font-display: swap;
+  src: url('https://fonts.gstatic.com/s/hindsiliguri/v14/ijwOs5juQtsyLLR5jN4cxBEoREP-0vQVKxGv.woff2') format('woff2');
+  unicode-range: U+0951-0952, U+0980-09E5, U+09F0-09F2, U+09F4-09FE, U+200C-200D, U+25CC;
+}
+
+@font-face {
+  font-family: 'Anek Bangla Letters';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('https://fonts.gstatic.com/s/anekbangla/v16/_gPr1R38qTExHg-17BhM6n66QhabMYB0fBKONtHLWwrlyis.woff2') format('woff2');
+  unicode-range: U+0951-0952, U+0980-09E5, U+09F0-09F2, U+09F4-09FE, U+200C-200D, U+25CC;
+}
+
 /* Classic Editorial Font Pairing Option (Toggled from Settings) */
 html[data-font-pairing="classic"] {
   --font-display: "Bangla Taka", "Bricolage Grotesque", "Hind Siliguri", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, sans-serif;
@@ -218,19 +302,41 @@ html[data-font-pairing="classic"] {
   --font-mono: "Bangla Taka", "IBM Plex Mono", "Hind Siliguri", "Noto Sans Bengali", ui-monospace, SFMono-Regular, monospace;
 }
 
-/* Bangla Mode — Studio Modern: Tiro Bangla numerals + punctuation (excluding ৳ & %), Outfit/Inter for English & Noto Sans Bengali ahead of Hind Siliguri for clean Bengali conjuncts */
-html[lang="bn"] {
-  --font-display: "Bangla Taka", "Tiro Bangla Numerals", "Outfit", "Noto Sans Bengali", "Hind Siliguri", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-ui: "Bangla Taka", "Tiro Bangla Numerals", "Inter", "Noto Sans Bengali", "Hind Siliguri", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-sans: "Bangla Taka", "Tiro Bangla Numerals", "Inter", "Noto Sans Bengali", "Hind Siliguri", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "Bangla Taka", "Tiro Bangla Numerals", "JetBrains Mono", "Noto Sans Bengali", "Hind Siliguri", ui-monospace, SFMono-Regular, monospace;
+/* Bangla Mode — Studio Modern ONLY:
+   Use Noto Sans Bengali Letters (complete 209-lookup bng2 shaping) ahead of Latin fonts so conjuncts & ZWJ never split or break */
+html[lang="bn"]:not([data-font-pairing="classic"]) {
+  --font-display: "Bangla Taka", "Tiro Bangla Numerals", "Noto Sans Bengali Letters", "Outfit", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-ui: "Bangla Taka", "Tiro Bangla Numerals", "Noto Sans Bengali Letters", "Inter", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Bangla Taka", "Tiro Bangla Numerals", "Noto Sans Bengali Letters", "Inter", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "Bangla Taka", "Tiro Bangla Numerals", "Noto Sans Bengali Letters", "JetBrains Mono", "Inter", "Noto Sans Bengali", ui-monospace, SFMono-Regular, monospace;
 }
 
-html[lang="bn"] [data-view="dashboard"] {
-  --font-display: "Bangla Taka", "Tiro Bangla Numerals", "Outfit", "Noto Sans Bengali", "Hind Siliguri", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-ui: "Bangla Taka", "Tiro Bangla Numerals", "Inter", "Noto Sans Bengali", "Hind Siliguri", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-sans: "Bangla Taka", "Tiro Bangla Numerals", "Inter", "Noto Sans Bengali", "Hind Siliguri", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "Bangla Taka", "Tiro Bangla Numerals", "JetBrains Mono", "Noto Sans Bengali", "Hind Siliguri", ui-monospace, SFMono-Regular, monospace;
+html[lang="bn"]:not([data-font-pairing="classic"]) [data-view="dashboard"] {
+  --font-display: "Bangla Taka", "Tiro Bangla Numerals", "Noto Sans Bengali Letters", "Outfit", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-ui: "Bangla Taka", "Tiro Bangla Numerals", "Noto Sans Bengali Letters", "Inter", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Bangla Taka", "Tiro Bangla Numerals", "Noto Sans Bengali Letters", "Inter", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "Bangla Taka", "Tiro Bangla Numerals", "Noto Sans Bengali Letters", "JetBrains Mono", "Inter", "Noto Sans Bengali", ui-monospace, SFMono-Regular, monospace;
+}
+
+html[lang="bn"]:not([data-font-pairing="classic"]) h1,
+html[lang="bn"]:not([data-font-pairing="classic"]) h2,
+html[lang="bn"]:not([data-font-pairing="classic"]) h3,
+html[lang="bn"]:not([data-font-pairing="classic"]) h4,
+html[lang="bn"]:not([data-font-pairing="classic"]) h5,
+html[lang="bn"]:not([data-font-pairing="classic"]) h6,
+html[lang="bn"]:not([data-font-pairing="classic"]) .font-display,
+html[lang="bn"]:not([data-font-pairing="classic"]) header,
+html[lang="bn"]:not([data-font-pairing="classic"]) nav,
+html[lang="bn"]:not([data-font-pairing="classic"]) summary,
+html[lang="bn"]:not([data-font-pairing="classic"]) [role="tab"],
+html[lang="bn"]:not([data-font-pairing="classic"]) button:not(.numpad-key):not(.font-mono),
+html[lang="bn"]:not([data-font-pairing="classic"]) label {
+  font-family: "Bangla Taka", "Tiro Bangla Numerals", "Noto Sans Bengali Letters", "Outfit", "Inter", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+html[lang="bn"]:not([data-font-pairing="classic"]) .tabular-nums,
+html[lang="bn"]:not([data-font-pairing="classic"]) .hero-balance-display {
+  font-family: "Bangla Taka", "Tiro Bangla Numerals", "Noto Sans Bengali Letters", "Outfit", "Inter", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 /* Preserve clean English sans/mono glyphs inside inputs & phone links in Bangla mode */
@@ -244,7 +350,7 @@ html[lang="bn"] a[href^="tel:"],
 html[lang="bn"] a[href^="tel:"][class],
 html[lang="bn"] [data-english-field="true"],
 html[lang="bn"] [data-english-field="true"][class] {
-  font-family: "Bangla Taka", "Inter", "Noto Sans Bengali", "Hind Siliguri", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: "Bangla Taka", "Inter", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 html[lang="bn"] input.font-mono[class],
@@ -252,7 +358,7 @@ html[lang="bn"] textarea.font-mono[class],
 html[lang="bn"] select.font-mono[class],
 html[lang="bn"] a[href^="tel:"].font-mono[class],
 html[lang="bn"] [data-english-field="true"].font-mono[class] {
-  font-family: "Bangla Taka", "JetBrains Mono", "Inter", "Noto Sans Bengali", "Hind Siliguri", ui-monospace, SFMono-Regular, monospace;
+  font-family: "Bangla Taka", "JetBrains Mono", "Inter", "Noto Sans Bengali", ui-monospace, SFMono-Regular, monospace;
 }
 
 html[lang="bn"][data-font-pairing="classic"] input,
@@ -265,7 +371,7 @@ html[lang="bn"][data-font-pairing="classic"] a[href^="tel:"],
 html[lang="bn"][data-font-pairing="classic"] a[href^="tel:"][class],
 html[lang="bn"][data-font-pairing="classic"] [data-english-field="true"],
 html[lang="bn"][data-font-pairing="classic"] [data-english-field="true"][class] {
-  font-family: "Bangla Taka", "Manrope", "Noto Sans Bengali", "Hind Siliguri", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: "Bangla Taka", "Manrope", "Siyam Rupali Numerals", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 html[lang="bn"][data-font-pairing="classic"] input.font-mono[class],
@@ -273,7 +379,7 @@ html[lang="bn"][data-font-pairing="classic"] textarea.font-mono[class],
 html[lang="bn"][data-font-pairing="classic"] select.font-mono[class],
 html[lang="bn"][data-font-pairing="classic"] a[href^="tel:"].font-mono[class],
 html[lang="bn"][data-font-pairing="classic"] [data-english-field="true"].font-mono[class] {
-  font-family: "Bangla Taka", "IBM Plex Mono", "Manrope", "Noto Sans Bengali", "Hind Siliguri", ui-monospace, SFMono-Regular, monospace;
+  font-family: "Bangla Taka", "IBM Plex Mono", "Manrope", "Siyam Rupali Numerals", "Noto Sans Bengali", ui-monospace, SFMono-Regular, monospace;
 }
 
 /* Bangla Keypad (both Studio Modern & Editorial Classic) keeps Studio's crisp Outfit / Inter numerals */
@@ -281,7 +387,7 @@ html[lang="bn"] .numpad-surface,
 html[lang="bn"] .numpad-surface[class],
 html[lang="bn"][data-font-pairing="classic"] .numpad-surface,
 html[lang="bn"][data-font-pairing="classic"] .numpad-surface[class] {
-  font-family: "Bangla Taka", "Inter", "Noto Sans Bengali", "Hind Siliguri", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: "Bangla Taka", "Inter", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 html[lang="bn"] .numpad-surface .font-display,
@@ -290,22 +396,45 @@ html[lang="bn"] .numpad-surface .numpad-key,
 html[lang="bn"][data-font-pairing="classic"] .numpad-surface .font-display,
 html[lang="bn"][data-font-pairing="classic"] .numpad-surface .numpad-digit,
 html[lang="bn"][data-font-pairing="classic"] .numpad-surface .numpad-key {
-  font-family: "Bangla Taka", "Outfit", "Inter", "Noto Sans Bengali", "Hind Siliguri", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: "Bangla Taka", "Outfit", "Inter", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
-/* Bangla Mode — Editorial Classic: Native Noto Serif Bengali digits, symbols & conjuncts, matching Studio % and keeping ৳ in Bangla Taka */
+/* Bangla Mode — Editorial Classic ONLY:
+   Use Siyam Rupali Letters & Anek Bangla Letters ahead of Bricolage/Manrope so ZWJ/ZWNJ conjunct runs stay unbroken,
+   while rendering Bangla numerals (০-৯) and default symbols via Siyam Rupali */
 html[lang="bn"][data-font-pairing="classic"] {
-  --font-display: "Bangla Taka", "Studio Percent Display", "Noto Serif Bengali", "Noto Serif Bengali Symbols", "Bricolage Grotesque", "Noto Sans Bengali", "Hind Siliguri", -apple-system, BlinkMacSystemFont, serif;
-  --font-ui: "Bangla Taka", "Studio Percent Sans", "Noto Serif Bengali", "Noto Serif Bengali Symbols", "Manrope", "Noto Sans Bengali", "Hind Siliguri", -apple-system, BlinkMacSystemFont, serif;
-  --font-sans: "Bangla Taka", "Studio Percent Sans", "Noto Serif Bengali", "Noto Serif Bengali Symbols", "Manrope", "Noto Sans Bengali", "Hind Siliguri", -apple-system, BlinkMacSystemFont, serif;
-  --font-mono: "Bangla Taka", "Studio Percent Sans", "Noto Serif Bengali", "Noto Serif Bengali Symbols", "IBM Plex Mono", "Noto Sans Bengali", "Hind Siliguri", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "Bangla Taka", "Siyam Rupali Numerals", "Siyam Rupali Symbols", "Anek Bangla Letters", "Siyam Rupali Letters", "Bricolage Grotesque", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, serif;
+  --font-ui: "Bangla Taka", "Siyam Rupali Numerals", "Siyam Rupali Symbols", "Siyam Rupali Letters", "Anek Bangla Letters", "Manrope", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, serif;
+  --font-sans: "Bangla Taka", "Siyam Rupali Numerals", "Siyam Rupali Symbols", "Siyam Rupali Letters", "Manrope", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, serif;
+  --font-mono: "Bangla Taka", "Siyam Rupali Numerals", "Siyam Rupali Symbols", "Siyam Rupali Letters", "IBM Plex Mono", "Noto Sans Bengali", ui-monospace, SFMono-Regular, monospace;
 }
 
 html[lang="bn"][data-font-pairing="classic"] [data-view="dashboard"] {
-  --font-display: "Bangla Taka", "Studio Percent Display", "Noto Serif Bengali", "Noto Serif Bengali Symbols", "Bricolage Grotesque", "Noto Sans Bengali", "Hind Siliguri", -apple-system, BlinkMacSystemFont, serif;
-  --font-ui: "Bangla Taka", "Studio Percent Sans", "Noto Serif Bengali", "Noto Serif Bengali Symbols", "Manrope", "Noto Sans Bengali", "Hind Siliguri", -apple-system, BlinkMacSystemFont, serif;
-  --font-sans: "Bangla Taka", "Studio Percent Sans", "Noto Serif Bengali", "Noto Serif Bengali Symbols", "Manrope", "Noto Sans Bengali", "Hind Siliguri", -apple-system, BlinkMacSystemFont, serif;
-  --font-mono: "Bangla Taka", "Studio Percent Sans", "Noto Serif Bengali", "Noto Serif Bengali Symbols", "IBM Plex Mono", "Noto Sans Bengali", "Hind Siliguri", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "Bangla Taka", "Siyam Rupali Numerals", "Siyam Rupali Symbols", "Anek Bangla Letters", "Siyam Rupali Letters", "Bricolage Grotesque", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, serif;
+  --font-ui: "Bangla Taka", "Siyam Rupali Numerals", "Siyam Rupali Symbols", "Siyam Rupali Letters", "Anek Bangla Letters", "Manrope", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, serif;
+  --font-sans: "Bangla Taka", "Siyam Rupali Numerals", "Siyam Rupali Symbols", "Siyam Rupali Letters", "Manrope", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, serif;
+  --font-mono: "Bangla Taka", "Siyam Rupali Numerals", "Siyam Rupali Symbols", "Siyam Rupali Letters", "IBM Plex Mono", "Noto Sans Bengali", ui-monospace, SFMono-Regular, monospace;
+}
+
+html[lang="bn"][data-font-pairing="classic"] h1,
+html[lang="bn"][data-font-pairing="classic"] h2,
+html[lang="bn"][data-font-pairing="classic"] h3,
+html[lang="bn"][data-font-pairing="classic"] h4,
+html[lang="bn"][data-font-pairing="classic"] h5,
+html[lang="bn"][data-font-pairing="classic"] h6,
+html[lang="bn"][data-font-pairing="classic"] .font-display,
+html[lang="bn"][data-font-pairing="classic"] header,
+html[lang="bn"][data-font-pairing="classic"] nav,
+html[lang="bn"][data-font-pairing="classic"] summary,
+html[lang="bn"][data-font-pairing="classic"] [role="tab"],
+html[lang="bn"][data-font-pairing="classic"] button:not(.numpad-key):not(.font-mono),
+html[lang="bn"][data-font-pairing="classic"] label {
+  font-family: "Bangla Taka", "Siyam Rupali Numerals", "Siyam Rupali Symbols", "Anek Bangla Letters", "Siyam Rupali Letters", "Bricolage Grotesque", "Manrope", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, serif;
+}
+
+html[lang="bn"][data-font-pairing="classic"] .tabular-nums,
+html[lang="bn"][data-font-pairing="classic"] .hero-balance-display {
+  font-family: "Bangla Taka", "Siyam Rupali Numerals", "Siyam Rupali Symbols", "Siyam Rupali Letters", "Bricolage Grotesque", "Manrope", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, serif;
 }
 
 /* Remove monospace font inside Customer Ledger in Bangla mode only */
@@ -336,28 +465,29 @@ html[lang="bn"][data-customer-ledger="true"] [data-english-field="true"].font-mo
   font-family: "Bangla Taka", "Manrope", "Noto Sans Bengali", "Hind Siliguri", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
-/* Preserve Bengali conjunct shaping (হসন্ত / যুক্তবর্ণ) across all headings, controls & tracked text */
-html[lang="bn"] h1,
-html[lang="bn"] h2,
-html[lang="bn"] h3,
-html[lang="bn"] h4,
-html[lang="bn"] h5,
-html[lang="bn"] h6,
-html[lang="bn"] .font-mono,
-html[lang="bn"] .font-display,
-html[lang="bn"] .tracking-tight,
-html[lang="bn"] .hero-balance-display,
-html[lang="bn"] button:not([data-english-field="true"]),
-html[lang="bn"] label:not([data-english-field="true"]),
-html[lang="bn"] [class*="tracking-"]:not([data-english-field="true"]):not(.clyde-wordmark) {
+/* Preserve Bengali conjunct shaping (হসন্ত / যুক্তবর্ণ) globally across Studio & Classic font pairings */
+html[lang="bn"],
+html[lang="bn"] body,
+html[lang="bn"] *:not([data-english-field="true"]):not(.clyde-wordmark):not(.clyde-wordmark *):not(a[href^="tel:"]) {
   letter-spacing: 0 !important;
-  font-variant-ligatures: normal;
+  font-kerning: normal;
+  font-variant-ligatures: normal contextual;
   text-rendering: optimizeLegibility;
+}
+
+html[lang="bn"] .tabular-nums,
+html[lang="bn"] .hero-balance-display {
+  font-feature-settings: normal !important;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Editorial serif Bangla pairing for quiet ledger subtitles & descriptions */
 html[lang="bn"] .font-editorial-bn {
   font-family: "Bangla Taka", "Noto Serif Bengali", "Inter", "Noto Sans Bengali", serif;
+}
+
+html[lang="bn"][data-font-pairing="classic"] .font-editorial-bn {
+  font-family: "Bangla Taka", "Siyam Rupali Numerals", "Siyam Rupali Symbols", "Manrope", "Siyam Rupali Letters", "Noto Sans Bengali", serif;
 }
 
 html.dark,
@@ -432,17 +562,16 @@ html:not(.dark) .app-canvas-bg {
   --bg-tex-ink: 255, 255, 255;
 }
 
-/* High-Craft Film Grain Overlay (scale locked at 120px, max cap 60%) */
+/* Lightweight pre-baked micro-stipple film grain (zero runtime feTurbulence filter cost on mobile GPUs) */
 .app-ambient-grid::before {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: calc(var(--bg-tex-alpha, 0.0297) * 1.85);
-  background-size: 120px 120px;
+  opacity: calc(var(--bg-tex-alpha, 0.0297) * 1.65);
+  background-size: 24px 24px;
   background-repeat: repeat;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='fg'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.65' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.18' intercept='-0.09'/%3E%3CfeFuncG type='linear' slope='1.18' intercept='-0.09'/%3E%3CfeFuncB type='linear' slope='1.18' intercept='-0.09'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23fg)'/%3E%3C/svg%3E");
-  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml,%3Csvg width='24' height='24' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='3' cy='5' r='0.65' fill='%23888888' fill-opacity='0.55'/%3E%3Ccircle cx='14' cy='2' r='0.55' fill='%23ffffff' fill-opacity='0.5'/%3E%3Ccircle cx='20' cy='11' r='0.65' fill='%23777777' fill-opacity='0.5'/%3E%3Ccircle cx='8' cy='15' r='0.55' fill='%23ffffff' fill-opacity='0.45'/%3E%3Ccircle cx='17' cy='20' r='0.6' fill='%23888888' fill-opacity='0.5'/%3E%3Ccircle cx='2' cy='21' r='0.5' fill='%23ffffff' fill-opacity='0.4'/%3E%3C/svg%3E");
 }
 
 html[data-bg-texture="none"] .app-ambient-grid::before {
@@ -454,8 +583,8 @@ html[data-bg-texture="none"] .app-ambient-grid::before {
   inset: 0;
   opacity: 0.012;
   pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.55' numOctaves='4' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size: 120px 120px;
+  background-image: url("data:image/svg+xml,%3Csvg width='18' height='18' viewBox='0 0 18 18' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='4' cy='4' r='0.5' fill='%23888888'/%3E%3Ccircle cx='13' cy='10' r='0.5' fill='%23ffffff'/%3E%3Ccircle cx='7' cy='15' r='0.5' fill='%23888888'/%3E%3C/svg%3E");
+  background-size: 18px 18px;
 }
 
 /* Subtle Architectural Card Pattern Overlay Utilities */
@@ -585,14 +714,14 @@ html[data-bg-texture="none"] .app-ambient-grid::before {
   isolation: isolate;
   border: 1px solid rgba(24, 23, 21, 0.08);
   box-shadow:
-    0 18px 34px -20px rgba(15, 14, 12, 0.10),
+    0 14px 24px -14px rgba(15, 14, 12, 0.055),
     inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 .dark .exec-sidebar {
   border-color: rgba(255, 255, 255, 0.08);
   box-shadow:
-    0 20px 38px -20px rgba(0, 0, 0, 0.68),
+    0 14px 24px -14px rgba(0, 0, 0, 0.36),
     inset 0 1px 0 rgba(255, 255, 255, 0.10);
 }
 
@@ -731,7 +860,7 @@ html[data-bg-texture="none"] .app-ambient-grid::before {
     inset 0 -2px 6px rgba(0, 0, 0, 0.32);
 }
 
-/* Signature Hero Smoked Obsidian / Alabaster Glass (Crisp, Low-Blur, Unclipped Shadow) */
+/* Signature Hero Smoked Obsidian / Alabaster Glass (Soft Bottom-Cast Hovering Shadow) */
 .surface-hero-glass {
   background-color: rgba(var(--theme-light-surface-rgb, 255, 255, 255), 0.80);
   -webkit-backdrop-filter: blur(10px) saturate(135%);
@@ -742,20 +871,22 @@ html[data-bg-texture="none"] .app-ambient-grid::before {
   backface-visibility: hidden;
   border-color: rgba(24, 23, 21, 0.08);
   box-shadow:
-    0 18px 40px -18px rgba(15, 14, 12, 0.10),
-    0 3px 10px -4px rgba(15, 14, 12, 0.04),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    0 14px 26px -14px rgba(15, 14, 12, 0.050),
+    0 26px 36px -22px rgba(15, 14, 12, 0.038),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  transition: background-color 0.2s ease, box-shadow 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .dark .surface-hero-glass {
   background-color: rgba(var(--theme-bg-surface-rgb, 22, 22, 24), 0.72);
   border-color: rgba(255, 255, 255, 0.095);
   box-shadow:
-    0 22px 46px -18px rgba(0, 0, 0, 0.66),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    0 14px 26px -14px rgba(0, 0, 0, 0.34),
+    0 26px 36px -22px rgba(0, 0, 0, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
-/* Standard Translucent Glass Surface (Subtle Low Blur, Unclipped Shadow) */
+/* Standard Translucent Glass Surface (Soft Bottom-Cast Hovering Shadow — never 4-sided or clipped) */
 .surface-glass {
   background-color: rgba(var(--theme-light-surface-rgb, 255, 255, 255), 0.78);
   -webkit-backdrop-filter: blur(9px) saturate(130%);
@@ -766,16 +897,19 @@ html[data-bg-texture="none"] .app-ambient-grid::before {
   backface-visibility: hidden;
   border-color: rgba(24, 23, 21, 0.08);
   box-shadow:
-    0 12px 26px -14px rgba(15, 14, 12, 0.07),
-    inset 0 1px 0 rgba(255, 255, 255, 0.88);
+    0 12px 22px -12px rgba(15, 14, 12, 0.042),
+    0 22px 32px -20px rgba(15, 14, 12, 0.032),
+    inset 0 1px 0 rgba(255, 255, 255, 0.90);
+  transition: background-color 0.2s ease, box-shadow 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .dark .surface-glass {
   background-color: rgba(var(--theme-bg-surface-rgb, 22, 22, 24), 0.68);
   border-color: rgba(255, 255, 255, 0.085);
   box-shadow:
-    0 16px 32px -14px rgba(0, 0, 0, 0.54),
-    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    0 12px 22px -12px rgba(0, 0, 0, 0.28),
+    0 22px 32px -20px rgba(0, 0, 0, 0.20),
+    inset 0 1px 0 rgba(255, 255, 255, 0.11);
 }
 
 .surface-glass-interactive {
@@ -787,30 +921,83 @@ html[data-bg-texture="none"] .app-ambient-grid::before {
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
   box-shadow:
-    0 8px 20px -12px rgba(15, 14, 12, 0.07),
-    inset 0 1px 0 rgba(255, 255, 255, 0.90);
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease, box-shadow 0.2s ease;
+    0 12px 22px -12px rgba(15, 14, 12, 0.042),
+    0 22px 32px -20px rgba(15, 14, 12, 0.032),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  transition: background-color 0.2s ease, box-shadow 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .surface-glass-interactive:hover {
-  background-color: rgba(var(--theme-light-surface-rgb, 255, 255, 255), 0.88);
+  background-color: rgba(var(--theme-light-surface-rgb, 255, 255, 255), 0.90);
   box-shadow:
-    0 14px 28px -14px rgba(15, 14, 12, 0.11),
-    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    0 16px 26px -14px rgba(15, 14, 12, 0.056),
+    0 28px 38px -24px rgba(15, 14, 12, 0.042),
+    inset 0 1px 0 rgba(255, 255, 255, 0.97);
 }
 
 .dark .surface-glass-interactive {
   background-color: rgba(var(--theme-bg-surface-rgb, 22, 21, 20), 0.68);
   box-shadow:
-    0 12px 24px -12px rgba(0, 0, 0, 0.48),
-    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    0 12px 22px -12px rgba(0, 0, 0, 0.28),
+    0 22px 32px -20px rgba(0, 0, 0, 0.20),
+    inset 0 1px 0 rgba(255, 255, 255, 0.11);
 }
 
 .dark .surface-glass-interactive:hover {
-  background-color: rgba(var(--theme-bg-surface-rgb, 32, 30, 28), 0.78);
+  background-color: rgba(var(--theme-bg-surface-rgb, 32, 30, 28), 0.80);
   box-shadow:
-    0 18px 34px -14px rgba(0, 0, 0, 0.64),
-    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    0 16px 26px -14px rgba(0, 0, 0, 0.36),
+    0 28px 38px -24px rgba(0, 0, 0, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .spotlight-surface.surface-glass:hover {
+    background-color: rgba(var(--theme-light-surface-rgb, 255, 255, 255), 0.88);
+    box-shadow:
+      0 16px 26px -14px rgba(15, 14, 12, 0.056),
+      0 28px 38px -24px rgba(15, 14, 12, 0.042),
+      inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  }
+
+  .dark .spotlight-surface.surface-glass:hover {
+    background-color: rgba(var(--theme-bg-surface-rgb, 30, 29, 28), 0.78);
+    box-shadow:
+      0 16px 26px -14px rgba(0, 0, 0, 0.36),
+      0 28px 38px -24px rgba(0, 0, 0, 0.26),
+      inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  }
+}
+
+/* Outer Hovering Shadow Shell for Swipeable Cards (never clipped by inner overflow-hidden) */
+.surface-card-shell {
+  transform: translate3d(0, 0, 0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  box-shadow:
+    0 12px 22px -12px rgba(15, 14, 12, 0.040),
+    0 22px 32px -20px rgba(15, 14, 12, 0.030);
+  transition: box-shadow 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dark .surface-card-shell {
+  box-shadow:
+    0 12px 22px -12px rgba(0, 0, 0, 0.28),
+    0 22px 32px -20px rgba(0, 0, 0, 0.20);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .surface-card-shell:hover {
+    box-shadow:
+      0 16px 26px -14px rgba(15, 14, 12, 0.056),
+      0 28px 38px -24px rgba(15, 14, 12, 0.042);
+  }
+
+  .dark .surface-card-shell:hover {
+    box-shadow:
+      0 16px 26px -14px rgba(0, 0, 0, 0.36),
+      0 28px 38px -24px rgba(0, 0, 0, 0.26);
+  }
 }
 
 /* Frosted List Card Surface */
@@ -824,31 +1011,45 @@ html[data-bg-texture="none"] .app-ambient-grid::before {
   backface-visibility: hidden;
   border-color: rgba(24, 23, 21, 0.08);
   box-shadow:
-    0 6px 18px -12px rgba(15, 14, 12, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.90);
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease, box-shadow 0.2s ease;
+    0 12px 22px -12px rgba(15, 14, 12, 0.040),
+    0 22px 32px -20px rgba(15, 14, 12, 0.030),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  transition: background-color 0.2s ease, box-shadow 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .surface-card-glass:hover {
   background-color: rgba(var(--theme-light-surface-rgb, 255, 255, 255), 0.97);
   box-shadow:
-    0 14px 28px -14px rgba(15, 14, 12, 0.10),
-    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    0 16px 26px -14px rgba(15, 14, 12, 0.056),
+    0 28px 38px -24px rgba(15, 14, 12, 0.042),
+    inset 0 1px 0 rgba(255, 255, 255, 0.97);
 }
 
 .dark .surface-card-glass {
   background-color: rgba(var(--theme-bg-surface-rgb, 22, 21, 20), 0.88);
   border-color: rgba(255, 255, 255, 0.085);
   box-shadow:
-    0 10px 22px -12px rgba(0, 0, 0, 0.48),
-    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    0 12px 22px -12px rgba(0, 0, 0, 0.28),
+    0 22px 32px -20px rgba(0, 0, 0, 0.20),
+    inset 0 1px 0 rgba(255, 255, 255, 0.11);
 }
 
 .dark .surface-card-glass:hover {
   background-color: rgba(var(--theme-bg-surface-rgb, 32, 30, 28), 0.93);
   box-shadow:
-    0 18px 34px -14px rgba(0, 0, 0, 0.64),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    0 16px 26px -14px rgba(0, 0, 0, 0.36),
+    0 28px 38px -24px rgba(0, 0, 0, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.surface-card-shell .surface-card-glass,
+.surface-card-shell .surface-card-glass:hover {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+.dark .surface-card-shell .surface-card-glass,
+.dark .surface-card-shell .surface-card-glass:hover {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .customer-card-cv {
@@ -877,16 +1078,61 @@ html[lang="bn"] .payment-details-surface .micro-mono-label {
   border-color: rgba(24, 23, 21, 0.08);
   isolation: isolate;
   box-shadow:
-    0 12px 26px -14px rgba(15, 14, 12, 0.07),
-    inset 0 1px 0 rgba(255, 255, 255, 0.90);
+    0 12px 24px -12px rgba(15, 14, 12, 0.045),
+    0 24px 34px -20px rgba(15, 14, 12, 0.034),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  transition: box-shadow 0.24s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease;
 }
 
 .dark .surface-owner-card {
   background-color: rgba(var(--theme-bg-surface-rgb, 22, 21, 20), 0.82);
   border-color: rgba(255, 255, 255, 0.085);
   box-shadow:
-    0 16px 32px -14px rgba(0, 0, 0, 0.56),
-    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    0 12px 24px -12px rgba(0, 0, 0, 0.30),
+    0 24px 34px -20px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Lightweight GPU-friendly card surface for large multi-row Settings sections (soft bottom-cast hovering shadow) */
+.surface-settings-card {
+  background-color: rgba(var(--theme-light-surface-rgb, 255, 255, 255), 0.88);
+  border-color: rgba(24, 23, 21, 0.08);
+  box-shadow:
+    0 12px 24px -12px rgba(15, 14, 12, 0.045),
+    0 24px 34px -20px rgba(15, 14, 12, 0.034),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  transition: box-shadow 0.24s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease;
+}
+
+.dark .surface-settings-card {
+  background-color: rgba(var(--theme-bg-surface-rgb, 22, 21, 20), 0.84);
+  border-color: rgba(255, 255, 255, 0.085);
+  box-shadow:
+    0 12px 24px -12px rgba(0, 0, 0, 0.30),
+    0 24px 34px -20px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .surface-owner-card:hover,
+  .surface-settings-card:hover {
+    box-shadow:
+      0 16px 28px -14px rgba(15, 14, 12, 0.058),
+      0 28px 40px -26px rgba(15, 14, 12, 0.042),
+      inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  }
+
+  .dark .surface-owner-card:hover,
+  .dark .surface-settings-card:hover {
+    box-shadow:
+      0 16px 28px -14px rgba(0, 0, 0, 0.38),
+      0 28px 40px -26px rgba(0, 0, 0, 0.28),
+      inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  }
+}
+
+.settings-cv-block {
+  /* Avoid content-visibility paint containment so hovering Settings card shadows are never hard-clipped */
 }
 
 /* Clean Translucent Modals, Sheets & Floating Dropdowns (no nested backdrop-filter over backdrop layer) */
@@ -1251,18 +1497,26 @@ button, a, input, select, textarea {
   scrollbar-width: none !important;
 }
 
-/* Horizontal swipeable card carousel: swipeable without vertical scroll drift or snap hijacking */
+/* Horizontal swipeable card carousel: shadow bleed aligned with viewport padding so bottom-cast shadows never clip */
 .horizontal-snap-strip {
   overflow-x: auto;
-  overflow-y: hidden;
+  overflow-y: visible;
   overflow-anchor: none;
-  padding: 18px 16px;
-  margin: -18px -16px;
+  padding: 16px 16px 48px;
+  margin: -16px -16px -48px;
   scroll-padding-left: 16px;
   touch-action: pan-x pan-y;
   overscroll-behavior-x: contain;
   overscroll-behavior-y: auto;
   -webkit-overflow-scrolling: touch;
+}
+
+@media (min-width: 640px) {
+  .horizontal-snap-strip {
+    padding: 16px 24px 48px;
+    margin: -16px -24px -48px;
+    scroll-padding-left: 24px;
+  }
 }
 
 @media (min-width: 768px) {
@@ -1282,7 +1536,6 @@ button, a, input, select, textarea {
 
 .animate-reveal {
   animation: smoothReveal 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: transform, opacity;
   transform: translate3d(0, 0, 0);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
@@ -1301,7 +1554,6 @@ button, a, input, select, textarea {
 
 .motion-view-enter {
   animation: viewEnter 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: transform, opacity;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
@@ -1732,13 +1984,11 @@ html.dark [data-sonner-toast].sonner-custom-toast {
 
 .dash-anim-fade {
   animation: dashFadeUp 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
 }
 
 .dash-anim-bar-x {
   transform-origin: left center;
   animation: barGrowX 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform;
 }
 
 /* Subtle architectural micro-stripe texture inside modern progress fills */
@@ -1761,7 +2011,6 @@ html.dark [data-sonner-toast].sonner-custom-toast {
 .dash-anim-bar-y {
   transform-origin: bottom center;
   animation: barGrowY 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform;
 }
 
 /* Shimmering Skeleton Placeholders */
@@ -1795,6 +2044,30 @@ html.dark [data-sonner-toast].sonner-custom-toast {
     rgba(255, 255, 255, 0.035) 34%
   );
   background-size: 220% 100%;
+}
+
+/* Capacitor Android & Mobile GPU Blur Calibration: keeps every frosted blur crisp while trimming excess mobile overdraw */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  .surface-hero-glass,
+  .surface-glass,
+  .surface-glass-interactive,
+  .surface-card-glass {
+    -webkit-backdrop-filter: blur(7px) saturate(124%);
+    backdrop-filter: blur(7px) saturate(124%);
+  }
+
+  .top-navbar-progressive-blur {
+    -webkit-backdrop-filter: blur(14px) saturate(135%);
+    backdrop-filter: blur(14px) saturate(135%);
+  }
+
+  [data-sonner-toaster] [data-sonner-toast],
+  li[data-sonner-toast],
+  [data-sonner-toast],
+  [data-sonner-toast].sonner-custom-toast {
+    -webkit-backdrop-filter: blur(8px) saturate(125%) !important;
+    backdrop-filter: blur(8px) saturate(125%) !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1857,6 +2130,10 @@ html.reduce-motion .client-card-reveal {
 }
 
 html.reduce-motion .surface-glass-interactive:hover,
+html.reduce-motion .spotlight-surface.surface-glass:hover,
+html.reduce-motion .spotlight-surface.surface-glass-interactive:hover,
+html.reduce-motion .surface-card-shell:hover,
+html.reduce-motion .surface-card-glass:hover,
 html.reduce-motion .touch-press:active {
   transform: none !important;
 }
@@ -1882,64 +2159,83 @@ html.theme-switching *,
 html.theme-switching *::before,
 html.theme-switching *::after {
   transition: none !important;
-  animation-duration: 0.001ms !important;
 }
 
-::view-transition-group(root) {
-  animation-duration: 480ms;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+::view-transition-group(root),
+::view-transition-image-pair(root) {
+  animation: none !important;
 }
 
 ::view-transition-image-pair(root) {
-  isolation: isolate;
+  isolation: isolate !important;
 }
 
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-  display: block;
-  height: 100%;
-  overflow: clip;
-  will-change: clip-path;
-  backface-visibility: hidden;
-  transform: translateZ(0);
+  animation: none !important;
+  mix-blend-mode: normal !important;
+  opacity: 1 !important;
 }
 
-@keyframes theme-circle-expand {
-  0% {
-    clip-path: circle(0px at var(--theme-clip-x, 50vw) var(--theme-clip-y, 50vh));
-  }
-  100% {
-    clip-path: circle(var(--theme-clip-r, 150vmax) at var(--theme-clip-x, 50vw) var(--theme-clip-y, 50vh));
-  }
+html[data-theme-transition="expand"]::view-transition {
+  background-color: var(--theme-light-canvas, #F4F5F6) !important;
 }
 
-@keyframes theme-circle-collapse {
-  0% {
-    clip-path: circle(var(--theme-clip-r, 150vmax) at var(--theme-clip-x, 50vw) var(--theme-clip-y, 50vh));
-  }
-  100% {
-    clip-path: circle(0px at var(--theme-clip-x, 50vw) var(--theme-clip-y, 50vh));
-  }
+html[data-theme-transition="collapse"]::view-transition {
+  background-color: var(--theme-bg-canvas, #0D0D0E) !important;
 }
 
 html[data-theme-transition="expand"]::view-transition-old(root) {
-  animation: none;
-  z-index: 1;
+  z-index: 1 !important;
+  pointer-events: none;
 }
 
 html[data-theme-transition="expand"]::view-transition-new(root) {
-  animation: theme-circle-expand 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  z-index: 9999;
+  z-index: 9999 !important;
+  clip-path: circle(0px at var(--theme-clip-x, 50%) var(--theme-clip-y, 50%));
+  pointer-events: none;
 }
 
 html[data-theme-transition="collapse"]::view-transition-old(root) {
-  animation: theme-circle-collapse 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  z-index: 9999;
+  z-index: 9999 !important;
+  clip-path: circle(var(--theme-clip-r, 150vmax) at var(--theme-clip-x, 50%) var(--theme-clip-y, 50%));
+  pointer-events: none;
 }
 
 html[data-theme-transition="collapse"]::view-transition-new(root) {
-  animation: none;
-  z-index: 1;
+  z-index: 1 !important;
+  pointer-events: none;
+}
+
+@keyframes clydeSpeechWordIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 5px, 0);
+    filter: blur(5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+
+.clyde-speech-word {
+  display: inline-block;
+  animation: clydeSpeechWordIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes clydeWriterDotPulse {
+  0%, 100% {
+    transform: scale(0.9);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.16);
+    opacity: 1;
+  }
+}
+
+.clyde-writer-dot {
+  animation: clydeWriterDotPulse 880ms ease-in-out infinite;
 }

@@ -229,13 +229,13 @@ export function describeWeatherCode(
   }
   if (code === 45 || code === 48) {
     return {
-      label: bn ? 'কুয়াশাচ্ছন্ন' : 'Foggy',
+      label: bn ? 'কুয়াশাচ্ছন্ন' : 'Foggy',
       icon: 'fog',
     };
   }
   if ((code >= 51 && code <= 57)) {
     return {
-      label: bn ? 'গুঁড়ি গুঁড়ি বৃষ্টি' : 'Drizzle',
+      label: bn ? 'গুঁড়ি গুঁড়ি বৃষ্টি' : 'Drizzle',
       icon: 'drizzle',
     };
   }

@@ -17,6 +17,7 @@ import {
   resolvePaymentDetailsByQrId,
 } from '../lib/paymentStash';
 import { Language  } from '../lib/translations';
+import { useBackLayer } from '../lib/backNavigation';
 import ModalPortal, { useModalScrollLock } from './ModalPortal';
 
 interface QrScannerModalProps {
@@ -33,6 +34,11 @@ export default function QrScannerModal({
   lang,
 }: QrScannerModalProps) {
   useModalScrollLock(isOpen);
+  useBackLayer(isOpen, () => {
+    triggerHaptic('tick');
+    stopCamera();
+    onClose();
+  }, 'qr-scanner');
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);

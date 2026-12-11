@@ -19,10 +19,13 @@ for (const [pathKey, loader] of Object.entries(rawDynamicModules)) {
 
 const SYNC_ICON_CACHE = new Map<string, DynamicSolarComponent>();
 const IN_FLIGHT = new Map<string, Promise<DynamicSolarComponent | null>>();
+const FAILED_IDS = new Set<string>();
 const EXACT_ID_BY_LOWER = new Map<string, string>();
 for (const entry of SOLAR_ICON_CATALOG) {
   EXACT_ID_BY_LOWER.set(entry.id.toLowerCase(), entry.id);
 }
+
+let catalogWarmupStarted = false;
 
 export function registerSyncSolarIcons(entries: Array<[string, DynamicSolarComponent]>) {
   for (const [id, comp] of entries) {
@@ -50,6 +53,8 @@ export async function loadSolarIconById(id?: string | null): Promise<DynamicSola
   const cached = getCachedSolarIcon(canonical);
   if (cached) return cached;
 
+  if (FAILED_IDS.has(canonical)) return null;
+
   const existing = IN_FLIGHT.get(canonical);
   if (existing) return existing;
 
@@ -67,15 +72,60 @@ export async function loadSolarIconById(id?: string | null): Promise<DynamicSola
         SYNC_ICON_CACHE.set(canonical.toLowerCase(), comp);
         return comp;
       }
+      FAILED_IDS.add(canonical);
       return null;
     })
-    .catch(() => null)
+    .catch(() => {
+      FAILED_IDS.add(canonical);
+      return null;
+    })
     .finally(() => {
       IN_FLIGHT.delete(canonical);
     });
 
   IN_FLIGHT.set(canonical, promise);
   return promise;
+}
+
+/**
+ * Concurrently preloads batches of native Solar icons so grids & suggestion strips
+ * snap into place rapidly without queueing individual React mount lifecycles.
+ */
+export async function prefetchNativeSolarIcons(ids: Array<string | null | undefined>, concurrency = 18): Promise<void> {
+  const pending = Array.from(
+    new Set(
+      ids
+        .map((id) => getCanonicalSolarIconId(id))
+        .filter((id): id is string => Boolean(id && !getCachedSolarIcon(id) && !FAILED_IDS.has(id) && SOLAR_SLUG_BY_ID[id]))
+    )
+  );
+  if (pending.length === 0) return;
+
+  let cursor = 0;
+  const workerCount = Math.min(concurrency, pending.length);
+  const workers = Array.from({ length: workerCount }, async () => {
+    while (cursor < pending.length) {
+      const nextId = pending[cursor++];
+      if (nextId) {
+        await loadSolarIconById(nextId);
+      }
+    }
+  });
+  await Promise.all(workers);
+}
+
+export function warmupNativeSolarCatalog(count = 120): void {
+  if (catalogWarmupStarted || typeof window === 'undefined') return;
+  catalogWarmupStarted = true;
+  const batchIds = SOLAR_ICON_CATALOG.slice(0, count).map((e) => e.id);
+  const run = () => {
+    void prefetchNativeSolarIcons(batchIds, 16);
+  };
+  if ('requestIdleCallback' in window && typeof (window as any).requestIdleCallback === 'function') {
+    (window as any).requestIdleCallback(run, { timeout: 1400 });
+  } else {
+    window.setTimeout(run, 400);
+  }
 }
 
 export function useSolarIconComponent(
@@ -85,13 +135,21 @@ export function useSolarIconComponent(
   const canonical = getCanonicalSolarIconId(id);
   const cached = getCachedSolarIcon(canonical) || getCachedSolarIcon(id);
   const [, setLoadedTick] = useState(0);
+  const [failedId, setFailedId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!canonical || getCachedSolarIcon(canonical)) return;
+    setFailedId(null);
+    if (!canonical || getCachedSolarIcon(canonical) || !SOLAR_SLUG_BY_ID[canonical] || FAILED_IDS.has(canonical)) {
+      return;
+    }
     let active = true;
+
     loadSolarIconById(canonical).then((comp) => {
-      if (active && comp) {
+      if (!active) return;
+      if (comp) {
         setLoadedTick((v) => v + 1);
+      } else {
+        setFailedId(canonical);
       }
     });
     return () => {
@@ -100,8 +158,9 @@ export function useSolarIconComponent(
   }, [canonical]);
 
   if (cached) return cached;
-  // Return null while loading a known catalog icon so we never flash an unrelated '#' glyph
-  if (canonical && SOLAR_SLUG_BY_ID[canonical]) return null;
+  if (canonical && SOLAR_SLUG_BY_ID[canonical] && !FAILED_IDS.has(canonical) && failedId !== canonical) {
+    return null;
+  }
   return fallback;
 }
 
@@ -115,7 +174,7 @@ export const LazySolarIcon: React.FC<{
   if (!IconComp) {
     return React.createElement('span', {
       'aria-hidden': true,
-      className: `${className} inline-block rounded-full bg-current opacity-20 animate-pulse shrink-0`,
+      className: `${className} inline-block rounded-full border-[1.75px] border-current/25 border-t-current animate-spin shrink-0`,
       style,
     });
   }

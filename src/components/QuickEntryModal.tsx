@@ -8,6 +8,7 @@ import {
 import { SolarIcon  } from './SolarIcon';
 import { translations, formatNumber, formatIndianNumberString, Language  } from '../lib/translations';
 import { triggerHaptic  } from '../lib/haptics';
+import { playSound } from '../lib/sounds';
 import { toast  } from 'sonner';
 import { getPhoneticKey, matchesPhonetic, isPhoneticSearchEnabled  } from '../lib/phonetics';
 import ContactNumberPickerModal from './ContactNumberPickerModal';
@@ -20,6 +21,7 @@ import { dismissCustomKeypad, useNumpadInputMode  } from './CalculatorKeypad';
 import TransactionDatePicker, { getTodayDateStr, buildTransactionDateFromStr } from './TransactionDatePicker';
 import { collection, getDocs, query, where  } from 'firebase/firestore';
 import { db  } from '../firebase';
+import { useBackLayer } from '../lib/backNavigation';
 
 interface QuickEntryModalProps {
   isOpen: boolean;
@@ -72,6 +74,16 @@ function QuickEntryModalInner({
 
   const submitBtnRef = React.useRef<HTMLButtonElement>(null);
   const formScrollRef = React.useRef<HTMLDivElement>(null);
+  const switchTrackRef = React.useRef<HTMLDivElement>(null);
+  const switchDragRef = React.useRef<{
+    startX: number;
+    startY: number;
+    startPct: number;
+    active: boolean;
+    lastSide: 'due' | 'payment';
+  } | null>(null);
+  const suppressSwitchClickRef = React.useRef(false);
+  const [switchDragPct, setSwitchDragPct] = useState<number | null>(null);
   const [type, setType] = useState<'due' | 'payment'>('due');
   const [duplicateTxWarning, setDuplicateTxWarning] = useState<Transaction | null>(null);
   const [hasShownDuplicateWarning, setHasShownDuplicateWarning] = useState(false);
@@ -139,6 +151,8 @@ function QuickEntryModalInner({
  });
 
  useModalScrollLock(true);
+ useBackLayer(true, onClose, 'quick-entry');
+ useBackLayer(Boolean(duplicateTxWarning), () => setDuplicateTxWarning(null), 'quick-entry-duplicate');
 
  React.useEffect(() => {
    const handleEsc = (e: KeyboardEvent) => {
@@ -574,10 +588,27 @@ function QuickEntryModalInner({
 
           {/* Header */}
           <div className="px-5 sm:px-6 pt-3.5 sm:pt-5 pb-3.5 border-b border-slate-900/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-3 shrink-0">
-            <div className="min-w-0">
-              <h3 className="font-display text-lg font-medium text-slate-950 dark:text-white tracking-tight truncate">
-                {t.quickEntryTitle}
-              </h3>
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className={`w-10 h-10 rounded-2xl border flex items-center justify-center shrink-0 transition-colors ${
+                  type === 'due'
+                    ? 'bg-rose-500/[0.09] border-rose-500/20 text-rose-600 dark:text-rose-400'
+                    : 'bg-emerald-500/[0.09] border-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+                }`}
+              >
+                {isCreditCardContext && type === 'due' ? (
+                  <SolarIcon icon={CardIcon} className="w-4.5 h-4.5" />
+                ) : type === 'due' ? (
+                  <SolarIcon icon={ArrowRightUpIcon} className="w-4.5 h-4.5" />
+                ) : (
+                  <SolarIcon icon={ArrowLeftDownIcon} className="w-4.5 h-4.5" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <h3 className="font-display text-lg font-medium text-slate-950 dark:text-white tracking-tight truncate leading-tight">
+                  {t.quickEntryTitle}
+                </h3>
+              </div>
             </div>
             <button
               type="button"
@@ -597,85 +628,169 @@ function QuickEntryModalInner({
             {/* Scrollable Editorial Form Body */}
             <div ref={formScrollRef} className="flex-1 min-h-0 overflow-y-auto hide-scrollbar p-5 sm:p-6 space-y-5">
 
-              {/* 1. Architectural Sliding Segmented Switcher (Due vs Payment) */}
+              {/* 1. Architectural Sliding Segmented Switcher (Due vs Payment — Clickable & Horizontal Slidable) */}
               <div className="space-y-2">
-                <div className="relative grid grid-cols-2 p-1 rounded-full bg-slate-900/[0.045] dark:bg-white/[0.05] border border-slate-900/[0.07] dark:border-white/[0.08]">
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-white dark:bg-white/[0.14] shadow-sm border border-slate-900/[0.06] dark:border-white/[0.08] will-change-transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                    style={{
-                      transform: `translate3d(${type === 'payment' ? '100%' : '0%'}, 0, 0)`
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic('single');
-                      setType('due');
-                      setSelectedTag(null);
-                      setSelectedCustomIcon(null);
-                      setPaymentQuickFillIntent(null);
-                    }}
-                    className={`relative z-10 py-2.5 px-3 rounded-full flex items-center justify-center gap-2 transition-colors duration-200 cursor-pointer ${
-                      type === 'due'
-                        ? 'text-slate-950 dark:text-white'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                    }`}
-                    id="tab_give_due"
-                  >
-                    <span className={`inline-flex items-center justify-center shrink-0 transition-colors ${
-                      type === 'due'
-                        ? 'text-rose-600 dark:text-rose-400'
-                        : 'opacity-70'
-                    }`}>
-                      {isCreditCardContext ? (
-                        <SolarIcon icon={CardIcon} className="w-3.5 h-3.5" />
-                      ) : (
-                        <SolarIcon icon={ArrowRightUpIcon} className="w-3.5 h-3.5" />
-                      )}
-                    </span>
-                    <span className="text-xs sm:text-[13px] font-medium truncate">
-                      {isCreditCardContext
-                        ? (lang === 'bn' ? 'কার্ড বিল যোগ' : 'Add Card Bill')
-                        : t.giveDue}
-                    </span>
-                  </button>
+                {(() => {
+                  const visualSide: 'due' | 'payment' =
+                    switchDragPct !== null ? (switchDragPct >= 0.5 ? 'payment' : 'due') : type;
+                  const thumbPct = switchDragPct !== null ? switchDragPct * 100 : type === 'payment' ? 100 : 0;
+                  const selectType = (nextType: 'due' | 'payment', soundType: 'toggle' | 'swipe' = 'toggle') => {
+                    if (type === nextType) return;
+                    triggerHaptic('single');
+                    playSound(soundType, nextType === 'payment' ? 'on' : 'off');
+                    setType(nextType);
+                    setSelectedTag(null);
+                    setSelectedCustomIcon(null);
+                    setPaymentQuickFillIntent(null);
+                  };
+                  return (
+                    <div
+                      ref={switchTrackRef}
+                      onPointerDown={(e) => {
+                        if (e.button !== 0 && e.pointerType === 'mouse') return;
+                        switchDragRef.current = {
+                          startX: e.clientX,
+                          startY: e.clientY,
+                          startPct: type === 'payment' ? 1 : 0,
+                          active: false,
+                          lastSide: type,
+                        };
+                      }}
+                      onPointerMove={(e) => {
+                        const drag = switchDragRef.current;
+                        const track = switchTrackRef.current;
+                        if (!drag || !track) return;
+                        const dx = e.clientX - drag.startX;
+                        const dy = e.clientY - drag.startY;
+                        if (!drag.active) {
+                          if (Math.abs(dx) > 6 && Math.abs(dx) >= Math.abs(dy)) {
+                            drag.active = true;
+                            try {
+                              track.setPointerCapture(e.pointerId);
+                            } catch {}
+                          } else if (Math.abs(dy) > 10) {
+                            switchDragRef.current = null;
+                            return;
+                          } else {
+                            return;
+                          }
+                        }
+                        const halfW = Math.max(40, track.getBoundingClientRect().width * 0.5);
+                        const nextPct = Math.max(0, Math.min(1, drag.startPct + dx / halfW));
+                        const nextSide: 'due' | 'payment' = nextPct >= 0.5 ? 'payment' : 'due';
+                        if (nextSide !== drag.lastSide) {
+                          drag.lastSide = nextSide;
+                          triggerHaptic('tick');
+                        }
+                        setSwitchDragPct(nextPct);
+                      }}
+                      onPointerUp={(e) => {
+                        const drag = switchDragRef.current;
+                        switchDragRef.current = null;
+                        const track = switchTrackRef.current;
+                        if (track && track.hasPointerCapture(e.pointerId)) {
+                          try {
+                            track.releasePointerCapture(e.pointerId);
+                          } catch {}
+                        }
+                        if (drag?.active) {
+                          suppressSwitchClickRef.current = true;
+                          requestAnimationFrame(() => {
+                            suppressSwitchClickRef.current = false;
+                          });
+                          const halfW = Math.max(40, track ? track.getBoundingClientRect().width * 0.5 : 120);
+                          const finalPct = Math.max(0, Math.min(1, drag.startPct + (e.clientX - drag.startX) / halfW));
+                          const targetSide: 'due' | 'payment' = finalPct >= 0.5 ? 'payment' : 'due';
+                          setSwitchDragPct(null);
+                          selectType(targetSide, 'swipe');
+                        } else {
+                          setSwitchDragPct(null);
+                        }
+                      }}
+                      onPointerCancel={() => {
+                        switchDragRef.current = null;
+                        setSwitchDragPct(null);
+                      }}
+                      className="relative grid grid-cols-2 p-1 rounded-full surface-subcard border border-slate-900/[0.07] dark:border-white/[0.08] touch-pan-y select-none cursor-grab active:cursor-grabbing"
+                    >
+                      <div
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-slate-950 dark:bg-white shadow-sm will-change-transform ${
+                          switchDragPct !== null ? '' : 'transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                        }`}
+                        style={{
+                          transform: `translate3d(${thumbPct}%, 0, 0)`
+                        }}
+                      />
+                      <button
+                        type="button"
+                        data-sound="toggle"
+                        aria-checked={visualSide === 'due'}
+                        onClick={() => {
+                          if (suppressSwitchClickRef.current) return;
+                          selectType('due', 'toggle');
+                        }}
+                        className={`relative z-10 py-2.5 px-3 rounded-full flex items-center justify-center gap-2 transition-colors duration-200 cursor-pointer ${
+                          visualSide === 'due'
+                            ? 'text-white dark:text-slate-950'
+                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                        }`}
+                        id="tab_give_due"
+                      >
+                        <span className={`inline-flex items-center justify-center shrink-0 transition-colors ${
+                          visualSide === 'due'
+                            ? 'text-rose-400 dark:text-rose-600'
+                            : 'opacity-70'
+                        }`}>
+                          {isCreditCardContext ? (
+                            <SolarIcon icon={CardIcon} className="w-3.5 h-3.5" />
+                          ) : (
+                            <SolarIcon icon={ArrowRightUpIcon} className="w-3.5 h-3.5" />
+                          )}
+                        </span>
+                        <span className="text-xs sm:text-[13px] font-medium truncate">
+                          {isCreditCardContext
+                            ? (lang === 'bn' ? 'কার্ড বিল যোগ' : 'Add Card Bill')
+                            : t.giveDue}
+                        </span>
+                      </button>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic('single');
-                      setType('payment');
-                      setSelectedTag(null);
-                      setSelectedCustomIcon(null);
-                      setPaymentQuickFillIntent(null);
-                    }}
-                    className={`relative z-10 py-2.5 px-3 rounded-full flex items-center justify-center gap-2 transition-colors duration-200 cursor-pointer ${
-                      type === 'payment'
-                        ? 'text-slate-950 dark:text-white'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                    }`}
-                    id="tab_get_payment"
-                  >
-                    <span className={`inline-flex items-center justify-center shrink-0 transition-colors ${
-                      type === 'payment'
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : 'opacity-70'
-                    }`}>
-                      <SolarIcon icon={ArrowLeftDownIcon} className="w-3.5 h-3.5" />
-                    </span>
-                    <span className="text-xs sm:text-[13px] font-medium truncate">
-                      {isCreditCardContext
-                        ? (lang === 'bn' ? 'কার্ড বিল পরিশোধ' : 'Pay Card Bill')
-                        : t.getPayment}
-                    </span>
-                  </button>
-                </div>
+                      <button
+                        type="button"
+                        data-sound="toggle"
+                        aria-checked={visualSide === 'payment'}
+                        onClick={() => {
+                          if (suppressSwitchClickRef.current) return;
+                          selectType('payment', 'toggle');
+                        }}
+                        className={`relative z-10 py-2.5 px-3 rounded-full flex items-center justify-center gap-2 transition-colors duration-200 cursor-pointer ${
+                          visualSide === 'payment'
+                            ? 'text-white dark:text-slate-950'
+                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                        }`}
+                        id="tab_get_payment"
+                      >
+                        <span className={`inline-flex items-center justify-center shrink-0 transition-colors ${
+                          visualSide === 'payment'
+                            ? 'text-emerald-400 dark:text-emerald-600'
+                            : 'opacity-70'
+                        }`}>
+                          <SolarIcon icon={ArrowLeftDownIcon} className="w-3.5 h-3.5" />
+                        </span>
+                        <span className="text-xs sm:text-[13px] font-medium truncate">
+                          {isCreditCardContext
+                            ? (lang === 'bn' ? 'কার্ড বিল পরিশোধ' : 'Pay Card Bill')
+                            : t.getPayment}
+                        </span>
+                      </button>
+                    </div>
+                  );
+                })()}
                 <p className="text-[11px] text-center text-slate-500 dark:text-slate-400 font-normal">
                   {type === 'due'
                     ? (isCreditCardContext
                         ? (lang === 'bn' ? 'কার্ড দিয়ে কেনাকাটা বা বিল খরচ' : 'Charge added to card cycle')
-                        : (lang === 'bn' ? 'গ্রাহকের খতিয়ানে নতুন বাকি যুক্ত হবে' : 'Recorded as receivable balance'))
+                        : (lang === 'bn' ? 'গ্রাহকের খতিয়ানে নতুন বাকি যুক্ত হবে' : 'Recorded as receivable balance'))
                     : (isCreditCardContext
                         ? (lang === 'bn' ? 'কার্ডের বিল পরিশোধ করা হলো' : 'Payment deducted from card balance')
                         : (lang === 'bn' ? 'নগদ আদায় বকেয়া থেকে বিয়োগ হবে' : 'Deducted from outstanding due'))}
@@ -683,11 +798,19 @@ function QuickEntryModalInner({
               </div>
 
               {/* 2. Monumental Open Editorial Amount Stage */}
-              <div className="rounded-[24px] surface-subcard border border-slate-900/[0.07] dark:border-white/[0.08] p-4 sm:p-5 space-y-3">
-                <div className="h-6 flex items-center justify-between gap-2">
-                  <span className={lang === 'bn' ? 'text-[11px] font-medium tracking-normal text-slate-500 dark:text-slate-400' : 'micro-mono-label text-slate-500 dark:text-slate-400 font-medium'}>
-                    {t.amountLabel}
-                  </span>
+              <div className="relative overflow-hidden rounded-[24px] surface-subcard border border-slate-900/[0.07] dark:border-white/[0.08] p-4 sm:p-5 space-y-3">
+                <div
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute -top-12 -right-12 w-36 h-36 rounded-full blur-2xl opacity-60 transition-colors duration-300 ${
+                    type === 'due' ? 'bg-rose-500/12' : 'bg-emerald-500/12'
+                  }`}
+                />
+                <div className="relative h-6 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className={lang === 'bn' ? 'text-[11px] font-medium tracking-normal text-slate-500 dark:text-slate-400' : 'micro-mono-label text-slate-500 dark:text-slate-400 font-medium'}>
+                      {t.amountLabel}
+                    </span>
+                  </div>
                   <button
                     type="button"
                     disabled={!amountInput}
@@ -767,6 +890,13 @@ function QuickEntryModalInner({
                         } else {
                           setPaymentQuickFillIntent(null);
                           setAmountInput('');
+                          const trimmedDesc = description.trim();
+                          if (
+                            trimmedDesc === 'Billed Statement Payment' ||
+                            trimmedDesc === 'পূর্ববর্তী মাসের বিল পরিশোধ'
+                          ) {
+                            setDescription('');
+                          }
                         }
                       }}
                       className={`w-full flex items-center text-left gap-2.5 px-3 py-2.5 rounded-2xl border cursor-pointer transition-colors select-none ${
@@ -786,7 +916,7 @@ function QuickEntryModalInner({
                         {isChecked && <SolarIcon icon={CheckCircleIcon} className="w-3 h-3" />}
                       </span>
                       <span className="text-xs font-medium text-amber-800 dark:text-amber-200 select-none">
-                        {lang === 'bn' ? 'পূর্ববর্তী মাসের বিল্ড বকেয়া পরিশোধ করুন' : "Pay billed (previous month's)"} ({currencySymbol}{formatNumber(creditCardBilledDue, lang)})
+                        {lang === 'bn' ? 'পূর্ববর্তী মাসের বিল্ড বকেয়া পরিশোধ করুন' : "Pay billed (previous month's)"} ({currencySymbol}{formatNumber(creditCardBilledDue, lang)})
                       </span>
                     </button>
                   );
@@ -834,7 +964,7 @@ function QuickEntryModalInner({
                       <span className="text-xs font-medium text-slate-900 dark:text-white select-none">
                         {(currentCustomer as any).accountType === 'credit_card'
                           ? (lang === 'bn' ? 'সম্পূর্ণ কার্ড বিল পরিশোধ করুন' : 'Pay total card balance')
-                          : (lang === 'bn' ? 'সম্পূর্ণ বকেয়া পরিশোধ করুন' : 'Settle complete due')} ({currencySymbol}{formatNumber(targetDue, lang)})
+                          : (lang === 'bn' ? 'সম্পূর্ণ বকেয়া পরিশোধ করুন' : 'Settle complete due')} ({currencySymbol}{formatNumber(targetDue, lang)})
                       </span>
                     </button>
                   );
@@ -870,7 +1000,7 @@ function QuickEntryModalInner({
                     {showAddNewCustomer ? (
                       <>
                         <SolarIcon icon={AltArrowLeftIcon} className="w-3 h-3" />
-                        <span>{lang === 'bn' ? 'তালিকায় ফিরুন' : 'Back to List'}</span>
+                        <span>{lang === 'bn' ? 'তালিকায় ফিরুন' : 'Back to List'}</span>
                       </>
                     ) : (
                       <>
@@ -944,7 +1074,7 @@ function QuickEntryModalInner({
                         ))}
 
                         {filteredCustomers.length === 0 && (
-                          <div className="col-span-2 w-full text-center py-4 bg-slate-900/[0.02] dark:bg-white/[0.02] rounded-2xl border border-slate-900/[0.08] dark:border-white/[0.08] text-slate-500 text-xs">
+                          <div className="col-span-2 w-full text-center py-4 bg-slate-900/[0.02] dark:bg-white/[0.02] rounded-2xl border border-dashed border-slate-900/[0.2] dark:border-white/[0.2] text-slate-500 dark:text-slate-400 text-xs">
                             {lang === 'bn' ? 'কোনো গ্রাহক মেলেনি। উপরে "+ নতুন গ্রাহক" চাপুন।' : 'No matching client. Tap "+ New Client" above.'}
                           </div>
                         )}
@@ -989,7 +1119,7 @@ function QuickEntryModalInner({
                         }`}
                       >
                         <SolarIcon icon={UsersGroupRoundedIcon} className="w-3.5 h-3.5" />
-                        <span className="truncate">{lang === 'bn' ? 'গ্রাহক খতিয়ান' : 'Customer Ledger'}</span>
+                        <span className="truncate">{lang === 'bn' ? 'গ্রাহক খতিয়ান' : 'Customer Ledger'}</span>
                       </button>
                       <button
                         type="button"
@@ -1088,6 +1218,7 @@ function QuickEntryModalInner({
                             type="text"
                             inputMode={numpadNumericMode}
                             data-numpad="true"
+                            data-integer-only="true"
                             placeholder={lang === 'bn' ? '১-৩১' : '1–31'}
                             value={newBillingDay}
                             onChange={(e) => {
@@ -1143,9 +1274,9 @@ function QuickEntryModalInner({
             </div>
 
             {/* Sticky Bottom Confirm */}
-            <div className="px-5 sm:px-6 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-5 border-t border-slate-900/[0.06] dark:border-white/[0.06] bg-white/60 dark:bg-[#111214]/55 backdrop-blur-md shrink-0">
+            <div className="px-5 sm:px-6 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-5 border-t border-slate-900/[0.06] dark:border-white/[0.06] bg-white/92 dark:bg-[#111214]/92 shrink-0 space-y-2.5">
               {errorMsg && (
-                <div className="p-3 mb-3 bg-rose-500/10 rounded-2xl text-rose-600 dark:text-rose-400 font-medium text-xs flex items-start gap-2">
+                <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-2xl text-rose-600 dark:text-rose-400 font-medium text-xs flex items-start gap-2">
                   <SolarIcon icon={DangerTriangleIcon} className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{errorMsg}</span>
                 </div>
@@ -1155,23 +1286,36 @@ function QuickEntryModalInner({
                 ref={submitBtnRef}
                 type="submit"
                 disabled={isSubmitting}
-                className={`w-full py-3.5 rounded-full font-semibold text-sm flex items-center justify-center gap-2 transition-[background-color,box-shadow,border-color,opacity,filter] duration-200 cursor-pointer select-none active:brightness-95 text-white backdrop-blur-md backdrop-saturate-150 border ${
-                  type === 'due'
-                    ? 'bg-rose-600/86 hover:bg-rose-600/94 dark:bg-rose-500/78 dark:hover:bg-rose-500/88 border-white/25 dark:border-rose-300/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_10px_24px_-8px_rgba(225,29,72,0.42)]'
-                    : 'bg-emerald-600/86 hover:bg-emerald-600/94 dark:bg-emerald-500/78 dark:hover:bg-emerald-500/88 border-white/25 dark:border-emerald-300/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_10px_24px_-8px_rgba(5,150,105,0.40)]'
-                } ${
+                className={`group relative w-full py-3.5 px-12 rounded-full font-medium text-sm flex items-center justify-center transition-[background-color,box-shadow,transform,opacity] duration-200 cursor-pointer select-none touch-press bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-950 shadow-[0_14px_28px_-12px_rgba(15,23,42,0.45)] dark:shadow-[0_14px_28px_-12px_rgba(255,255,255,0.22)] border border-slate-950 dark:border-white ${
                   isSubmitting ? 'opacity-70 cursor-not-allowed' : ''
                 }`}
                 id="save_transaction_btn"
               >
-                {isSubmitting ? (
-                  <span className="flex items-center gap-2">
-                    <LoadingSpinner size="sm" />
-                    {typeof navigator !== 'undefined' && navigator.onLine ? t.saving : t.speedyNotice}
-                  </span>
-                ) : (
-                  <span>{type === 'due' ? t.confirmGive : t.confirmReceive}</span>
-                )}
+                <span
+                  className={`absolute left-3 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                    type === 'due'
+                      ? 'bg-rose-500/22 text-rose-400 dark:bg-rose-500/15 dark:text-rose-600'
+                      : 'bg-emerald-500/22 text-emerald-400 dark:bg-emerald-500/15 dark:text-emerald-600'
+                  }`}
+                >
+                  {isSubmitting ? (
+                    <LoadingSpinner size="xs" />
+                  ) : type === 'due' ? (
+                    <SolarIcon icon={ArrowRightUpIcon} className="w-3.5 h-3.5" />
+                  ) : (
+                    <SolarIcon icon={ArrowLeftDownIcon} className="w-3.5 h-3.5" />
+                  )}
+                </span>
+
+                <span className="font-display text-[13.5px] font-medium tracking-tight truncate text-center">
+                  {isSubmitting
+                    ? typeof navigator !== 'undefined' && navigator.onLine
+                      ? t.saving
+                      : t.speedyNotice
+                    : type === 'due'
+                    ? t.confirmGive
+                    : t.confirmReceive}
+                </span>
               </button>
             </div>
           </form>

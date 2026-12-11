@@ -14,6 +14,7 @@ import { matchesPhonetic, isPhoneticSearchEnabled  } from '../lib/phonetics';
 import { useCurrency  } from '../lib/currency';
 import { BANGLADESH_BANKS, BankDatabaseItem, getBankLogoUrl  } from '../lib/paymentStash';
 import ModalPortal, { useModalScrollLock } from './ModalPortal';
+import { useBackLayer } from '../lib/backNavigation';
 
 const MONTH_NAMES_EN = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -24,7 +25,7 @@ const MONTH_SHORT_EN = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
 ];
 const MONTH_NAMES_BN = [
-  'জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন',
+  'জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন',
   'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'
 ];
 const WEEKDAYS_EN = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
@@ -117,6 +118,7 @@ export function NativeDatePicker({
   }, [isOpen, initialDate]);
 
   useModalScrollLock(isOpen);
+  useBackLayer(isOpen, () => setIsOpen(false), 'native-date-picker');
 
   useEffect(() => {
     if (!isOpen) return;
@@ -1000,6 +1002,7 @@ export function NativeTimePicker({
   }, [isOpen, parsed]);
 
   useModalScrollLock(isOpen);
+  useBackLayer(isOpen, () => setIsOpen(false), 'native-time-picker');
 
   const formatTo24 = (h12Val: number, minVal: number, pmVal: boolean) => {
     let h24 = h12Val % 12;
@@ -1081,7 +1084,7 @@ export function NativeTimePicker({
                   </button>
 
                   <span className="text-[15px] font-medium tracking-tight text-slate-950 dark:text-white truncate px-2">
-                    {lang === 'bn' ? 'নির্ধারিত সময়' : 'Target Time'}
+                    {lang === 'bn' ? 'নির্ধারিত সময়' : 'Target Time'}
                   </span>
 
                   <button
@@ -1372,6 +1375,7 @@ export function NativeCustomerPicker({
   const { symbol: currencySymbol } = useCurrency();
 
   useModalScrollLock(isOpen);
+  useBackLayer(isOpen, () => setIsOpen(false), 'native-customer-picker');
 
   useEffect(() => {
     if (!isOpen) {
@@ -1697,6 +1701,7 @@ export function NativeBankPicker({
   const [query, setQuery] = useState('');
 
   useModalScrollLock(isOpen);
+  useBackLayer(isOpen, () => setIsOpen(false), 'native-bank-picker');
 
   useEffect(() => {
     if (!isOpen) return;
@@ -2002,6 +2007,7 @@ export function NativeDayOfMonthPicker({
 }: NativeDayOfMonthPickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   useModalScrollLock(isOpen);
+  useBackLayer(isOpen, () => setIsOpen(false), 'native-day-picker');
 
   useEffect(() => {
     if (!isOpen) return;
@@ -2145,6 +2151,7 @@ export function NativeMonthPicker({
 }: NativeMonthPickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   useModalScrollLock(isOpen);
+  useBackLayer(isOpen, () => setIsOpen(false), 'native-month-picker');
 
   const years = useMemo(() => {
     const yrs = new Set<number>();

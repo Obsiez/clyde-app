@@ -83,6 +83,7 @@ import { SOLAR_ICON_CATALOG } from './solarIconCatalog';
 import {
   registerSyncSolarIcons,
   loadSolarIconById,
+  prefetchNativeSolarIcons,
   useSolarIconComponent,
   LazySolarIcon,
   searchNativeSolarIcons,
@@ -109,7 +110,7 @@ export interface TagMeta {
 export const EXPENSE_TAGS: TagMeta[] = [
   { id: 'food', en: 'Food', bn: 'খাবার', shortDescEn: 'Food', shortDescBn: 'খাবার', icon: PlateIcon, color: '#F97316', type: 'due' },
   { id: 'transport', en: 'Transport', bn: 'যাতায়াত', shortDescEn: 'Transport', shortDescBn: 'যাতায়াত', icon: Routing2Icon, color: '#3B82F6', type: 'due' },
-  { id: 'housing', en: 'Housing', bn: 'বাসা-ভাড়া', shortDescEn: 'Housing', shortDescBn: 'বাসা-ভাড়া', icon: Home2Icon, color: '#8B5CF6', type: 'due' },
+  { id: 'housing', en: 'Housing', bn: 'বাসা-ভাড়া', shortDescEn: 'Housing', shortDescBn: 'বাসা-ভাড়া', icon: Home2Icon, color: '#8B5CF6', type: 'due' },
   { id: 'health', en: 'Health', bn: 'চিকিৎসা', shortDescEn: 'Health', shortDescBn: 'চিকিৎসা', icon: HeartPulseIcon, color: '#EF4444', type: 'due' },
   { id: 'personal', en: 'Personal', bn: 'ব্যক্তিগত', shortDescEn: 'Personal', shortDescBn: 'ব্যক্তিগত', icon: UserRoundedIcon, color: '#EC4899', type: 'due' },
   { id: 'shopping', en: 'Shopping', bn: 'কেনাকাটা', shortDescEn: 'Shopping', shortDescBn: 'কেনাকাটা', icon: Bag2Icon, color: '#06B6D4', type: 'due' },
@@ -1090,13 +1091,13 @@ export function useHorizontalDragWheelScroll(
 const TAG_SUGGESTION_KEYWORDS: Record<string, string[]> = {
   // Due / expense categories
   food: ['food', 'lunch', 'dinner', 'breakfast', 'meal', 'tea', 'coffee', 'snack', 'biryani', 'grocery', 'groceries', 'rice', 'fish', 'meat', 'fruit', 'vegetable', 'hotel', 'restaurant', 'cafe', 'খাবার', 'নাস্তা', 'চা', 'কফি', 'ভাত', 'মাছ', 'মাংস', 'বাজার', 'মুদি', 'রেস্তোরাঁ', 'খাদ্য'],
-  transport: ['uber', 'pathao', 'cng', 'rickshaw', 'bus', 'train', 'fuel', 'petrol', 'octane', 'diesel', 'gas', 'toll', 'parking', 'ride', 'fare', 'taxi', 'auto', 'bike', 'car', 'ভাড়া', 'যাতায়াত', 'গাড়ি', 'বাস', 'রিকশা', 'সিএনজি', 'পাঠাও', 'উবার', 'তেল', 'জ্বালানি'],
+  transport: ['uber', 'pathao', 'cng', 'rickshaw', 'bus', 'train', 'fuel', 'petrol', 'octane', 'diesel', 'gas', 'toll', 'parking', 'ride', 'fare', 'taxi', 'auto', 'bike', 'car', 'ভাড়া', 'যাতায়াত', 'গাড়ি', 'বাস', 'রিকশা', 'সিএনজি', 'পাঠাও', 'উবার', 'তেল', 'জ্বালানি'],
   housing: ['rent', 'house', 'flat', 'room', 'apartment', 'home', 'service charge', 'maintenance', 'repair', 'plumber', 'electrician', 'বাসা', 'বাড়ি', 'ভাড়া', 'ফ্ল্যাট', 'রুম', 'মেইনটেন্যান্স'],
   health: ['doctor', 'medicine', 'pharmacy', 'hospital', 'clinic', 'checkup', 'medical', 'dental', 'health', 'xray', 'lab', 'ঔষধ', 'ওষুধ', 'ডাক্তার', 'হাসপাতাল', 'ক্লিনিক', 'চিকিৎসা', 'ফার্মেসি', 'টেস্ট'],
   personal: ['salon', 'haircut', 'barber', 'gym', 'personal', 'care', 'laundry', 'tailor', 'লন্ড্রি', 'ব্যক্তিগত', 'সেলুন'],
   shopping: ['daraz', 'shop', 'shopping', 'shirt', 'pant', 'shoe', 'dress', 'cloth', 'bag', 'aarong', 'ecstasy', 'bata', 'apex', 'mall', 'order', 'কেনাকাটা', 'শপিং', 'দারাজ', 'জামা', 'জুতা', 'পোশাক', 'ব্যাগ', 'আড়ং'],
   education: ['school', 'college', 'university', 'tuition', 'exam', 'book', 'books', 'pen', 'course', 'coaching', 'fee', 'টিউশন', 'বই', 'খাতা', 'স্কুল', 'কলেজ', 'ফি', 'কোচিং', 'পরীক্ষা', 'শিক্ষা'],
-  bills: ['bill', 'electric', 'electricity', 'desco', 'dpdc', 'nesco', 'wasa', 'water', 'gas bill', 'titas', 'internet', 'wifi', 'broadband', 'recharge', 'utility', 'বিদ্যুৎ', 'পানি', 'গ্যাস', 'ইন্টারনেট', 'ওয়াইফাই', 'ওয়াইফাই', 'বিল', 'রিচার্জ'],
+  bills: ['bill', 'electric', 'electricity', 'desco', 'dpdc', 'nesco', 'wasa', 'water', 'gas bill', 'titas', 'internet', 'wifi', 'broadband', 'recharge', 'utility', 'বিদ্যুৎ', 'পানি', 'গ্যাস', 'ইন্টারনেট', 'ওয়াইফাই', 'ওয়াইফাই', 'বিল', 'রিচার্জ'],
   finance: ['loan', 'emi', 'installment', 'interest', 'tax', 'vat', 'insurance', 'dps', 'kisti', 'কিস্তি', 'লোন', 'ঋণ', 'ইএমআই', 'ট্যাক্স'],
   gifts: ['gift', 'present', 'eid', 'salami', 'birthday', 'wedding', 'anniversary', 'cake', 'flower', 'উপহার', 'গিফট', 'সালামি', 'ঈদ', 'জন্মদিন', 'বিয়ে', 'কেক'],
   travel: ['travel', 'trip', 'tour', 'flight', 'ticket', 'air', 'resort', 'sylhet', 'sajek', 'visa', 'passport', 'ভ্রমণ', 'ট্যুর', 'টিকিট', 'রিসোর্ট', 'ফ্লাইট'],
@@ -1209,18 +1210,41 @@ export const TagPickerBar: React.FC<TagPickerBarProps> = ({
 
   const rawQuery = description.trim();
   const hasSearchQuery = rawQuery.length >= 2;
+  const [isSuggestingIcons, setIsSuggestingIcons] = React.useState(false);
 
   const matchedTags = React.useMemo(() => {
     if (!hasSearchQuery) return [];
     const lower = rawQuery.toLowerCase();
     const tokens = lower.split(/[\s,./()\-:;+|]+/).filter((t) => t.length >= 2);
-    const directMatched = sortedTags.filter((tagItem) => {
+    const activeTokens = tokens.length > 0 ? tokens : [lower];
+
+    const matchesToken = (tagItem: TagMeta, tok: string) => {
       const fields = [tagItem.id, tagItem.en, tagItem.bn, tagItem.shortDescEn, tagItem.shortDescBn];
-      if (fields.some((f) => f && matchesKeyword(lower, tokens, f))) return true;
+      if (fields.some((f) => f && f.toLowerCase().includes(tok))) return true;
       const kws = TAG_SUGGESTION_KEYWORDS[tagItem.id];
-      return Boolean(kws && kws.some((kw) => matchesKeyword(lower, tokens, kw)));
-    });
-    if (directMatched.length > 0) return directMatched;
+      return Boolean(kws && kws.some((kw) => kw.toLowerCase().includes(tok)));
+    };
+
+    // Progressive shrinking search: as more words are typed, narrow to tags matching ALL typed tokens
+    const allTokensMatched = sortedTags.filter((tagItem) =>
+      activeTokens.every((tok) => matchesToken(tagItem, tok))
+    );
+    if (allTokensMatched.length > 0) return allTokensMatched;
+
+    // Fallback when user adds descriptive trailing words (e.g. "coffee morning") — rank by token hits
+    const scoredTags = sortedTags
+      .map((tagItem) => ({
+        tagItem,
+        hits: activeTokens.reduce((acc, tok) => acc + (matchesToken(tagItem, tok) ? 1 : 0), 0),
+      }))
+      .filter((entry) => entry.hits > 0)
+      .sort((a, b) => b.hits - a.hits);
+
+    if (scoredTags.length > 0) {
+      const topHits = scoredTags[0].hits;
+      return scoredTags.filter((e) => e.hits === topHits).map((e) => e.tagItem);
+    }
+
     const txSuggested = suggestTagFromDescription(rawQuery, type, tagConfig, transactions);
     return txSuggested ? [txSuggested] : [];
   }, [hasSearchQuery, rawQuery, sortedTags, type, tagConfig, transactions]);
@@ -1231,12 +1255,34 @@ export const TagPickerBar: React.FC<TagPickerBarProps> = ({
   }, [hasSearchQuery, rawQuery, onSelectCustomIcon]);
 
   React.useEffect(() => {
-    for (const ic of matchedNativeIcons) {
-      loadSolarIconById(ic.id);
+    if (!hasSearchQuery || !onSelectCustomIcon) {
+      setIsSuggestingIcons(false);
+      return;
     }
-  }, [matchedNativeIcons]);
+    setIsSuggestingIcons(true);
+    let active = true;
+    const ids = matchedNativeIcons.map((ic) => ic.id);
+    const minDoneTimer = window.setTimeout(() => {
+      if (active) setIsSuggestingIcons(false);
+    }, 360);
 
-  const isFiltering = hasSearchQuery && (matchedTags.length > 0 || matchedNativeIcons.length > 0);
+    if (ids.length > 0) {
+      void prefetchNativeSolarIcons(ids, 6).then(() => {
+        if (active) {
+          window.clearTimeout(minDoneTimer);
+          setIsSuggestingIcons(false);
+        }
+      });
+    }
+
+    return () => {
+      active = false;
+      window.clearTimeout(minDoneTimer);
+    };
+  }, [hasSearchQuery, rawQuery, matchedNativeIcons, onSelectCustomIcon]);
+
+  // Always shrink assign tags list once query is active so user never faces clutter while typing words
+  const isFiltering = hasSearchQuery;
   const visibleTags = React.useMemo(() => {
     if (!isFiltering) return sortedTags;
     // Keep currently selected tag visible so user never loses active selection
@@ -1298,6 +1344,11 @@ export const TagPickerBar: React.FC<TagPickerBarProps> = ({
             <LazySolarIcon iconId={canonicalCustomIcon} className="w-3 h-3" />
             <span>{formatIconLabel(canonicalCustomIcon)}</span>
           </span>
+        ) : isSuggestingIcons ? (
+          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+            <span className="w-3 h-3 rounded-full border-[1.5px] border-current/25 border-t-current animate-spin inline-block" aria-hidden="true" />
+            <span>{lang === 'bn' ? 'খোঁজা হচ্ছে...' : 'Suggesting...'}</span>
+          </span>
         ) : null}
       </div>
 
@@ -1318,10 +1369,17 @@ export const TagPickerBar: React.FC<TagPickerBarProps> = ({
         <div
           ref={containerRef}
           {...handlers}
-          className={`flex items-center gap-2 overflow-x-auto hide-scrollbar py-1.5 px-1 select-none whitespace-nowrap ${
+          className={`flex items-center gap-2 overflow-x-auto hide-scrollbar py-1.5 px-1 select-none whitespace-nowrap min-h-[42px] ${
             isDragging ? 'cursor-grabbing' : 'sm:cursor-grab'
           }`}
         >
+          {isFiltering && visibleTags.length === 0 && matchedNativeIcons.length === 0 && !pinnedCustomIconOption && (
+            <span className="text-xs text-slate-400 dark:text-slate-500 px-1.5">
+              {isSuggestingIcons
+                ? (lang === 'bn' ? 'সংশ্লিষ্ট ট্যাগ খোঁজা হচ্ছে...' : 'Finding matching tags & icons...')
+                : (lang === 'bn' ? 'কোনো মিল পাওয়া যায়নি' : 'No matching tags or icons')}
+            </span>
+          )}
           {pinnedCustomIconOption && onSelectCustomIcon && (
             <button
               key={`pinned-icon-${pinnedCustomIconOption.id}`}

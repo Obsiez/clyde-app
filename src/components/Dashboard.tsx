@@ -22,6 +22,7 @@ import WeatherLocationModal, { WeatherGlyph } from './WeatherLocationModal';
 import TagDistributionChart from './TagDistributionChart';
 import { ClydeMark  } from './ClydeLogo';
 import { SolarIcon  } from './SolarIcon';
+import { openExternalLink } from '../lib/externalLinks';
 import {
   WeatherData,
   WeatherLocation,
@@ -82,7 +83,7 @@ const Dashboard = React.memo(function Dashboard({
   showDashboardReminders = true,
   showTagChart = true,
   onOpenReminders,
-  onOpenManageTags
+  onOpenManageTags,
 }: DashboardProps) {
   const t = translations[lang];
   const { symbol: currencySymbol } = useCurrency();
@@ -384,7 +385,7 @@ const Dashboard = React.memo(function Dashboard({
                 setIsWeatherModalOpen(true);
               }}
               className="group shrink-0 flex items-center gap-2.5 sm:gap-3 py-1.5 px-2.5 -mr-2.5 rounded-2xl hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.06] transition-colors cursor-pointer text-right touch-press"
-              title={lang === 'bn' ? 'আবহাওয়া ও অবস্থান পরিবর্তন করুন' : 'Change weather location'}
+              title={lang === 'bn' ? 'আবহাওয়া ও অবস্থান পরিবর্তন করুন' : 'Change weather location'}
             >
               <div className="min-w-0">
                 <div className="flex items-baseline justify-end gap-1.5">
@@ -864,7 +865,7 @@ const Dashboard = React.memo(function Dashboard({
                       )}
 
                       <div className="min-w-0 flex-1 text-left space-y-1">
-                        <span className={`text-[14px] sm:text-[15px] font-medium text-slate-950 dark:text-white ${lang === 'bn' ? '' : 'underline underline-offset-4 decoration-slate-900/25 dark:decoration-white/25'} truncate block leading-snug`}>
+                        <span className="text-[14px] sm:text-[15px] font-medium text-slate-950 dark:text-white truncate block leading-snug">
                           {debtor.name}
                         </span>
                         <div className="text-base sm:text-[17px] font-mono font-medium text-ledger-red tabular-nums tracking-tight leading-none truncate flex items-baseline gap-1">
@@ -880,10 +881,11 @@ const Dashboard = React.memo(function Dashboard({
                       <a
                         href={getWhatsAppDueLink(debtor)}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         onClick={(e) => {
                           e.stopPropagation();
                           triggerHaptic('single');
+                          openExternalLink(getWhatsAppDueLink(debtor), e);
                         }}
                         className="relative z-10 touch-press w-10 h-10 rounded-full surface-subcard border border-slate-900/[0.07] dark:border-white/[0.09] flex items-center justify-center text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/12 transition-colors shrink-0"
                         title={lang === 'bn' ? 'হোয়াটসঅ্যাপে তাগাদা পাঠান' : 'Send WhatsApp Reminder'}
@@ -1105,18 +1107,16 @@ const Dashboard = React.memo(function Dashboard({
       ) : (
         <div aria-hidden="true" className="pt-2 min-h-[680px]" />
       )}
-      {/* Weather & Location Selector Popup */}
-      {isWeatherModalOpen && (
-        <WeatherLocationModal
-          isOpen={isWeatherModalOpen}
-          onClose={() => setIsWeatherModalOpen(false)}
-          weather={weather}
-          currentLocation={weatherLocation}
-          isLoadingWeather={isLoadingWeather}
-          onSelectLocation={loadWeatherFor}
-          lang={lang}
-        />
-      )}
+      {/* Weather & Location Selector Popup (kept prepared on Dashboard for instant open) */}
+      <WeatherLocationModal
+        isOpen={isWeatherModalOpen}
+        onClose={() => setIsWeatherModalOpen(false)}
+        weather={weather}
+        currentLocation={weatherLocation}
+        isLoadingWeather={isLoadingWeather}
+        onSelectLocation={loadWeatherFor}
+        lang={lang}
+      />
     </div>
   );
 });

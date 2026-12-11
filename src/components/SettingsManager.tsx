@@ -78,21 +78,407 @@ import {
   setWatermarkEnabled,
 } from '../lib/accentTheme';
 import { isBiometricEnabled, registerBiometricCredential, setBiometricEnabledState  } from '../lib/biometrics';
-import { isKeypadSoundEnabled, setKeypadSoundEnabled, playKeypadClick  } from '../lib/sounds';
+import {
+  getSoundSettings,
+  updateSoundSettings,
+  playSound,
+  SOUND_PROFILE_OPTIONS,
+  CHANNEL_TONE_OPTIONS,
+  SoundChannel,
+  SoundSettings,
+} from '../lib/sounds';
+import { useBackLayer } from '../lib/backNavigation';
+import NativeColorPicker from './NativeColorPicker';
 import { auth  } from '../firebase';
 import { toast  } from 'sonner';
-import { motion  } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
 import { translations, formatNumber, Language  } from '../lib/translations';
 import { triggerHaptic, isIOSDevice, isHapticsEnabled  } from '../lib/haptics';
 import { showNotification  } from '../lib/notifications';
 import { isCustomKeypadEnabled, setCustomKeypadEnabledState  } from './CalculatorKeypad';
 import ScrollSafeSlider from './ScrollSafeSlider';
-import { SpotlightCard, CircularGauge, areTransitionsDisabled, setTransitionsDisabled  } from './MotionPrimitives';
+import { CircularGauge, areTransitionsDisabled, setTransitionsDisabled  } from './MotionPrimitives';
 import ModalPortal, { useModalScrollLock } from './ModalPortal';
+import { DEFAULT_TAG_CONFIG, EXPENSE_TAGS, PAYMENT_TAGS, TAG_LIMITS, getTagCounts, useTagConfig } from '../lib/tagSystem';
+import { warmupNativeSolarCatalog, prefetchNativeSolarIcons } from '../lib/solarIconLoader';
+import { preloadPaymentLogos } from '../lib/paymentStash';
 import ManageTagsModal from './ManageTagsModal';
-import { DEFAULT_TAG_CONFIG, TAG_LIMITS, getTagCounts, useTagConfig  } from '../lib/tagSystem';
-import { ClydeMark  } from './ClydeLogo';
-import { SolarIcon  } from './SolarIcon';
+import { ClydeMark } from './ClydeLogo';
+import { SolarIcon } from './SolarIcon';
+
+const SOUND_CHANNELS_META: Array<{
+  id: SoundChannel;
+  labelEn: string;
+  labelBn: string;
+  descEn: string;
+  descBn: string;
+  previewVariant?: 'default' | 'tick' | 'on';
+}> = [
+  {
+    id: 'click',
+    labelEn: 'Click',
+    labelBn: 'ক্লিক সাউন্ড',
+    descEn: 'Buttons, cards & navigation actions',
+    descBn: 'বাটন, কার্ড ও নেভিগেশন ক্লিকে শব্দ',
+    previewVariant: 'default',
+  },
+  {
+    id: 'touch',
+    labelEn: 'Touch',
+    labelBn: 'টাচ ফিডব্যাক',
+    descEn: 'Subtle contact tap when fingers press',
+    descBn: 'স্ক্রিনে আঙুলের স্পর্শের সাথে মৃদু শব্দ',
+    previewVariant: 'default',
+  },
+  {
+    id: 'toggle',
+    labelEn: 'Toggle Slide',
+    labelBn: 'টগল ও সুইচ স্লাইড',
+    descEn: 'Crisp shift tone on switches & radios',
+    descBn: 'সুইচ ও টগল পরিবর্তনের সময় সূক্ষ্ম টোন',
+    previewVariant: 'on',
+  },
+  {
+    id: 'swipe',
+    labelEn: 'Swipe',
+    labelBn: 'সোয়াইপ জেসচার',
+    descEn: 'Whoosh chime on row swipes & dock scrub',
+    descBn: 'কার্ড সোয়াইপ ও ডক স্ক্রাবিংয়ের শব্দ',
+    previewVariant: 'default',
+  },
+  {
+    id: 'keypad',
+    labelEn: 'Keypad',
+    labelBn: 'কীপ্যাড সাউন্ড',
+    descEn: 'Acoustic tap on custom numeric keypad',
+    descBn: 'কাস্টম নিউমেরিক কীপ্যাডে টাইপ করার শব্দ',
+    previewVariant: 'tick',
+  },
+];
+
+const SoundEffectsSettingsCard = React.memo(function SoundEffectsSettingsCard({
+  lang,
+  customKeypadOn,
+}: {
+  lang: Language;
+  customKeypadOn: boolean;
+}) {
+  const [soundState, setSoundState] = useState<SoundSettings>(() => getSoundSettings());
+  const [isOpen, setIsOpen] = useState(false);
+
+  const closeModal = React.useCallback(() => {
+    setIsOpen(false);
+  }, []);
+
+  useBackLayer(isOpen, closeModal, 'settings-sound-effects');
+
+  useEffect(() => {
+    const sync = () => setSoundState(getSoundSettings());
+    window.addEventListener('clyde-sound-settings-changed', sync);
+    window.addEventListener('keypad-sound-changed', sync);
+    return () => {
+      window.removeEventListener('clyde-sound-settings-changed', sync);
+      window.removeEventListener('keypad-sound-changed', sync);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeModal();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, closeModal]);
+
+  const activeChannelsCount = SOUND_CHANNELS_META.filter((ch) => {
+    if (ch.id === 'keypad' && !customKeypadOn) return false;
+    return soundState.channels[ch.id];
+  }).length;
+  const anyEnabled = activeChannelsCount > 0;
+  const activeProfileMeta =
+    SOUND_PROFILE_OPTIONS.find((p) => p.id === soundState.profile) || SOUND_PROFILE_OPTIONS[0];
+
+  const toggleChannel = (ch: SoundChannel, previewVariant: 'default' | 'tick' | 'on' = 'default') => {
+    const nextEnabled = !soundState.channels[ch];
+    const updated = updateSoundSettings({ channels: { [ch]: nextEnabled } });
+    setSoundState(updated);
+    triggerHaptic('single');
+    if (nextEnabled) {
+      playSound(ch, previewVariant, { force: true });
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          triggerHaptic('single');
+          setIsOpen(true);
+        }}
+        className="w-full p-5 flex items-center justify-between gap-4 text-left hover:bg-slate-900/[0.025] dark:hover:bg-white/[0.03] transition-colors cursor-pointer touch-press"
+      >
+        <div className="space-y-0.5 min-w-0 flex-1">
+          <h2 className="font-display text-sm font-medium text-slate-950 dark:text-white flex items-center gap-2">
+            <SolarIcon icon={VolumeLoudIcon} allowAccentPrimary className="w-4 h-4 shrink-0" />
+            <span className="truncate">{lang === 'bn' ? 'সাউন্ড ইফেক্টস ও অ্যাকোস্টিকস' : 'Sound Effects & Acoustics'}</span>
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed truncate">
+            {anyEnabled
+              ? lang === 'bn'
+                ? `${activeProfileMeta.nameBn} · ${formatNumber(activeChannelsCount, 'bn')}টি চ্যানেল চালু`
+                : `${activeProfileMeta.name} · ${activeChannelsCount} active`
+              : lang === 'bn'
+              ? 'ক্লিক, টাচ, টগল, সোয়াইপ ও কীপ্যাড সাউন্ড কনফিগার করুন'
+              : 'Configure Click, Touch, Toggle Slide, Swipe & Keypad audio'}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <span
+            className={`px-2.5 py-1 rounded-full text-[11px] font-mono tabular-nums font-medium ${
+              anyEnabled
+                ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950'
+                : 'surface-subcard border border-slate-900/[0.08] dark:border-white/[0.08] text-slate-500 dark:text-slate-400'
+            }`}
+          >
+            {anyEnabled
+              ? `${formatNumber(activeChannelsCount, lang)}/${formatNumber(SOUND_CHANNELS_META.length, lang)}`
+              : lang === 'bn'
+              ? 'বন্ধ'
+              : 'Off'}
+          </span>
+          <SolarIcon icon={AltArrowRightIcon} className="w-4 h-4 text-slate-400" />
+        </div>
+      </button>
+
+      {isOpen && (
+        <ModalPortal lockScroll={true}>
+          <div className="fixed inset-0 z-[135] flex items-end sm:items-center justify-center p-0 sm:p-4 no-select overflow-hidden overscroll-none">
+            <div
+              onClick={() => {
+                triggerHaptic('tick');
+                closeModal();
+              }}
+              className="absolute inset-0 bg-slate-950/32 dark:bg-black/48 animate-backdrop-blur touch-none"
+            />
+
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="animate-slide-up relative z-10 glass-modal w-full sm:max-w-lg rounded-t-[2rem] sm:rounded-3xl border shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col"
+            >
+              <div className="flex justify-center pt-3 pb-1 sm:hidden shrink-0">
+                <div className="w-10 h-1 rounded-full bg-slate-900/15 dark:bg-white/20 mx-auto" />
+              </div>
+
+              {/* Modal Header */}
+              <div className="px-5 sm:px-6 pt-3 sm:pt-5 pb-3.5 border-b border-slate-900/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-3 shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-full bg-slate-900/[0.05] dark:bg-white/[0.08] border border-slate-900/[0.08] dark:border-white/[0.1] flex items-center justify-center shrink-0">
+                    <SolarIcon icon={VolumeLoudIcon} allowAccentPrimary className="w-4 h-4 text-slate-950 dark:text-white" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="font-display text-base font-medium text-slate-950 dark:text-white tracking-tight truncate">
+                      {lang === 'bn' ? 'সাউন্ড ইফেক্টস ও অ্যাকোস্টিকস' : 'Sound Effects & Acoustics'}
+                    </h3>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                      {lang === 'bn'
+                        ? 'সাউন্ড প্রোফাইল, ভলিউম এবং প্রতিটি চ্যানেলের টোন'
+                        : 'Sound character, master volume & per-channel pitch'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('tick');
+                    closeModal();
+                  }}
+                  aria-label="Close"
+                  className="w-8 h-8 rounded-full bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] text-slate-700 dark:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                >
+                  <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Scrollable Body */}
+              <div className="flex-1 min-h-0 overflow-y-auto hide-scrollbar p-5 sm:p-6 space-y-5">
+                {/* Sound Profile Picker */}
+                <div className="space-y-2">
+                  <span className={`block text-slate-500 dark:text-slate-400 font-medium ${lang === 'bn' ? 'text-[11px] tracking-normal' : 'micro-mono-label'}`}>
+                    {lang === 'bn' ? 'সাউন্ড প্রোফাইল' : 'Sound Character'}
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {SOUND_PROFILE_OPTIONS.map((prof) => {
+                      const selected = soundState.profile === prof.id;
+                      return (
+                        <button
+                          key={prof.id}
+                          type="button"
+                          data-sound="none"
+                          onClick={() => {
+                            triggerHaptic('single');
+                            const updated = updateSoundSettings({ profile: prof.id });
+                            setSoundState(updated);
+                            playSound('click', 'default', { force: true });
+                          }}
+                          className={`px-3 py-2.5 rounded-2xl text-left transition-colors cursor-pointer touch-press ${
+                            selected
+                              ? 'border-2 border-slate-950 dark:border-white bg-slate-950/[0.06] dark:bg-white/[0.11] shadow-xs'
+                              : 'border border-slate-900/[0.08] dark:border-white/[0.08] hover:bg-white/70 dark:hover:bg-white/[0.07] bg-white/40 dark:bg-white/[0.03]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-xs font-medium text-slate-950 dark:text-white truncate">
+                              {lang === 'bn' ? prof.nameBn : prof.name}
+                            </span>
+                            {selected && <SolarIcon icon={CheckCircleIcon} className="w-3.5 h-3.5 text-slate-950 dark:text-white shrink-0" />}
+                          </div>
+                          <span className="text-[10px] font-light text-slate-500 dark:text-slate-400 block truncate mt-0.5">
+                            {lang === 'bn' ? prof.descBn : prof.desc}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Master Volume */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                    <span className={`font-medium ${lang === 'bn' ? 'text-[11px] tracking-normal' : 'micro-mono-label'}`}>
+                      {lang === 'bn' ? 'মাস্টার ভলিউম' : 'Master Volume'}
+                    </span>
+                    <span className="font-mono text-[11px] tabular-nums">{formatNumber(soundState.volume, lang)}%</span>
+                  </div>
+                  <ScrollSafeSlider
+                    min={10}
+                    max={100}
+                    step={5}
+                    value={soundState.volume}
+                    ariaLabel={lang === 'bn' ? 'মাস্টার ভলিউম' : 'Master Volume'}
+                    onChange={(val) => {
+                      const updated = updateSoundSettings({ volume: val });
+                      setSoundState(updated);
+                    }}
+                  />
+                </div>
+
+                {/* Individual Sound Channels + Per-Channel Tone Definition */}
+                <div className="space-y-2.5">
+                  <span className={`block text-slate-500 dark:text-slate-400 font-medium ${lang === 'bn' ? 'text-[11px] tracking-normal' : 'micro-mono-label'}`}>
+                    {lang === 'bn' ? 'ইন্টারেকশন চ্যানেল' : 'Interaction Channels'}
+                  </span>
+                  {SOUND_CHANNELS_META.map((ch) => {
+                    const isKeypadDisabled = ch.id === 'keypad' && !customKeypadOn;
+                    const enabled = !isKeypadDisabled && soundState.channels[ch.id];
+                    const activeTone = soundState.tones[ch.id] || 'balanced';
+                    return (
+                      <div
+                        key={ch.id}
+                        className={`rounded-2xl surface-subcard border px-3.5 py-3 transition-opacity ${
+                          isKeypadDisabled ? 'opacity-50' : ''
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="text-xs font-medium text-slate-950 dark:text-white flex items-center gap-2">
+                              <span>{lang === 'bn' ? ch.labelBn : ch.labelEn}</span>
+                              {isKeypadDisabled && (
+                                <span className="text-[10px] font-normal text-slate-400 dark:text-slate-500">
+                                  · {lang === 'bn' ? 'কাস্টম কীপ্যাড বন্ধ' : 'Keypad off'}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
+                              {lang === 'bn' ? ch.descBn : ch.descEn}
+                            </p>
+                          </div>
+
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={enabled}
+                            disabled={isKeypadDisabled}
+                            data-sound="none"
+                            onClick={() => toggleChannel(ch.id, ch.previewVariant)}
+                            className={`w-11 h-6 shrink-0 flex items-center rounded-full p-0.5 cursor-pointer transition-colors disabled:cursor-not-allowed ${
+                              enabled ? 'bg-slate-950 dark:bg-white' : 'bg-slate-900/15 dark:bg-white/15'
+                            }`}
+                          >
+                            <div
+                              className={`w-5 h-5 rounded-full shadow-xs transform transition-transform ${
+                                enabled
+                                  ? 'translate-x-5 bg-white dark:bg-slate-950'
+                                  : 'translate-x-0 bg-white dark:bg-slate-200'
+                              }`}
+                            />
+                          </button>
+                        </div>
+
+                        {enabled && (
+                          <div className="mt-2.5 pt-2.5 border-t border-slate-900/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-2 flex-wrap">
+                            <span className={`text-slate-400 dark:text-slate-500 ${lang === 'bn' ? 'text-[10.5px]' : 'micro-mono-label'}`}>
+                              {lang === 'bn' ? 'টোন নির্ধারণ' : 'Tone Pitch'}
+                            </span>
+                            <div className="inline-flex items-center gap-1 p-0.5 rounded-full bg-slate-900/[0.04] dark:bg-white/[0.04] border border-slate-900/[0.06] dark:border-white/[0.07]">
+                              {CHANNEL_TONE_OPTIONS.map((tone) => {
+                                const isToneActive = activeTone === tone.id;
+                                return (
+                                  <button
+                                    key={tone.id}
+                                    type="button"
+                                    data-sound="none"
+                                    onClick={() => {
+                                      triggerHaptic('tick');
+                                      const updated = updateSoundSettings({ tones: { [ch.id]: tone.id } });
+                                      setSoundState(updated);
+                                      playSound(ch.id, ch.previewVariant || 'default', { force: true });
+                                    }}
+                                    className={`px-2.5 py-1 rounded-full text-[10.5px] font-medium transition-colors cursor-pointer ${
+                                      isToneActive
+                                        ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 shadow-2xs'
+                                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-900/[0.06] dark:hover:bg-white/[0.08]'
+                                    }`}
+                                  >
+                                    {lang === 'bn' ? tone.nameBn : tone.name}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="px-5 sm:px-6 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-5 border-t border-slate-900/[0.06] dark:border-white/[0.06] shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('single');
+                    closeModal();
+                  }}
+                  className="w-full py-3 rounded-full bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer touch-press transition-colors"
+                >
+                  <SolarIcon icon={CheckCircleIcon} className="w-4 h-4" />
+                  <span>{lang === 'bn' ? 'সম্পন্ন' : 'Done'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
+    </>
+  );
+});
 
 interface SettingsManagerProps {
   theme: 'light' | 'dark';
@@ -178,27 +564,24 @@ const SettingsManager = React.memo(function SettingsManager({
   const storeTagConfig = useTagConfig();
   const effectiveTagConfig = tagConfig || storeTagConfig || DEFAULT_TAG_CONFIG;
   const [showManageTagsModal, setShowManageTagsModal] = useState(false);
-  const [deferredReady, setDeferredReady] = useState(() => {
-    if (typeof window === 'undefined') return true;
-    return window.innerWidth >= 768 || areTransitionsDisabled();
-  });
+  const deferredReady = true;
   const [exporting, setExporting] = useState(false);
 
+  // Pre-warm Settings popups (Payment Details QR/logos + Manage Tags icons) so first open is instant
   useEffect(() => {
-    if (deferredReady) return;
-    let timerId: number | null = null;
-    const rafId = window.requestAnimationFrame(() => {
-      timerId = window.setTimeout(() => {
-        React.startTransition(() => {
-          setDeferredReady(true);
-        });
-      }, 500);
-    });
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      if (timerId !== null) window.clearTimeout(timerId);
+    const warm = () => {
+      preloadPaymentLogos();
+      void import('qrcode');
+      warmupNativeSolarCatalog(48);
+      const tagIcons = [
+        ...EXPENSE_TAGS.map((t) => t.iconName),
+        ...PAYMENT_TAGS.map((t) => t.iconName),
+      ];
+      void prefetchNativeSolarIcons(tagIcons, 12);
     };
-  }, [deferredReady]);
+    const timer = window.setTimeout(warm, 80);
+    return () => window.clearTimeout(timer);
+  }, []);
   const [profileImgError, setProfileImgError] = useState(false);
   const resolvedPhotoURL =
     userPhotoURL ||
@@ -233,7 +616,7 @@ const SettingsManager = React.memo(function SettingsManager({
     e.preventDefault();
     const trimmed = editNameInput.trim();
     if (!trimmed) {
-      toast.error(lang === 'bn' ? 'দয়া করে একটি বৈধ নাম লিখুন' : 'Please enter a valid name');
+      toast.error(lang === 'bn' ? 'দয়া করে একটি বৈধ নাম লিখুন' : 'Please enter a valid name');
       return;
     }
     if (savingDisplayName) return;
@@ -245,7 +628,7 @@ const SettingsManager = React.memo(function SettingsManager({
     } catch {
       toast.error(
         lang === 'bn'
-          ? 'নাম আপডেট করতে সমস্যা হয়েছে'
+          ? 'নাম আপডেট করতে সমস্যা হয়েছে'
           : 'Failed to update account name'
       );
     } finally {
@@ -255,7 +638,6 @@ const SettingsManager = React.memo(function SettingsManager({
 
   const [hapticsOn, setHapticsOn] = useState(() => isHapticsEnabled());
   const [customKeypadOn, setCustomKeypadOn] = useState(() => isCustomKeypadEnabled());
-  const [keypadSoundOn, setKeypadSoundOn] = useState(() => isKeypadSoundEnabled());
   const [searchBanglaInEnglish, setSearchBanglaInEnglish] = useState(() => isPhoneticSearchEnabled());
   const [confirmAction, setConfirmAction] = useState<any>(null);
   const [biometricOn, setBiometricOn] = useState(() => isBiometricEnabled(settings?.uid));
@@ -333,25 +715,19 @@ const SettingsManager = React.memo(function SettingsManager({
 
   const openConfirmAction = (action: any) => {
     setConfirmAction(action);
-    window.history.pushState({ ...window.history.state, modal: 'settingsConfirmAction' }, '');
   };
 
   const closeConfirmAction = () => {
     setConfirmAction(null);
-    if (window.history.state?.modal === 'settingsConfirmAction') {
-      window.history.back();
-    }
   };
 
-  useEffect(() => {
-    const handlePopState = () => {
-      if (confirmAction && window.history.state?.modal !== 'settingsConfirmAction') {
-        setConfirmAction(null);
-      }
-    };
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, [confirmAction]);
+  useBackLayer(Boolean(confirmAction), closeConfirmAction, 'settings-confirm-action');
+  useBackLayer(showEditNameModal, () => {
+    if (!savingDisplayName) setShowEditNameModal(false);
+  }, 'settings-edit-name');
+  useBackLayer(showAutoMergeWarning, () => {
+    if (!archivingBusy) setShowAutoMergeWarning(false);
+  }, 'settings-automerge');
 
   const [hapticIntensity, setHapticIntensity] = useState(() => 
     parseInt(localStorage.getItem('haptic_intensity') || '3')
@@ -370,6 +746,12 @@ const SettingsManager = React.memo(function SettingsManager({
     confirmText: '',
     loading: false
   });
+
+  useBackLayer(importState.showModal, () => {
+    if (!importState.loading) {
+      setImportState(prev => ({ ...prev, showModal: false }));
+    }
+  }, 'settings-import-modal');
 
   const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -516,13 +898,13 @@ const SettingsManager = React.memo(function SettingsManager({
         triggerHaptic('double');
         toast.success(
           lang === 'bn'
-            ? 'বায়োমেট্রিক লগইন সফলভাবে চালু হয়েছে!'
+            ? 'বায়োমেট্রিক লগইন সফলভাবে চালু হয়েছে!'
             : 'Biometric authentication enabled!'
         );
       } else {
         toast.error(
           lang === 'bn'
-            ? 'বায়োমেট্রিক নিবন্ধন বাতিল করা হয়েছে'
+            ? 'বায়োমেট্রিক নিবন্ধন বাতিল করা হয়েছে'
             : 'Biometric registration was cancelled'
         );
       }
@@ -587,12 +969,12 @@ const SettingsManager = React.memo(function SettingsManager({
       triggerHaptic('double');
       toast.success(
         lang === 'bn'
-          ? 'আর্কাইভকৃত লেনদেন সফলভাবে ডাউনলোড হয়েছে'
+          ? 'আর্কাইভকৃত লেনদেন সফলভাবে ডাউনলোড হয়েছে'
           : 'Archived transaction records downloaded'
       );
     } catch (err) {
       console.warn('Archive export failed:', err);
-      toast.error(lang === 'bn' ? 'ডাউনলোড ব্যর্থ হয়েছে' : 'Failed to download archive');
+      toast.error(lang === 'bn' ? 'ডাউনলোড ব্যর্থ হয়েছে' : 'Failed to download archive');
     } finally {
       setExportingArchive(false);
     }
@@ -697,10 +1079,10 @@ const SettingsManager = React.memo(function SettingsManager({
         body: lang === 'bn' ? `${fileName} ব্যাকআপ ফাইল সফলভাবে ডাউনলোড হয়েছে` : `${fileName} backup downloaded successfully.`,
         icon: '/icon-192.png'
       });
-      toast.success(lang === 'bn' ? 'ব্যাকআপ সফলভাবে ডাউনলোড করা হয়েছে' : 'Backup downloaded successfully');
+      toast.success(lang === 'bn' ? 'ব্যাকআপ সফলভাবে ডাউনলোড করা হয়েছে' : 'Backup downloaded successfully');
     } catch (e) {
       console.warn("Backup export failed:", e);
-      toast.error(lang === 'bn' ? 'ব্যাকআপ তৈরি ব্যর্থ হয়েছে' : 'Backup export failed');
+      toast.error(lang === 'bn' ? 'ব্যাকআপ তৈরি ব্যর্থ হয়েছে' : 'Backup export failed');
     } finally {
       setExporting(false);
     }
@@ -736,7 +1118,7 @@ const SettingsManager = React.memo(function SettingsManager({
       {/* SECTION 0: ACCOUNT PROFILE & LOG OUT */}
       <div>
         <div className="space-y-2.5">
-          <SpotlightCard className="surface-owner-card geo-card-pattern relative overflow-hidden border rounded-[28px] p-5 sm:p-6 flex items-center gap-4">
+          <div className="surface-owner-card geo-card-pattern relative overflow-hidden border rounded-[28px] p-5 sm:p-6 flex items-center gap-4">
             <ClydeMark
               size={112}
               className="pointer-events-none select-none absolute -right-5 -bottom-7 text-slate-950/[0.045] dark:text-white/[0.045]"
@@ -806,7 +1188,7 @@ const SettingsManager = React.memo(function SettingsManager({
                 <SolarIcon icon={QrCodeIcon} allowAccentPrimary className="w-5 h-5" />
               </button>
             )}
-          </SpotlightCard>
+          </div>
 
           <button
             type="button"
@@ -831,7 +1213,7 @@ const SettingsManager = React.memo(function SettingsManager({
         </div>
 
         <div>
-          <SpotlightCard className="surface-glass geo-card-pattern geo-pattern-grid border rounded-[28px] divide-y divide-slate-900/[0.06] dark:divide-white/[0.06]">
+          <div className="surface-settings-card geo-card-pattern geo-pattern-grid border rounded-[28px] divide-y divide-slate-900/[0.06] dark:divide-white/[0.06] overflow-hidden">
             {/* Display Language & Font Pairing (Compact Minimal Rows) */}
             <div className="p-4 sm:p-5 space-y-3.5 rounded-t-[28px]">
               <div className="flex items-center justify-between gap-3">
@@ -877,11 +1259,11 @@ const SettingsManager = React.memo(function SettingsManager({
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="font-display text-sm font-medium text-slate-950 dark:text-white flex items-center gap-2">
                     <SolarIcon icon={TextFormatIcon} allowAccentPrimary className="w-4 h-4" />
-                    <span>{lang === 'bn' ? 'ফন্ট পেয়ারিং' : 'Font Pairing'}</span>
+                    <span>{lang === 'bn' ? 'ফন্ট পেয়ারিং' : 'Font Pairing'}</span>
                   </h2>
                   <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
                     {lang === 'bn'
-                      ? (fontPairing === 'studio' ? 'Noto Sans BN' : 'Noto Serif BN')
+                      ? (fontPairing === 'studio' ? 'Noto Sans · Tiro' : 'Anek · Siyam Rupali')
                       : (fontPairing === 'studio' ? 'Outfit · Inter' : 'Bricolage · Manrope')}
                   </span>
                 </div>
@@ -1044,7 +1426,7 @@ const SettingsManager = React.memo(function SettingsManager({
               {/* Surface Atmosphere Palettes + Shade Slider */}
               <div className="pt-3 border-t border-slate-900/[0.06] dark:border-white/[0.06] space-y-2.5">
                 <span className={`block text-slate-500 dark:text-slate-400 font-medium ${lang === 'bn' ? 'text-[11px] tracking-normal' : 'micro-mono-label'}`}>
-                  {lang === 'bn' ? 'সার্ফেস অ্যাটমোস্ফিয়ার' : 'Surface Atmosphere'}
+                  {lang === 'bn' ? 'সার্ফেস অ্যাটমোস্ফিয়ার' : 'Surface Atmosphere'}
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {THEME_PALETTES.map((palette) => {
@@ -1160,7 +1542,7 @@ const SettingsManager = React.memo(function SettingsManager({
               {/* Icon Color Combos */}
               <div className="space-y-2 pt-1">
                 <span className={`block text-slate-500 dark:text-slate-400 font-medium ${lang === 'bn' ? 'text-[11px] tracking-normal' : 'micro-mono-label'}`}>
-                  {lang === 'bn' ? 'কালার পেয়ারিং' : 'Icon Color Combos'}
+                  {lang === 'bn' ? 'কালার পেয়ারিং' : 'Icon Color Combos'}
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {ICON_COLOR_COMBOS.map((cb) => {
@@ -1215,51 +1597,27 @@ const SettingsManager = React.memo(function SettingsManager({
 
                 {iconCombo === 'custom' && (
                   <div className="grid grid-cols-2 gap-2.5 pt-1">
-                    <label className="relative flex items-center justify-between px-3.5 py-2.5 rounded-2xl surface-subcard border cursor-pointer touch-press">
-                      <span className="text-xs font-normal text-slate-700 dark:text-slate-200">
-                        {lang === 'bn' ? 'প্রাইমারি টোন' : 'Primary Ink'}
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <span
-                          className="w-4 h-4 rounded-full border border-black/15 dark:border-white/20"
-                          style={{ backgroundColor: iconCustomPrimary }}
-                        />
-                        <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">{iconCustomPrimary}</span>
-                      </span>
-                      <input
-                        type="color"
-                        value={iconCustomPrimary}
-                        onChange={(e) => {
-                          const hex = e.target.value;
-                          setIconCustomPrimary(hex);
-                          applyIconTheme({ combo: 'custom', customPrimary: hex });
-                        }}
-                        className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
-                      />
-                    </label>
+                    <NativeColorPicker
+                      value={iconCustomPrimary}
+                      onChange={(hex) => {
+                        setIconCustomPrimary(hex);
+                        applyIconTheme({ combo: 'custom', customPrimary: hex });
+                      }}
+                      lang={lang}
+                      label={lang === 'bn' ? 'প্রাইমারি টোন' : 'Primary Ink'}
+                      subtitle={lang === 'bn' ? 'আইকন স্ট্রোক ও প্রধান রেখার রঙ' : 'Primary icon stroke color'}
+                    />
 
-                    <label className="relative flex items-center justify-between px-3.5 py-2.5 rounded-2xl surface-subcard border cursor-pointer touch-press">
-                      <span className="text-xs font-normal text-slate-700 dark:text-slate-200">
-                        {lang === 'bn' ? 'সেকেন্ডারি ফিল' : 'Secondary Fill'}
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <span
-                          className="w-4 h-4 rounded-full border border-black/15 dark:border-white/20"
-                          style={{ backgroundColor: iconCustomSecondary }}
-                        />
-                        <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">{iconCustomSecondary}</span>
-                      </span>
-                      <input
-                        type="color"
-                        value={iconCustomSecondary}
-                        onChange={(e) => {
-                          const hex = e.target.value;
-                          setIconCustomSecondary(hex);
-                          applyIconTheme({ combo: 'custom', customSecondary: hex });
-                        }}
-                        className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
-                      />
-                    </label>
+                    <NativeColorPicker
+                      value={iconCustomSecondary}
+                      onChange={(hex) => {
+                        setIconCustomSecondary(hex);
+                        applyIconTheme({ combo: 'custom', customSecondary: hex });
+                      }}
+                      lang={lang}
+                      label={lang === 'bn' ? 'সেকেন্ডারি ফিল' : 'Secondary Fill'}
+                      subtitle={lang === 'bn' ? 'ডুওটোন ভেতরের ফিলের রঙ' : 'Duotone interior fill color'}
+                    />
                   </div>
                 )}
               </div>
@@ -1387,20 +1745,20 @@ const SettingsManager = React.memo(function SettingsManager({
               </button>
             </div>
 
-          </SpotlightCard>
+          </div>
         </div>
       </div>
 
       {deferredReady ? (
         <div className="space-y-8">
       {/* SECTION 2: INTERACTION, KEYPAD & SECURITY */}
-      <div className="space-y-2.5">
+      <div className="space-y-2.5 settings-cv-block">
         <div className={sectionEyebrow}>
           {lang === 'bn' ? 'ইন্টার‍্যাকশন ও নিরাপত্তা' : 'Interaction & Security'}
         </div>
 
         <div>
-          <SpotlightCard className="surface-glass geo-card-pattern geo-pattern-orbits border rounded-[28px] divide-y divide-slate-900/[0.06] dark:divide-white/[0.06]">
+          <div className="surface-settings-card geo-card-pattern geo-pattern-orbits border rounded-[28px] divide-y divide-slate-900/[0.06] dark:divide-white/[0.06] overflow-hidden">
             {/* Dashboard Upcoming Reminders Toggle */}
             <div className="p-5 flex items-center justify-between gap-4">
               <div>
@@ -1625,85 +1983,48 @@ const SettingsManager = React.memo(function SettingsManager({
               </button>
             </div>
 
-            {/* Custom Keypad & Sound */}
-            <div className="p-5 space-y-4">
-              <div className="flex items-center justify-between gap-4">
-                <div className="space-y-0.5">
-                  <h2 className="font-display text-sm font-medium text-slate-950 dark:text-white flex items-center gap-2">
-                    <SolarIcon icon={KeyboardIcon} allowAccentPrimary className="w-4 h-4" />
-                    <span>{lang === 'bn' ? 'কাস্টম কিবোর্ড' : 'Custom Keypad'}</span>
-                  </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                    {lang === 'bn'
-                      ? 'সংখ্যার ঘরে দ্রুত টাইপ করার জন্য কাস্টম কিবোর্ড ব্যবহার করুন'
-                      : 'Use custom numeric keypad for number input fields on mobile'}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic('single');
-                    const nextVal = !customKeypadOn;
-                    setCustomKeypadOn(nextVal);
-                    setCustomKeypadEnabledState(nextVal);
-                    if (!nextVal) {
-                      setKeypadSoundOn(false);
-                      setKeypadSoundEnabled(false);
-                    }
-                  }}
-                  className={`w-12 h-6 shrink-0 flex items-center rounded-full p-0.5 cursor-pointer transition-colors ${
-                    customKeypadOn ? 'bg-slate-950 dark:bg-white' : 'bg-slate-900/15 dark:bg-white/15'
-                  }`}
-                >
-                  <div
-                    className={`w-5 h-5 rounded-full shadow-xs transform transition-transform ${
-                      customKeypadOn
-                        ? 'translate-x-6 bg-white dark:bg-slate-950'
-                        : 'translate-x-0 bg-white dark:bg-slate-200'
-                    }`}
-                  />
-                </button>
+            {/* Custom Keypad Toggle */}
+            <div className="p-5 flex items-center justify-between gap-4">
+              <div className="space-y-0.5">
+                <h2 className="font-display text-sm font-medium text-slate-950 dark:text-white flex items-center gap-2">
+                  <SolarIcon icon={KeyboardIcon} allowAccentPrimary className="w-4 h-4" />
+                  <span>{lang === 'bn' ? 'কাস্টম কিবোর্ড' : 'Custom Keypad'}</span>
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  {lang === 'bn'
+                    ? 'সংখ্যার ঘরে দ্রুত টাইপ করার জন্য কাস্টম কিবোর্ড ব্যবহার করুন'
+                    : 'Use custom numeric keypad for number input fields on mobile'}
+                </p>
               </div>
-
-              {customKeypadOn && (
-                <div className="pt-3.5 border-t border-slate-900/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-4 animate-reveal">
-                  <div className="space-y-0.5">
-                    <h3 className="text-xs font-medium text-slate-950 dark:text-white flex items-center gap-2">
-                      <SolarIcon icon={VolumeLoudIcon} className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-                      <span>{lang === 'bn' ? 'কিবোর্ড সাউন্ড' : 'Keyboard Sound'}</span>
-                    </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                      {lang === 'bn'
-                        ? 'কিবোর্ডে বোতাম টেপার সময় মৃদু ও স্পষ্ট ক্লিক সাউন্ড বাজান'
-                        : 'Play subtle acoustic click feedback when tapping keypad keys'}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const nextVal = !keypadSoundOn;
-                      setKeypadSoundOn(nextVal);
-                      setKeypadSoundEnabled(nextVal);
-                      if (nextVal) {
-                        playKeypadClick('tick');
-                      }
-                      triggerHaptic('single');
-                    }}
-                    className={`w-12 h-6 shrink-0 flex items-center rounded-full p-0.5 cursor-pointer transition-colors ${
-                      keypadSoundOn ? 'bg-slate-950 dark:bg-white' : 'bg-slate-900/15 dark:bg-white/15'
-                    }`}
-                  >
-                    <div
-                      className={`w-5 h-5 rounded-full shadow-xs transform transition-transform ${
-                        keypadSoundOn
-                          ? 'translate-x-6 bg-white dark:bg-slate-950'
-                          : 'translate-x-0 bg-white dark:bg-slate-200'
-                      }`}
-                    />
-                  </button>
-                </div>
-              )}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={customKeypadOn}
+                onClick={() => {
+                  triggerHaptic('single');
+                  const nextVal = !customKeypadOn;
+                  setCustomKeypadOn(nextVal);
+                  setCustomKeypadEnabledState(nextVal);
+                  if (!nextVal) {
+                    updateSoundSettings({ channels: { keypad: false } });
+                  }
+                }}
+                className={`w-12 h-6 shrink-0 flex items-center rounded-full p-0.5 cursor-pointer transition-colors ${
+                  customKeypadOn ? 'bg-slate-950 dark:bg-white' : 'bg-slate-900/15 dark:bg-white/15'
+                }`}
+              >
+                <div
+                  className={`w-5 h-5 rounded-full shadow-xs transform transition-transform ${
+                    customKeypadOn
+                      ? 'translate-x-6 bg-white dark:bg-slate-950'
+                      : 'translate-x-0 bg-white dark:bg-slate-200'
+                  }`}
+                />
+              </button>
             </div>
+
+            {/* Sound Effects & Acoustics (Click, Touch, Toggle Slide, Swipe, Keypad) */}
+            <SoundEffectsSettingsCard lang={lang} customKeypadOn={customKeypadOn} />
 
             {/* Phonetic Bangla Search */}
             <div className="p-5 flex items-center justify-between gap-4">
@@ -1741,7 +2062,7 @@ const SettingsManager = React.memo(function SettingsManager({
                 <div className="space-y-0.5">
                   <h2 className="font-display text-sm font-medium text-slate-950 dark:text-white flex items-center gap-2">
                     <SolarIcon icon={FingerprintIcon} allowAccentPrimary className="w-4 h-4" />
-                    <span>{lang === 'bn' ? 'বায়োমেট্রিক অথেনটিকেশন লক' : 'Biometric Authentication'}</span>
+                    <span>{lang === 'bn' ? 'বায়োমেট্রিক অথেনটিকেশন লক' : 'Biometric Authentication'}</span>
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                     {lang === 'bn'
@@ -1772,7 +2093,7 @@ const SettingsManager = React.memo(function SettingsManager({
                     <SolarIcon icon={CheckCircleIcon} className="w-4 h-4 shrink-0" />
                     <span>
                       {lang === 'bn'
-                        ? 'বায়োমেট্রিক লক সক্রিয় রয়েছে'
+                        ? 'বায়োমেট্রিক লক সক্রিয় রয়েছে'
                         : 'Biometric lock is active for your account'}
                     </span>
                   </div>
@@ -1793,18 +2114,18 @@ const SettingsManager = React.memo(function SettingsManager({
                 </div>
               )}
             </div>
-          </SpotlightCard>
+          </div>
         </div>
       </div>
 
       {/* SECTION 3: LEDGER MAINTENANCE & BACKUP */}
-      <div className="space-y-2.5">
+      <div className="space-y-2.5 settings-cv-block">
         <div className={sectionEyebrow}>
           {lang === 'bn' ? 'আর্কাইভ ও ব্যাকআপ' : 'Maintenance & Backup'}
         </div>
 
         <div>
-          <SpotlightCard className="surface-glass geo-card-pattern geo-pattern-facets border rounded-[28px] divide-y divide-slate-900/[0.06] dark:divide-white/[0.06]">
+          <div className="surface-settings-card geo-card-pattern geo-pattern-facets border rounded-[28px] divide-y divide-slate-900/[0.06] dark:divide-white/[0.06] overflow-hidden">
             {/* Auto-Merge & Archive */}
             <div className="p-5 space-y-4">
               <div className="flex items-center justify-between gap-4">
@@ -1819,7 +2140,7 @@ const SettingsManager = React.memo(function SettingsManager({
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                     {lang === 'bn'
-                      ? 'গ্রাহকের খতিয়ানে শুধুমাত্র নির্ধারিত সংখ্যক সাম্প্রতিক লেনদেন (যেমন: ১৫টি) রেখে পুরনো লেনদেনগুলো স্বয়ংক্রিয়ভাবে আর্কাইভে সংরক্ষণ করুন।'
+                      ? 'গ্রাহকের খতিয়ানে শুধুমাত্র নির্ধারিত সংখ্যক সাম্প্রতিক লেনদেন (যেমন: ১৫টি) রেখে পুরনো লেনদেনগুলো স্বয়ংক্রিয়ভাবে আর্কাইভে সংরক্ষণ করুন।'
                       : 'Keep only a set number of recent entries (e.g. 15) in each customer ledger statement and automatically archive older entries.'}
                   </p>
                 </div>
@@ -1931,7 +2252,7 @@ const SettingsManager = React.memo(function SettingsManager({
                       }}
                       className="px-4 py-2 bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-medium text-xs rounded-full cursor-pointer transition-colors shadow-xs"
                     >
-                      {archivingBusy ? (lang === 'bn' ? 'আপডেট হচ্ছে...' : 'Applying...') : (lang === 'bn' ? 'প্রয়োগ করুন' : 'Apply')}
+                      {archivingBusy ? (lang === 'bn' ? 'আপডেট হচ্ছে...' : 'Applying...') : (lang === 'bn' ? 'প্রয়োগ করুন' : 'Apply')}
                     </button>
                   </div>
                 </div>
@@ -2049,19 +2370,19 @@ const SettingsManager = React.memo(function SettingsManager({
                 </div>
               </div>
             </div>
-          </SpotlightCard>
+          </div>
         </div>
       </div>
 
       {/* SECTION 4: APP & RECOVERY */}
-      <div className="space-y-2.5">
+      <div className="space-y-2.5 settings-cv-block">
         <div className={sectionEyebrow}>
           {lang === 'bn' ? 'অ্যাপ ও রিকভারি' : 'App & Recovery'}
         </div>
 
         {!isDismissed && !isStandalone && (
           <div>
-            <SpotlightCard className="relative surface-glass geo-card-pattern geo-pattern-arcs border p-5 rounded-[28px] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="relative surface-settings-card geo-card-pattern geo-pattern-arcs border p-5 rounded-[28px] flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-hidden">
               <button
                 type="button"
                 onClick={() => {
@@ -2110,22 +2431,22 @@ const SettingsManager = React.memo(function SettingsManager({
                     : (lang === 'bn' ? 'ইনস্টল' : 'Install')}
                 </button>
               </div>
-            </SpotlightCard>
+            </div>
           </div>
         )}
 
         {/* Trash Card */}
         <div>
-          <SpotlightCard className="surface-glass geo-card-pattern geo-pattern-waves border p-5 rounded-[28px] space-y-4">
+          <div className="surface-settings-card geo-card-pattern geo-pattern-waves border p-5 rounded-[28px] space-y-4 overflow-hidden">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-sm font-medium text-slate-950 dark:text-white flex items-center gap-2">
                   <SolarIcon icon={TrashBinMinimalisticIcon} allowAccentPrimary className="w-4 h-4" />
-                  <span>{lang === 'bn' ? 'অস্থায়ী ট্র্যাশ (মুছে ফেলা গ্রাহক)' : 'Trash (Deleted Customers)'}</span>
+                  <span>{lang === 'bn' ? 'অস্থায়ী ট্র্যাশ (মুছে ফেলা গ্রাহক)' : 'Trash (Deleted Customers)'}</span>
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   {lang === 'bn'
-                    ? 'ভুলবশত মুছে ফেলা গ্রাহক এখান থেকে উদ্ধার করা যাবে। ১৪ দিন পর স্থায়ীভাবে ডিলিট হবে।'
+                    ? 'ভুলবশত মুছে ফেলা গ্রাহক এখান থেকে উদ্ধার করা যাবে। ১৪ দিন পর স্থায়ীভাবে ডিলিট হবে।'
                     : 'Recover mistakenly deleted customers. Items are permanently deleted after 14 days.'}
                 </p>
               </div>
@@ -2166,7 +2487,7 @@ const SettingsManager = React.memo(function SettingsManager({
                           <span>·</span>
                           <span className="text-rose-600 dark:text-rose-400 font-medium">
                             {lang === 'bn'
-                              ? `স্থায়ীভাবে মুছতে ${formatNumber(daysRemaining, 'bn')} দিন বাকি`
+                              ? `স্থায়ীভাবে মুছতে ${formatNumber(daysRemaining, 'bn')} দিন বাকি`
                               : `${daysRemaining} ${daysRemaining === 1 ? 'day' : 'days'} left`}
                           </span>
                         </div>
@@ -2206,7 +2527,7 @@ const SettingsManager = React.memo(function SettingsManager({
                               triggerHaptic('double');
                               openConfirmAction({ type: 'delete_perm', customer: c });
                             }}
-                            title={lang === 'bn' ? 'স্থায়ীভাবে মুছুন' : 'Delete Permanently'}
+                            title={lang === 'bn' ? 'স্থায়ীভাবে মুছুন' : 'Delete Permanently'}
                             className="w-9 h-9 bg-rose-500/12 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 rounded-full transition-colors cursor-pointer flex items-center justify-center"
                           >
                             <SolarIcon icon={TrashBinMinimalisticIcon} className="w-3.5 h-3.5" />
@@ -2222,7 +2543,7 @@ const SettingsManager = React.memo(function SettingsManager({
                 {lang === 'bn' ? 'ট্র্যাশ খালি আছে' : 'Trash is empty'}
               </div>
             )}
-          </SpotlightCard>
+          </div>
         </div>
       </div>
         </div>
@@ -2258,13 +2579,13 @@ const SettingsManager = React.memo(function SettingsManager({
               <h3 className="font-display text-base font-medium text-slate-950 dark:text-white mb-1.5">
                 {confirmAction.type === 'empty_trash' && (lang === 'bn' ? 'ট্র্যাশ সম্পূর্ণ খালি করুন' : 'Empty Trash')}
                 {confirmAction.type === 'restore' && (lang === 'bn' ? 'গ্রাহক অ্যাকাউন্ট পুনরুদ্ধার' : 'Restore Customer Account')}
-                {confirmAction.type === 'delete_perm' && (lang === 'bn' ? 'স্থায়ীভাবে মুছে ফেলুন' : 'Delete Account Permanently')}
+                {confirmAction.type === 'delete_perm' && (lang === 'bn' ? 'স্থায়ীভাবে মুছে ফেলুন' : 'Delete Account Permanently')}
               </h3>
 
               <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-light">
                 {confirmAction.type === 'empty_trash' && (
                   lang === 'bn'
-                    ? 'আপনি কি নিশ্চিত সব ট্র্যাশ স্থায়ীভাবে খালি করতে চান? এই হিসাব আর কখনো ফিরে পাওয়া যাবে না!'
+                    ? 'আপনি কি নিশ্চিত সব ট্র্যাশ স্থায়ীভাবে খালি করতে চান? এই হিসাব আর কখনো ফিরে পাওয়া যাবে না!'
                     : 'Are you sure you want to permanently empty the trash? All customer profiles and entries will be deleted forever.'
                 )}
                 {confirmAction.type === 'restore' && (
@@ -2274,7 +2595,7 @@ const SettingsManager = React.memo(function SettingsManager({
                 )}
                 {confirmAction.type === 'delete_perm' && (
                   lang === 'bn'
-                    ? 'আপনি কি নিশ্চিত এই গ্রাহকের অ্যাকাউন্টটি স্থায়ীভাবে মুছে ফেলতে চান? এটি আর পুনরুদ্ধার করা সম্ভব হবে না!'
+                    ? 'আপনি কি নিশ্চিত এই গ্রাহকের অ্যাকাউন্টটি স্থায়ীভাবে মুছে ফেলতে চান? এটি আর পুনরুদ্ধার করা সম্ভব হবে না!'
                     : 'Are you sure you want to permanently delete this customer account? All ledger entries will be lost forever.'
                 )}
               </p>
@@ -2325,13 +2646,13 @@ const SettingsManager = React.memo(function SettingsManager({
 
                   if (type === 'empty_trash') {
                     await emptyTrash();
-                    toast.success(lang === 'bn' ? 'ট্র্যাশ সফলভাবে খালি করা হয়েছে' : 'Trash emptied successfully');
+                    toast.success(lang === 'bn' ? 'ট্র্যাশ সফলভাবে খালি করা হয়েছে' : 'Trash emptied successfully');
                   } else if (type === 'restore' && customer) {
                     await restoreCustomer(customer.id);
-                    toast.success(lang === 'bn' ? 'গ্রাহক পুনরুদ্ধার করা হয়েছে' : 'Customer restored successfully');
+                    toast.success(lang === 'bn' ? 'গ্রাহক পুনরুদ্ধার করা হয়েছে' : 'Customer restored successfully');
                   } else if (type === 'delete_perm' && customer) {
                     await permanentlyDeleteCustomer(customer.id);
-                    toast.success(lang === 'bn' ? 'গ্রাহক স্থায়ীভাবে ডিলিট হয়েছে' : 'Customer permanently deleted');
+                    toast.success(lang === 'bn' ? 'গ্রাহক স্থায়ীভাবে ডিলিট হয়েছে' : 'Customer permanently deleted');
                   }
                 }}
                 className={`w-full py-3 font-medium rounded-full cursor-pointer text-xs transition-all shadow-md active:scale-[0.98] ${
@@ -2428,7 +2749,7 @@ const SettingsManager = React.memo(function SettingsManager({
                         : importProgress?.stage === 'summaries'
                         ? (lang === 'bn' ? 'মাসিক সারাংশ ও এনালিটিক্স তৈরি হচ্ছে...' : 'Rebuilding monthly analytics...')
                         : importProgress?.stage === 'done'
-                        ? (lang === 'bn' ? 'ইম্পোর্ট সফলভাবে সম্পন্ন হয়েছে!' : 'Data imported successfully!')
+                        ? (lang === 'bn' ? 'ইম্পোর্ট সফলভাবে সম্পন্ন হয়েছে!' : 'Data imported successfully!')
                         : (lang === 'bn' ? 'ডাটা ইম্পোর্ট হচ্ছে...' : 'Importing data...')}
                     </span>
                   </h4>
@@ -2568,7 +2889,7 @@ const SettingsManager = React.memo(function SettingsManager({
                       </div>
                       <div>
                         <span className="text-xs font-medium text-slate-950 dark:text-white">
-                          {lang === 'bn' ? '২. ডুপ্লিকেট এড়িয়ে যান' : 'Choice 2: Skip Duplicates'}
+                          {lang === 'bn' ? '২. ডুপ্লিকেট এড়িয়ে যান' : 'Choice 2: Skip Duplicates'}
                         </span>
                         <p className="text-[11px] font-light text-slate-500 dark:text-slate-400 mt-1 leading-normal">
                           {lang === 'bn'
@@ -2607,13 +2928,16 @@ const SettingsManager = React.memo(function SettingsManager({
                       </div>
                     </button>
 
-                    <div
-                      className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
-                        importState.choice === 'clear' ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'
-                      }`}
-                    >
-                      <div className="overflow-hidden">
-                        <div className="bg-rose-500/10 border border-rose-500/25 p-3.5 rounded-2xl space-y-2 mt-0.5">
+                    <AnimatePresence initial={false}>
+                      {importState.choice === 'clear' && (
+                        <motion.div
+                          key="restore-confirm-box"
+                          initial={transitionsOff ? false : { opacity: 0, y: -6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={transitionsOff ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                          transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+                          className="bg-rose-500/10 border border-rose-500/25 p-3.5 rounded-2xl space-y-2 mt-0.5 will-change-transform"
+                        >
                           <label className="text-[11px] font-medium text-rose-600 dark:text-rose-400 block leading-tight">
                             {lang === 'bn'
                               ? 'ডাটাবেস সম্পূর্ণ মুছে ফেলার জন্য নিচে "RESTORE" শব্দটি টাইপ করুন:'
@@ -2624,12 +2948,11 @@ const SettingsManager = React.memo(function SettingsManager({
                             value={importState.confirmText}
                             onChange={(e) => setImportState(prev => ({ ...prev, confirmText: e.target.value }))}
                             placeholder="RESTORE"
-                            tabIndex={importState.choice === 'clear' ? 0 : -1}
                             className="w-full px-3 py-2.5 bg-white/70 dark:bg-white/[0.06] border border-rose-500/40 rounded-full text-xs text-center font-mono font-medium tracking-widest text-rose-600 dark:text-rose-400 outline-none"
                           />
-                        </div>
-                      </div>
-                    </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
                 </div>
 
@@ -2885,7 +3208,7 @@ const SettingsManager = React.memo(function SettingsManager({
                         setShowAutoMergeWarning(false);
                         toast.success(
                           lang === 'bn'
-                            ? `অটো-মার্জ চালু হয়েছে (${formatNumber(archivedCount, 'bn')}টি পুরনো এন্ট্রি আর্কাইভে স্থানান্তরিত)`
+                            ? `অটো-মার্জ চালু হয়েছে (${formatNumber(archivedCount, 'bn')}টি পুরনো এন্ট্রি আর্কাইভে স্থানান্তরিত)`
                             : `Auto-Merge enabled (${archivedCount} older entries moved to archive)`
                         );
                       } finally {

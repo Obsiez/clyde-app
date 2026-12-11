@@ -27,6 +27,7 @@ import {
 } from '@solar-icons/react/dynamic';
 import { SolarIcon  } from './SolarIcon';
 import { triggerHaptic  } from '../lib/haptics';
+import { playSound } from '../lib/sounds';
 import { translations, Language, formatNumber, formatIndianNumberString  } from '../lib/translations';
 import { useCurrency, useNumberFormat  } from '../lib/currency';
 import { toast  } from 'sonner';
@@ -40,6 +41,7 @@ import {
   NativeDayOfMonthPicker,
   NativeCustomerPicker
  } from './NativePickers';
+import { useBackLayer } from '../lib/backNavigation';
 
 interface GoalsManagerProps {
   goals: SavingGoal[];
@@ -122,8 +124,6 @@ export default function GoalsManager({
   const numpadDecimalMode = useNumpadInputMode('decimal');
   const numpadNumericMode = useNumpadInputMode('numeric');
 
-  const pendingHistoryPopsRef = useRef<number>(0);
-
   // Tab filter: 'active' or 'history'
   const [filterTab, setFilterTab] = useState<'active' | 'history'>('active');
 
@@ -133,6 +133,16 @@ export default function GoalsManager({
   const [goalTitle, setGoalTitle] = useState('');
   const [targetAmount, setTargetAmount] = useState('');
   const [goalType, setGoalType] = useState<'savings' | 'deposit'>('deposit');
+  const goalSwitchTrackRef = useRef<HTMLDivElement>(null);
+  const goalSwitchDragRef = useRef<{
+    startX: number;
+    startY: number;
+    startPct: number;
+    active: boolean;
+    lastSide: 'deposit' | 'savings';
+  } | null>(null);
+  const suppressGoalSwitchClickRef = useRef(false);
+  const [goalSwitchDragPct, setGoalSwitchDragPct] = useState<number | null>(null);
   const [frequency, setFrequency] = useState<'daily' | 'weekly' | 'monthly' | 'flexible'>('monthly');
   const [installmentAmount, setInstallmentAmount] = useState('');
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
@@ -221,27 +231,10 @@ export default function GoalsManager({
   const [deletingContribution, setDeletingContribution] = useState<GoalContribution | null>(null);
   const [isDeletingContrib, setIsDeletingContrib] = useState(false);
 
-  const pushModalHistory = (name: string) => {
-    window.history.pushState({ ...window.history.state, goalModal: name }, '');
-  };
-
-  const popModalHistory = (expectedModal?: string) => {
-    if (window.history.state?.goalModal && (!expectedModal || window.history.state?.goalModal === expectedModal)) {
-      pendingHistoryPopsRef.current += 1;
-      window.history.back();
-      setTimeout(() => {
-        if (pendingHistoryPopsRef.current > 0) {
-          pendingHistoryPopsRef.current -= 1;
-        }
-      }, 500);
-    }
-  };
-
   const openGoalDetail = (goal: SavingGoal) => {
     triggerHaptic('single');
     setIsEditingGoalNotes(false);
     setSelectedGoal({ ...goal });
-    pushModalHistory('goalDetail');
   };
 
   const closeGoalDetail = () => {
@@ -254,7 +247,6 @@ export default function GoalsManager({
     setShowDeleteConfirm(false);
     setShowReactivateConfirm(false);
     setSelectedGoal(null);
-    popModalHistory('goalDetail');
   };
 
   const openRenameGoal = () => {
@@ -262,23 +254,19 @@ export default function GoalsManager({
     triggerHaptic('single');
     setEditedGoalTitle(selectedGoal.title);
     setIsEditingGoalTitle(true);
-    pushModalHistory('renameGoal');
   };
 
   const closeRenameGoal = () => {
     setIsEditingGoalTitle(false);
-    popModalHistory('renameGoal');
   };
 
   const openCreateGoalModal = () => {
     triggerHaptic('single');
     setShowCreateModal(true);
-    pushModalHistory('createGoal');
   };
 
   const closeCreateGoalModal = () => {
     setShowCreateModal(false);
-    popModalHistory('createGoal');
   };
 
   const openEditContributionModal = (c: GoalContribution) => {
@@ -286,23 +274,19 @@ export default function GoalsManager({
     setEditingContribution(c);
     setEditContribAmount(c.amount.toString());
     setEditContribNote(c.note || '');
-    pushModalHistory('editContrib');
   };
 
   const closeEditContributionModal = () => {
     setEditingContribution(null);
-    popModalHistory('editContrib');
   };
 
   const openDeleteContributionModal = (c: GoalContribution) => {
     triggerHaptic('single');
     setDeletingContribution(c);
-    pushModalHistory('deleteContrib');
   };
 
   const closeDeleteContributionModal = () => {
     setDeletingContribution(null);
-    popModalHistory('deleteContrib');
   };
 
   const openEmiReminderModal = (goal: SavingGoal) => {
@@ -318,88 +302,49 @@ export default function GoalsManager({
       const mm = String(d.getMinutes()).padStart(2, '0');
       setEmiAlertTime(`${hh}:${mm}`);
     }
-    pushModalHistory('emiReminder');
   };
 
   const closeEmiReminderModal = () => {
     setEmiReminderGoal(null);
-    popModalHistory('emiReminder');
   };
 
   const openDeleteGoalConfirm = () => {
     triggerHaptic('single');
     setShowDeleteConfirm(true);
-    pushModalHistory('deleteGoalConfirm');
   };
 
   const closeDeleteGoalConfirm = () => {
     setShowDeleteConfirm(false);
-    popModalHistory('deleteGoalConfirm');
   };
 
   const openCancelGoalConfirm = () => {
     triggerHaptic('single');
     setShowCancelConfirm(true);
-    pushModalHistory('cancelGoalConfirm');
   };
 
   const closeCancelGoalConfirm = () => {
     setShowCancelConfirm(false);
-    popModalHistory('cancelGoalConfirm');
   };
 
   const openReactivateGoalConfirm = () => {
     triggerHaptic('single');
     setShowReactivateConfirm(true);
-    pushModalHistory('reactivateGoalConfirm');
   };
 
   const closeReactivateGoalConfirm = () => {
     setShowReactivateConfirm(false);
-    popModalHistory('reactivateGoalConfirm');
   };
 
-  // Back Navigation / PopState Listener
-  useEffect(() => {
-    const handlePopState = (e: PopStateEvent) => {
-      if (pendingHistoryPopsRef.current > 0) {
-        pendingHistoryPopsRef.current -= 1;
-        return;
-      }
-
-      const currentModalInHistory = e.state?.goalModal;
-
-      // Case 1: Popped back to base (no goalModal in state)
-      if (!currentModalInHistory) {
-        setIsEditingGoalTitle(false);
-        setEditingContribution(null);
-        setDeletingContribution(null);
-        setEmiReminderGoal(null);
-        setShowCancelConfirm(false);
-        setShowDeleteConfirm(false);
-        setShowReactivateConfirm(false);
-        setSelectedGoal(null);
-        setShowCreateModal(false);
-        return;
-      }
-
-      // Case 2: Popped back to goalDetail (from renameGoal, editContrib, deleteContrib, etc.)
-      if (currentModalInHistory === 'goalDetail') {
-        setIsEditingGoalTitle(false);
-        setEditingContribution(null);
-        setDeletingContribution(null);
-        setEmiReminderGoal(null);
-        setShowCancelConfirm(false);
-        setShowDeleteConfirm(false);
-        setShowReactivateConfirm(false);
-        // selectedGoal remains open!
-        return;
-      }
-    };
-
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
+  // Strict single-layer LIFO back-gesture unwinding for all reserve modals & nested sub-popups
+  useBackLayer(showCreateModal, closeCreateGoalModal, 'goal-create');
+  useBackLayer(Boolean(selectedGoal), closeGoalDetail, 'goal-detail');
+  useBackLayer(Boolean(emiReminderGoal), closeEmiReminderModal, 'goal-emi-reminder');
+  useBackLayer(isEditingGoalTitle, closeRenameGoal, 'goal-rename');
+  useBackLayer(Boolean(editingContribution), closeEditContributionModal, 'goal-edit-contrib');
+  useBackLayer(Boolean(deletingContribution), closeDeleteContributionModal, 'goal-delete-contrib');
+  useBackLayer(showCancelConfirm, closeCancelGoalConfirm, 'goal-cancel-confirm');
+  useBackLayer(showDeleteConfirm, closeDeleteGoalConfirm, 'goal-delete-confirm');
+  useBackLayer(showReactivateConfirm, closeReactivateGoalConfirm, 'goal-reactivate-confirm');
 
   // Body scroll lock while any GoalsManager popup is open
   useModalScrollLock(
@@ -1194,10 +1139,27 @@ export default function GoalsManager({
               </div>
 
               <div className="px-5 sm:px-6 pt-3.5 sm:pt-5 pb-3.5 border-b border-slate-900/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-3 shrink-0">
-                <div className="min-w-0">
-                  <h3 className="font-display text-lg font-medium text-slate-950 dark:text-white tracking-tight truncate">
-                    {t.createGoal}
-                  </h3>
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={`w-10 h-10 rounded-2xl border flex items-center justify-center shrink-0 transition-colors ${
+                      goalType === 'deposit'
+                        ? 'bg-rose-500/[0.09] border-rose-500/20 text-rose-600 dark:text-rose-400'
+                        : 'bg-emerald-500/[0.09] border-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+                    }`}
+                  >
+                    {goalType === 'deposit' ? (
+                      <SolarIcon icon={CalendarMarkIcon} className="w-4.5 h-4.5" />
+                    ) : isOpenEndedSavings ? (
+                      <SolarIcon icon={SproutIcon} className="w-4.5 h-4.5" />
+                    ) : (
+                      <SolarIcon icon={TargetIcon} className="w-4.5 h-4.5" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="font-display text-lg font-medium text-slate-950 dark:text-white tracking-tight truncate leading-tight">
+                      {t.createGoal}
+                    </h3>
+                  </div>
                 </div>
                 <button
                   type="button"
@@ -1216,62 +1178,149 @@ export default function GoalsManager({
               <form onSubmit={handleCreateGoal} className="flex-1 min-h-0 flex flex-col overflow-hidden">
                 <div ref={createGoalScrollRef} className="flex-1 min-h-0 overflow-y-auto hide-scrollbar p-5 sm:p-6 space-y-5">
 
-                  {/* 1. Architectural Segmented Switcher (Installment Plan vs Target Reserve) */}
+                  {/* 1. Architectural Segmented Switcher (Installment Plan vs Target Reserve — Clickable & Horizontal Slidable) */}
                   <div className="space-y-2.5">
-                    <div className="relative grid grid-cols-2 p-1 rounded-full bg-slate-900/[0.045] dark:bg-white/[0.05] border border-slate-900/[0.07] dark:border-white/[0.08]">
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-white dark:bg-white/[0.14] shadow-sm border border-slate-900/[0.06] dark:border-white/[0.08] will-change-transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                        style={{
-                          transform: `translate3d(${goalType === 'savings' ? '100%' : '0%'}, 0, 0)`
-                        }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          triggerHaptic('single');
-                          setGoalType('deposit');
-                          setFrequency('monthly');
-                        }}
-                        className={`relative z-10 py-2.5 px-3 rounded-full flex items-center justify-center gap-2 transition-colors duration-200 cursor-pointer ${
-                          goalType === 'deposit'
-                            ? 'text-slate-950 dark:text-white'
-                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                        }`}
-                      >
-                        <span className={`inline-flex items-center justify-center shrink-0 transition-colors ${
-                          goalType === 'deposit'
-                            ? 'text-rose-600 dark:text-rose-400'
-                            : 'opacity-70'
-                        }`}>
-                          <SolarIcon icon={CalendarMarkIcon} className="w-3.5 h-3.5" />
-                        </span>
-                        <span className="text-xs sm:text-[13px] font-medium truncate">{t.deposit}</span>
-                      </button>
+                    {(() => {
+                      const visualGoalSide: 'deposit' | 'savings' =
+                        goalSwitchDragPct !== null ? (goalSwitchDragPct >= 0.5 ? 'savings' : 'deposit') : goalType;
+                      const thumbPct =
+                        goalSwitchDragPct !== null ? goalSwitchDragPct * 100 : goalType === 'savings' ? 100 : 0;
+                      const selectGoalSide = (nextSide: 'deposit' | 'savings', soundType: 'toggle' | 'swipe' = 'toggle') => {
+                        if (goalType === nextSide) return;
+                        triggerHaptic('single');
+                        playSound(soundType, nextSide === 'savings' ? 'on' : 'off');
+                        setGoalType(nextSide);
+                        setFrequency(nextSide === 'savings' ? (isOpenEndedSavings ? 'flexible' : 'monthly') : 'monthly');
+                      };
+                      return (
+                        <div
+                          ref={goalSwitchTrackRef}
+                          onPointerDown={(e) => {
+                            if (e.button !== 0 && e.pointerType === 'mouse') return;
+                            goalSwitchDragRef.current = {
+                              startX: e.clientX,
+                              startY: e.clientY,
+                              startPct: goalType === 'savings' ? 1 : 0,
+                              active: false,
+                              lastSide: goalType,
+                            };
+                          }}
+                          onPointerMove={(e) => {
+                            const drag = goalSwitchDragRef.current;
+                            const track = goalSwitchTrackRef.current;
+                            if (!drag || !track) return;
+                            const dx = e.clientX - drag.startX;
+                            const dy = e.clientY - drag.startY;
+                            if (!drag.active) {
+                              if (Math.abs(dx) > 6 && Math.abs(dx) >= Math.abs(dy)) {
+                                drag.active = true;
+                                try {
+                                  track.setPointerCapture(e.pointerId);
+                                } catch {}
+                              } else if (Math.abs(dy) > 10) {
+                                goalSwitchDragRef.current = null;
+                                return;
+                              } else {
+                                return;
+                              }
+                            }
+                            const halfW = Math.max(40, track.getBoundingClientRect().width * 0.5);
+                            const nextPct = Math.max(0, Math.min(1, drag.startPct + dx / halfW));
+                            const nextSide: 'deposit' | 'savings' = nextPct >= 0.5 ? 'savings' : 'deposit';
+                            if (nextSide !== drag.lastSide) {
+                              drag.lastSide = nextSide;
+                              triggerHaptic('tick');
+                            }
+                            setGoalSwitchDragPct(nextPct);
+                          }}
+                          onPointerUp={(e) => {
+                            const drag = goalSwitchDragRef.current;
+                            goalSwitchDragRef.current = null;
+                            const track = goalSwitchTrackRef.current;
+                            if (track && track.hasPointerCapture(e.pointerId)) {
+                              try {
+                                track.releasePointerCapture(e.pointerId);
+                              } catch {}
+                            }
+                            if (drag?.active) {
+                              suppressGoalSwitchClickRef.current = true;
+                              requestAnimationFrame(() => {
+                                suppressGoalSwitchClickRef.current = false;
+                              });
+                              const halfW = Math.max(40, track ? track.getBoundingClientRect().width * 0.5 : 120);
+                              const finalPct = Math.max(0, Math.min(1, drag.startPct + (e.clientX - drag.startX) / halfW));
+                              const targetSide: 'deposit' | 'savings' = finalPct >= 0.5 ? 'savings' : 'deposit';
+                              setGoalSwitchDragPct(null);
+                              selectGoalSide(targetSide, 'swipe');
+                            } else {
+                              setGoalSwitchDragPct(null);
+                            }
+                          }}
+                          onPointerCancel={() => {
+                            goalSwitchDragRef.current = null;
+                            setGoalSwitchDragPct(null);
+                          }}
+                          className="relative grid grid-cols-2 p-1 rounded-full surface-subcard border border-slate-900/[0.07] dark:border-white/[0.08] touch-pan-y select-none cursor-grab active:cursor-grabbing"
+                        >
+                          <div
+                            aria-hidden="true"
+                            className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-slate-950 dark:bg-white shadow-sm will-change-transform ${
+                              goalSwitchDragPct !== null ? '' : 'transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                            }`}
+                            style={{
+                              transform: `translate3d(${thumbPct}%, 0, 0)`
+                            }}
+                          />
+                          <button
+                            type="button"
+                            data-sound="toggle"
+                            aria-checked={visualGoalSide === 'deposit'}
+                            onClick={() => {
+                              if (suppressGoalSwitchClickRef.current) return;
+                              selectGoalSide('deposit', 'toggle');
+                            }}
+                            className={`relative z-10 py-2.5 px-3 rounded-full flex items-center justify-center gap-2 transition-colors duration-200 cursor-pointer ${
+                              visualGoalSide === 'deposit'
+                                ? 'text-white dark:text-slate-950'
+                                : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                            }`}
+                          >
+                            <span className={`inline-flex items-center justify-center shrink-0 transition-colors ${
+                              visualGoalSide === 'deposit'
+                                ? 'text-rose-400 dark:text-rose-600'
+                                : 'opacity-70'
+                            }`}>
+                              <SolarIcon icon={CalendarMarkIcon} className="w-3.5 h-3.5" />
+                            </span>
+                            <span className="text-xs sm:text-[13px] font-medium truncate">{t.deposit}</span>
+                          </button>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          triggerHaptic('single');
-                          setGoalType('savings');
-                          setFrequency(isOpenEndedSavings ? 'flexible' : 'monthly');
-                        }}
-                        className={`relative z-10 py-2.5 px-3 rounded-full flex items-center justify-center gap-2 transition-colors duration-200 cursor-pointer ${
-                          goalType === 'savings'
-                            ? 'text-slate-950 dark:text-white'
-                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                        }`}
-                      >
-                        <span className={`inline-flex items-center justify-center shrink-0 transition-colors ${
-                          goalType === 'savings'
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'opacity-70'
-                        }`}>
-                          <SolarIcon icon={TargetIcon} className="w-3.5 h-3.5" />
-                        </span>
-                        <span className="text-xs sm:text-[13px] font-medium truncate">{t.savings}</span>
-                      </button>
-                    </div>
+                          <button
+                            type="button"
+                            data-sound="toggle"
+                            aria-checked={visualGoalSide === 'savings'}
+                            onClick={() => {
+                              if (suppressGoalSwitchClickRef.current) return;
+                              selectGoalSide('savings', 'toggle');
+                            }}
+                            className={`relative z-10 py-2.5 px-3 rounded-full flex items-center justify-center gap-2 transition-colors duration-200 cursor-pointer ${
+                              visualGoalSide === 'savings'
+                                ? 'text-white dark:text-slate-950'
+                                : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                            }`}
+                          >
+                            <span className={`inline-flex items-center justify-center shrink-0 transition-colors ${
+                              visualGoalSide === 'savings'
+                                ? 'text-emerald-400 dark:text-emerald-600'
+                                : 'opacity-70'
+                            }`}>
+                              <SolarIcon icon={TargetIcon} className="w-3.5 h-3.5" />
+                            </span>
+                            <span className="text-xs sm:text-[13px] font-medium truncate">{t.savings}</span>
+                          </button>
+                        </div>
+                      );
+                    })()}
 
                     <p className="text-[11px] text-center text-slate-500 dark:text-slate-400 font-normal">
                       {goalType === 'deposit'
@@ -1282,6 +1331,8 @@ export default function GoalsManager({
                     {goalType === 'savings' && (
                       <button
                         type="button"
+                        data-sound="toggle"
+                        aria-checked={isOpenEndedSavings}
                         onClick={() => {
                           triggerHaptic('single');
                           setIsOpenEndedSavings(prev => {
@@ -1328,17 +1379,29 @@ export default function GoalsManager({
                   </div>
 
                   {/* 2. Monumental Open Amount Stage (Target / Financed Principal) */}
-                  <div className={`rounded-[24px] surface-subcard border border-slate-900/[0.07] dark:border-white/[0.08] p-4 sm:p-5 space-y-3 transition-opacity ${
+                  <div className={`relative overflow-hidden rounded-[24px] surface-subcard border border-slate-900/[0.07] dark:border-white/[0.08] p-4 sm:p-5 space-y-3 transition-opacity ${
                     goalType === 'savings' && isOpenEndedSavings ? 'opacity-50' : ''
                   }`}>
-                    <div className="h-6 flex items-center justify-between gap-2">
-                      <span className={lang === 'bn' ? 'text-[11px] font-medium tracking-normal text-slate-500 dark:text-slate-400' : 'micro-mono-label text-slate-500 dark:text-slate-400 font-medium'}>
-                        {goalType === 'deposit'
-                          ? (lang === 'bn' ? 'মোট অর্থায়নের পরিমাণ *' : 'Financed Amount *')
-                          : goalType === 'savings' && isOpenEndedSavings
-                          ? (lang === 'bn' ? 'লক্ষ্যমাত্রা (নিষ্ক্রিয়)' : 'Target Amount (Optional)')
-                          : `${t.targetAmount} *`}
-                      </span>
+                    <div
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute -top-12 -right-12 w-36 h-36 rounded-full blur-2xl opacity-60 transition-colors duration-300 ${
+                        goalType === 'savings' && isOpenEndedSavings
+                          ? 'bg-slate-500/5'
+                          : goalType === 'deposit'
+                          ? 'bg-rose-500/12'
+                          : 'bg-emerald-500/12'
+                      }`}
+                    />
+                    <div className="relative h-6 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className={lang === 'bn' ? 'text-[11px] font-medium tracking-normal text-slate-500 dark:text-slate-400' : 'micro-mono-label text-slate-500 dark:text-slate-400 font-medium'}>
+                          {goalType === 'deposit'
+                            ? (lang === 'bn' ? 'মোট অর্থায়নের পরিমাণ *' : 'Financed Amount *')
+                            : goalType === 'savings' && isOpenEndedSavings
+                            ? (lang === 'bn' ? 'লক্ষ্যমাত্রা (নিষ্ক্রিয়)' : 'Target Amount (Optional)')
+                            : `${t.targetAmount} *`}
+                        </span>
+                      </div>
                       <button
                         type="button"
                         disabled={!(targetAmount && !(goalType === 'savings' && isOpenEndedSavings))}
@@ -1387,7 +1450,7 @@ export default function GoalsManager({
                     <div className={`flex flex-wrap gap-1.5 pt-0.5 ${
                       goalType === 'savings' && isOpenEndedSavings ? 'pointer-events-none select-none' : ''
                     }`}>
-                      {[5000, 10000, 25000, 50000, 100000].map(val => (
+                      {[5000, 10000, 25000, 50000].map(val => (
                         <button
                           key={val}
                           type="button"
@@ -1416,7 +1479,7 @@ export default function GoalsManager({
                         required
                         placeholder={
                           lang === 'bn'
-                            ? 'যেমন: স্টুডিও ইকুইপমেন্ট লিজ, ক্লায়েন্ট ফিন্যান্সিং'
+                            ? 'যেমন: স্টুডিও ইকুইপমেন্ট লিজ, ক্লায়েন্ট ফিন্যান্সিং'
                             : 'e.g. Studio Equipment Lease, Reserve Fund'
                         }
                         value={goalTitle}
@@ -1441,7 +1504,7 @@ export default function GoalsManager({
                         <div className="flex items-center gap-2 border-b border-slate-900/[0.06] dark:border-white/[0.06] pb-2">
                           <SolarIcon icon={CalculatorMinimalisticIcon} className="w-4 h-4 text-slate-700 dark:text-slate-200" />
                           <span className={`${lang === 'bn' ? 'text-xs font-medium tracking-normal' : 'micro-mono-label font-medium'} text-slate-900 dark:text-white`}>
-                            {lang === 'bn' ? 'কিস্তি ও মেয়াদ ক্যালকুলেটর' : 'Installment & Term Calculator'}
+                            {lang === 'bn' ? 'কিস্তি ও মেয়াদ ক্যালকুলেটর' : 'Installment & Term Calculator'}
                           </span>
                         </div>
 
@@ -1687,9 +1750,9 @@ export default function GoalsManager({
                   </div>
                 </div>
 
-                <div className="px-5 sm:px-6 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-5 border-t border-slate-900/[0.06] dark:border-white/[0.06] bg-white/60 dark:bg-[#111214]/55 backdrop-blur-md shrink-0">
+                <div className="px-5 sm:px-6 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-5 border-t border-slate-900/[0.06] dark:border-white/[0.06] bg-white/92 dark:bg-[#111214]/92 shrink-0 space-y-2.5">
                   {formError && (
-                    <div className="p-3 mb-3 bg-rose-500/10 rounded-2xl text-rose-600 dark:text-rose-400 font-medium text-xs flex items-start gap-2">
+                    <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-2xl text-rose-600 dark:text-rose-400 font-medium text-xs flex items-start gap-2">
                       <SolarIcon icon={DangerCircleIcon} className="w-4 h-4 shrink-0 mt-0.5" />
                       <span>{formError}</span>
                     </div>
@@ -1698,26 +1761,35 @@ export default function GoalsManager({
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className={`w-full py-3.5 rounded-full font-semibold text-sm flex items-center justify-center gap-2 transition-[background-color,box-shadow,border-color,opacity,filter] duration-200 cursor-pointer select-none active:brightness-95 text-white backdrop-blur-md backdrop-saturate-150 border ${
-                      goalType === 'deposit'
-                        ? 'bg-rose-600/86 hover:bg-rose-600/94 dark:bg-rose-500/78 dark:hover:bg-rose-500/88 border-white/25 dark:border-rose-300/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_10px_24px_-8px_rgba(225,29,72,0.42)]'
-                        : 'bg-emerald-600/86 hover:bg-emerald-600/94 dark:bg-emerald-500/78 dark:hover:bg-emerald-500/88 border-white/25 dark:border-emerald-300/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_10px_24px_-8px_rgba(5,150,105,0.40)]'
-                    } ${
+                    className={`group relative w-full py-3.5 px-12 rounded-full font-medium text-sm flex items-center justify-center transition-[background-color,box-shadow,transform,opacity] duration-200 cursor-pointer select-none touch-press bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-950 shadow-[0_14px_28px_-12px_rgba(15,23,42,0.45)] dark:shadow-[0_14px_28px_-12px_rgba(255,255,255,0.22)] border border-slate-950 dark:border-white ${
                       isSubmitting ? 'opacity-70 cursor-not-allowed' : ''
                     }`}
                   >
-                    {isSubmitting ? (
-                      <span className="flex items-center gap-2">
-                        <LoadingSpinner size="sm" />
-                        {t.saving}
-                      </span>
-                    ) : (
-                      <span>
-                        {goalType === 'savings' && isOpenEndedSavings
-                          ? (lang === 'bn' ? 'উন্মুক্ত সঞ্চয় তৈরি করুন' : 'Create Flexible Reserve')
-                          : (lang === 'bn' ? 'পরিকল্পনা নিশ্চিত ও সংরক্ষণ করুন' : 'Confirm & Save Plan')}
-                      </span>
-                    )}
+                    <span
+                      className={`absolute left-3 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                        goalType === 'deposit'
+                          ? 'bg-rose-500/22 text-rose-400 dark:bg-rose-500/15 dark:text-rose-600'
+                          : 'bg-emerald-500/22 text-emerald-400 dark:bg-emerald-500/15 dark:text-emerald-600'
+                      }`}
+                    >
+                      {isSubmitting ? (
+                        <LoadingSpinner size="xs" />
+                      ) : goalType === 'deposit' ? (
+                        <SolarIcon icon={CalendarMarkIcon} className="w-3.5 h-3.5" />
+                      ) : isOpenEndedSavings ? (
+                        <SolarIcon icon={SproutIcon} className="w-3.5 h-3.5" />
+                      ) : (
+                        <SolarIcon icon={TargetIcon} className="w-3.5 h-3.5" />
+                      )}
+                    </span>
+
+                    <span className="font-display text-[13.5px] font-medium tracking-tight truncate text-center">
+                      {isSubmitting
+                        ? t.saving
+                        : goalType === 'savings' && isOpenEndedSavings
+                        ? (lang === 'bn' ? 'উন্মুক্ত সঞ্চয় তৈরি করুন' : 'Create Flexible Reserve')
+                        : (lang === 'bn' ? 'পরিকল্পনা নিশ্চিত ও সংরক্ষণ করুন' : 'Confirm & Save Plan')}
+                    </span>
                   </button>
                 </div>
               </form>
@@ -2063,7 +2135,7 @@ export default function GoalsManager({
 
                         <div>
                           <span className={lang === 'bn' ? 'text-[10px] font-medium tracking-normal text-slate-500 dark:text-slate-400 block' : 'micro-mono-label font-medium block'}>
-                            {lang === 'bn' ? 'মোট প্রদেয়' : 'Total Payable'}
+                            {lang === 'bn' ? 'মোট প্রদেয়' : 'Total Payable'}
                           </span>
                           <span className="text-xs font-medium font-mono text-slate-900 dark:text-white mt-0.5 block">
                             {currencySymbol}{formatNumber(selectedGoal.targetAmount, lang)}
@@ -2279,7 +2351,7 @@ export default function GoalsManager({
                           />
                           <label htmlFor="ledger_sync_checkbox" className="text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none leading-normal">
                             {contributionActionType === 'withdrawal'
-                              ? (lang === 'bn' ? 'গ্রাহকের খতিয়ানে বাকি/প্রদান হিসেবে যুক্ত করুন' : "Record as Due/Withdrawal in Customer's Ledger")
+                              ? (lang === 'bn' ? 'গ্রাহকের খতিয়ানে বাকি/প্রদান হিসেবে যুক্ত করুন' : "Record as Due/Withdrawal in Customer's Ledger")
                               : `${t.recordTxInLedger} (${selectedGoal.customerName || (lang === 'bn' ? 'গ্রাহকের খাতা' : "Customer's Ledger")})`}
                           </label>
                         </div>
@@ -2403,7 +2475,7 @@ export default function GoalsManager({
                     className="text-xs font-medium text-slate-900 dark:text-white cursor-pointer hover:underline flex items-center gap-1.5"
                   >
                     <SolarIcon icon={RestartIcon} className="w-3.5 h-3.5" />
-                    <span>{lang === 'bn' ? 'রিজার্ভ পুনরায় চালু করুন' : 'Reactivate this Reserve'}</span>
+                    <span>{lang === 'bn' ? 'রিজার্ভ পুনরায় চালু করুন' : 'Reactivate this Reserve'}</span>
                   </button>
                 </div>
               )}
@@ -2718,7 +2790,7 @@ export default function GoalsManager({
               )}
             </div>
 
-            <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5 border-t border-slate-900/[0.06] dark:border-white/[0.06] bg-white/60 dark:bg-black/30 backdrop-blur-sm space-y-2 shrink-0">
+            <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5 border-t border-slate-900/[0.06] dark:border-white/[0.06] bg-white/90 dark:bg-[#111214]/90 space-y-2 shrink-0">
               <button
                 type="button"
                 disabled={isSavingEmiReminder}
@@ -2880,7 +2952,7 @@ export default function GoalsManager({
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                 {lang === 'bn'
-                  ? 'আপনি কি নিশ্চিত এই জমার রেকর্ডটি মুছে ফেলতে চান? এটি লক্ষ্যের মোট জমা থেকে বাদ দেওয়া হবে।'
+                  ? 'আপনি কি নিশ্চিত এই জমার রেকর্ডটি মুছে ফেলতে চান? এটি লক্ষ্যের মোট জমা থেকে বাদ দেওয়া হবে।'
                   : 'Are you sure you want to delete this contribution? It will be deducted from your total saved amount.'}
               </p>
 

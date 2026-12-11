@@ -9,6 +9,7 @@ export interface PhotoCropRect {
   sx: number;
   sy: number;
   sSize: number;
+  rotationDeg?: 0 | 90 | 180 | 270;
 }
 
 const MAX_RAW_PHOTO_BYTES = 12 * 1024 * 1024; // 12 MB
@@ -181,10 +182,38 @@ export async function optimizeCustomerPhoto(
   const preparedFile = await prepareImageFileForBrowser(file, MAX_RAW_PHOTO_BYTES);
   const loaded = await loadImageForAvatar(preparedFile);
   const canvas = document.createElement('canvas');
+  let rotatedCanvas: HTMLCanvasElement | null = null;
 
   try {
-    const srcW = Math.max(1, loaded.width);
-    const srcH = Math.max(1, loaded.height);
+    const rawW = Math.max(1, loaded.width);
+    const rawH = Math.max(1, loaded.height);
+    const rot = cropRect?.rotationDeg ?? 0;
+
+    let drawSource: CanvasImageSource = loaded.source;
+    let srcW = rawW;
+    let srcH = rawH;
+
+    if (rot === 90 || rot === 180 || rot === 270) {
+      const isQuarter = rot === 90 || rot === 270;
+      srcW = isQuarter ? rawH : rawW;
+      srcH = isQuarter ? rawW : rawH;
+      rotatedCanvas = document.createElement('canvas');
+      rotatedCanvas.width = srcW;
+      rotatedCanvas.height = srcH;
+      const rCtx = rotatedCanvas.getContext('2d');
+      if (rCtx) {
+        rCtx.imageSmoothingEnabled = true;
+        rCtx.imageSmoothingQuality = 'high';
+        rCtx.translate(srcW / 2, srcH / 2);
+        rCtx.rotate((rot * Math.PI) / 180);
+        rCtx.drawImage(loaded.source, -rawW / 2, -rawH / 2, rawW, rawH);
+        drawSource = rotatedCanvas;
+      } else {
+        srcW = rawW;
+        srcH = rawH;
+      }
+    }
+
     const defaultSize = Math.min(srcW, srcH);
 
     let sx = Math.floor((srcW - defaultSize) / 2);
@@ -211,7 +240,7 @@ export async function optimizeCustomerPhoto(
       ctx.fillRect(0, 0, dim, dim);
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(loaded.source, sx, sy, cropSize, cropSize, 0, 0, dim, dim);
+      ctx.drawImage(drawSource, sx, sy, cropSize, cropSize, 0, 0, dim, dim);
 
       const dataUrl = canvas.toDataURL(mime, quality);
       if (!dataUrl || !dataUrl.startsWith(`data:${mime}`)) return null;
@@ -262,5 +291,9 @@ export async function optimizeCustomerPhoto(
     loaded.cleanup();
     canvas.width = 0;
     canvas.height = 0;
+    if (rotatedCanvas) {
+      rotatedCanvas.width = 0;
+      rotatedCanvas.height = 0;
+    }
   }
 }

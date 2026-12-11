@@ -1,10 +1,14 @@
 import React from 'react';
-import { renderToStaticMarkup  } from 'react-dom/server';
-import { jsPDF  } from 'jspdf';
-import { Customer, Transaction  } from '../types';
+import { Customer, PaymentStashProfile, Transaction  } from '../types';
 import { Language, formatNumber  } from './translations';
 import { getCurrencySymbol  } from './currency';
 import { getTagMeta, TagMeta  } from './tagSystem';
+import { auth } from '../firebase';
+import {
+  buildPaymentStashUrl,
+  getDefaultPaymentStash,
+  loadLocalPaymentStash,
+} from './paymentStash';
 import {
   CLYDE_MARK_PATHS,
   CLYDE_WORDMARK_VIEWBOX,
@@ -211,25 +215,239 @@ function loadImageElement(src: string): Promise<HTMLImageElement | null> {
   });
 }
 
-async function loadReceiptTagVisual(meta: TagMeta): Promise<HTMLImageElement | null> {
+function getContrastSafeTagHex(rawHex: string | undefined, isDark: boolean): string {
+  const fallback = isDark ? '#E4E4E7' : '#475569';
+  if (!rawHex || typeof rawHex !== 'string') return fallback;
+  const cleaned = rawHex.trim().replace(/^#/, '');
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  if (cleaned.length === 3) {
+    r = parseInt(cleaned[0] + cleaned[0], 16);
+    g = parseInt(cleaned[1] + cleaned[1], 16);
+    b = parseInt(cleaned[2] + cleaned[2], 16);
+  } else if (cleaned.length === 6) {
+    r = parseInt(cleaned.slice(0, 2), 16);
+    g = parseInt(cleaned.slice(2, 4), 16);
+    b = parseInt(cleaned.slice(4, 6), 16);
+  } else {
+    return fallback;
+  }
+  if ([r, g, b].some((v) => isNaN(v))) return fallback;
+
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  if (isDark) {
+    if (luminance >= 0.48) return `#${cleaned.length === 3 ? `${cleaned[0]}${cleaned[0]}${cleaned[1]}${cleaned[1]}${cleaned[2]}${cleaned[2]}` : cleaned}`;
+    // Very dark colors (pure black, navy, charcoal) become crisp light neutral; dark accents lift toward tint
+    if (luminance < 0.16) return '#E4E4E7';
+    const lift = 0.58;
+    const lr = Math.min(255, Math.round(r + (255 - r) * lift));
+    const lg = Math.min(255, Math.round(g + (255 - g) * lift));
+    const lb = Math.min(255, Math.round(b + (255 - b) * lift));
+    return `#${[lr, lg, lb].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+  }
+
+  if (luminance > 0.78) return '#475569';
+  return `#${cleaned.length === 3 ? `${cleaned[0]}${cleaned[0]}${cleaned[1]}${cleaned[1]}${cleaned[2]}${cleaned[2]}` : cleaned}`;
+}
+
+async function loadReceiptTagVisual(meta: TagMeta, isDark: boolean): Promise<HTMLImageElement | null> {
   if (meta.logoDataUrl) {
     return loadImageElement(meta.logoDataUrl);
   }
   try {
-    const svgMarkup = renderToStaticMarkup(
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const safeColor = getContrastSafeTagHex(meta.color, isDark);
+    let svgMarkup = renderToStaticMarkup(
       React.createElement(meta.icon, {
         width: 24,
         height: 24,
-        stroke: meta.color || '#64748B',
+        color: safeColor,
+        stroke: safeColor,
         strokeWidth: 2,
         xmlns: 'http://www.w3.org/2000/svg',
       })
     );
     if (!svgMarkup || !svgMarkup.includes('<svg')) return null;
+    // Normalize any hardcoded dark Solar icon fills/strokes/currentColor so icons stay visible in dark receipts
+    svgMarkup = svgMarkup
+      .replace(/currentColor/gi, safeColor)
+      .replace(/(fill|stroke)=["'](#1c274c|#000000|#000|#09090b|#18181b|#111827|#0f172a)["']/gi, `$1="${safeColor}"`);
     const svgDataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgMarkup)}`;
     return await loadImageElement(svgDataUrl);
   } catch {
     return null;
+  }
+}
+
+function resolvePaymentQrUrl(paymentProfile?: PaymentStashProfile | null): string | null {
+  try {
+    const guestActive =
+      typeof localStorage !== 'undefined' && localStorage.getItem('local_guest_session') === 'true';
+    const uid =
+      paymentProfile?.ownerUid ||
+      auth.currentUser?.uid ||
+      (guestActive ? 'local-guest-session' : '');
+    if (!uid) return null;
+
+    const resolved =
+      paymentProfile ||
+      loadLocalPaymentStash(uid) ||
+      getDefaultPaymentStash(
+        uid,
+        auth.currentUser?.displayName || 'CLYDE Owner',
+        auth.currentUser?.photoURL || null
+      );
+    const includeFallback =
+      resolved.ownerUid === 'local-guest-session' ||
+      resolved.mfsAccounts.length + resolved.bankAccounts.length > 0;
+    return buildPaymentStashUrl(resolved, includeFallback);
+  } catch {
+    return null;
+  }
+}
+
+async function drawPaymentQrCanvas(
+  ctx: CanvasRenderingContext2D,
+  qrUrl: string,
+  x: number,
+  y: number,
+  boxSize: number,
+  isDark: boolean,
+  captionColor: string,
+  lang: Language,
+  variant: 'modern' | 'classic' = 'modern'
+) {
+  try {
+    const QRCodeMod = await import('qrcode');
+    const QRCodeLib = (QRCodeMod as any).default || QRCodeMod;
+    const qr = QRCodeLib.create(qrUrl, { errorCorrectionLevel: 'M' });
+    const count = qr.modules.size;
+
+    ctx.save();
+    if (variant === 'classic') {
+      const pad = Math.max(4, boxSize * 0.065);
+      const inner = boxSize - pad * 2;
+      const cell = inner / count;
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.18)' : '#D4D4D8';
+      ctx.lineWidth = 0.75;
+      ctx.beginPath();
+      ctx.roundRect(x, y, boxSize, boxSize, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Pure high-contrast black-and-white square modules for crisp PDF print & camera scan
+      ctx.fillStyle = '#09090B';
+      for (let r = 0; r < count; r++) {
+        for (let c = 0; c < count; c++) {
+          if (qr.modules.get(r, c)) {
+            const mx = x + pad + c * cell;
+            const my = y + pad + r * cell;
+            ctx.fillRect(mx, my, cell + 0.08, cell + 0.08);
+          }
+        }
+      }
+    } else {
+      const pad = Math.max(5, boxSize * 0.09);
+      const inner = boxSize - pad * 2;
+      const cell = inner / count;
+      const radius = Math.max(7, boxSize * 0.14);
+
+      const isFinder = (r: number, c: number) =>
+        (r < 7 && c < 7) ||
+        (r < 7 && c >= count - 7) ||
+        (r >= count - 7 && c < 7);
+
+      // Clean white Payment Details QR card with subtle shadow & hairline border
+      if (!isDark) {
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetY = 2;
+      }
+      ctx.fillStyle = '#FFFFFF';
+      ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.16)' : '#E2E8F0';
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      ctx.roundRect(x, y, boxSize, boxSize, radius);
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.stroke();
+
+      // Circular data modules matching Payment Details aesthetic
+      const dotRadius = cell * 0.41;
+      ctx.fillStyle = '#0D0D0E';
+      ctx.beginPath();
+      for (let r = 0; r < count; r++) {
+        for (let c = 0; c < count; c++) {
+          if (isFinder(r, c)) continue;
+          if (qr.modules.get(r, c)) {
+            const cx = x + pad + (c + 0.5) * cell;
+            const cy = y + pad + (r + 0.5) * cell;
+            ctx.moveTo(cx + dotRadius, cy);
+            ctx.arc(cx, cy, dotRadius, 0, Math.PI * 2);
+          }
+        }
+      }
+      ctx.fill();
+
+      // Three squircle finder eyes with muted grey inner pupils (matching PaymentStashModal)
+      const finderCoords: Array<[number, number]> = [
+        [0, 0],
+        [0, count - 7],
+        [count - 7, 0],
+      ];
+      for (const [r0, c0] of finderCoords) {
+        const fx = x + pad + c0 * cell;
+        const fy = y + pad + r0 * cell;
+
+        ctx.strokeStyle = '#0D0D0E';
+        ctx.lineWidth = cell * 0.96;
+        ctx.beginPath();
+        ctx.roundRect(
+          fx + 0.48 * cell,
+          fy + 0.48 * cell,
+          6.04 * cell,
+          6.04 * cell,
+          1.85 * cell
+        );
+        ctx.stroke();
+
+        ctx.fillStyle = '#8E929B';
+        ctx.beginPath();
+        ctx.roundRect(
+          fx + 2 * cell,
+          fy + 2 * cell,
+          3 * cell,
+          3 * cell,
+          1.15 * cell
+        );
+        ctx.fill();
+      }
+    }
+
+    const isClassicBnQr =
+      lang === 'bn' &&
+      typeof localStorage !== 'undefined' &&
+      localStorage.getItem('clyde_font_pairing') === 'classic';
+    ctx.fillStyle = captionColor;
+    ctx.textAlign = 'center';
+    ctx.font = lang === 'bn'
+      ? (isClassicBnQr
+          ? '500 7px "Siyam Rupali Letters", "Noto Sans Bengali", sans-serif'
+          : '500 7px "Noto Sans Bengali", "Hind Siliguri", sans-serif')
+      : '600 6.25px "JetBrains Mono", "Inter", monospace';
+    ctx.fillText(
+      lang === 'bn' ? 'পেমেন্ট QR' : 'SCAN TO PAY',
+      x + boxSize / 2,
+      y + boxSize + 9.5
+    );
+    ctx.restore();
+  } catch {
+    // Skip QR rendering gracefully on error
   }
 }
 
@@ -264,9 +482,10 @@ function ensureReceiptFontsLoaded(): Promise<void> {
         document.fonts.load('500 18px "Bangla Taka"'),
         document.fonts.load('400 14px "Tiro Bangla Numerals"'),
         document.fonts.load('500 24px "Tiro Bangla Numerals"'),
-        document.fonts.load('400 14px "Noto Serif Bengali Symbols"'),
-        document.fonts.load('400 14px "Studio Percent Display"'),
-        document.fonts.load('400 14px "Studio Percent Sans"'),
+        document.fonts.load('400 14px "Siyam Rupali Letters"'),
+        document.fonts.load('500 16px "Siyam Rupali Letters"'),
+        document.fonts.load('400 14px "Siyam Rupali Numerals"'),
+        document.fonts.load('400 14px "Siyam Rupali Symbols"'),
         document.fonts.load('300 24px "Outfit"'),
         document.fonts.load('400 16px "Outfit"'),
         document.fonts.load('500 18px "Outfit"'),
@@ -284,8 +503,7 @@ function ensureReceiptFontsLoaded(): Promise<void> {
         document.fonts.load('500 14px "Hind Siliguri"'),
         document.fonts.load('400 14px "Noto Sans Bengali"'),
         document.fonts.load('500 16px "Noto Sans Bengali"'),
-        document.fonts.load('400 14px "Noto Serif Bengali"'),
-        document.fonts.load('500 16px "Noto Serif Bengali"'),
+        document.fonts.load('400 14px "Anek Bangla Letters"'),
       ]).then(() => undefined),
       new Promise<void>((resolve) => setTimeout(resolve, 900)),
     ]).catch(() => {
@@ -403,7 +621,8 @@ export async function generateReceiptPng(
   customer: Customer,
   transactions: Transaction[] = [],
   lang: Language = 'en',
-  theme?: 'light' | 'dark'
+  theme?: 'light' | 'dark',
+  paymentProfile?: PaymentStashProfile | null
 ): Promise<ReceiptImageResult> {
   await ensureReceiptFontsLoaded();
 
@@ -417,13 +636,14 @@ export async function generateReceiptPng(
   const colors = isDark
     ? {
         paperBg: '#0C0D10',
-        paperBorder: '#23262E',
-        hairline: '#23252C',
-        anchorRule: '#F4F4F5',
+        paperBorder: 'rgba(255, 255, 255, 0.1)',
+        hairline: 'rgba(255, 255, 255, 0.08)',
+        anchorRule: 'rgba(255, 255, 255, 0.18)',
         textPrimary: '#FAFAFA',
         textValue: '#F4F4F5',
         textRowDate: '#E4E4E7',
         textSecondary: '#D4D4D8',
+        textTagSub: '#D4D4D8',
         textMuted: '#8B8D98',
         textSubtle: '#71717A',
         due: '#FB7185',
@@ -436,11 +656,12 @@ export async function generateReceiptPng(
         paperBg: '#FFFFFF',
         paperBorder: '#E2E4E9',
         hairline: '#E4E4E7',
-        anchorRule: '#18181B',
+        anchorRule: 'rgba(24, 24, 27, 0.22)',
         textPrimary: '#09090B',
         textValue: '#18181B',
         textRowDate: '#27272A',
         textSecondary: '#3F3F46',
+        textTagSub: '#52525B',
         textMuted: '#71717A',
         textSubtle: '#71717A',
         due: '#E11D48',
@@ -479,7 +700,7 @@ export async function generateReceiptPng(
     if (lang === 'bn') {
       const bnWeight = weight === 'normal' ? '400' : '500';
       const bnFamily = isClassicFonts
-        ? '"Bangla Taka", "Studio Percent Sans", "Noto Serif Bengali", "Noto Serif Bengali Symbols", "Noto Sans Bengali", "Hind Siliguri", system-ui, -apple-system, sans-serif'
+        ? '"Bangla Taka", "Siyam Rupali Numerals", "Siyam Rupali Symbols", "Manrope", "Siyam Rupali Letters", "Noto Sans Bengali", "Hind Siliguri", system-ui, -apple-system, sans-serif'
         : '"Bangla Taka", "Tiro Bangla Numerals", "Noto Sans Bengali", "Hind Siliguri", system-ui, -apple-system, sans-serif';
       return `${bnWeight} ${size}px ${bnFamily}`;
     }
@@ -510,7 +731,7 @@ export async function generateReceiptPng(
     const before = text.slice(0, idx);
     const after = text.slice(idx + 1);
     const bnFamily = isClassicFonts
-      ? '"Bangla Taka", "Studio Percent Sans", "Noto Serif Bengali", "Noto Serif Bengali Symbols", "Noto Sans Bengali", "Hind Siliguri", system-ui, -apple-system, sans-serif'
+      ? '"Bangla Taka", "Siyam Rupali Numerals", "Siyam Rupali Symbols", "Manrope", "Siyam Rupali Letters", "Noto Sans Bengali", "Hind Siliguri", system-ui, -apple-system, sans-serif'
       : '"Bangla Taka", "Tiro Bangla Numerals", "Noto Sans Bengali", "Hind Siliguri", system-ui, -apple-system, sans-serif';
     const mainFont = fontStack(size, weight);
     const takaSize = Math.max(7, Math.round(size * 0.86 * 10) / 10);
@@ -547,18 +768,21 @@ export async function generateReceiptPng(
 
   const rowTagMetas = displayTxs.map((tx) => getTagMeta(tx?.tag, tx?.type));
   const tagVisualMap = new Map<string, HTMLImageElement>();
+  const themeTagToken = isDark ? 'dark' : 'light';
   await Promise.all(
     rowTagMetas.map(async (meta, idx) => {
       if (!meta) return;
-      const cacheKey = `${meta.id}:${meta.type || ''}:${meta.logoDataUrl ? 'logo' : meta.color}`;
+      const cacheKey = `${meta.id}:${meta.type || ''}:${themeTagToken}:${meta.logoDataUrl ? 'logo' : meta.color}`;
       if (tagVisualMap.has(cacheKey)) return;
-      const img = await loadReceiptTagVisual(meta);
+      const img = await loadReceiptTagVisual(meta, isDark);
       if (img) {
         tagVisualMap.set(cacheKey, img);
       }
       void idx;
     })
   );
+
+  const paymentQrUrl = resolvePaymentQrUrl(paymentProfile);
 
   const hasRowSubLine = (tx: Transaction, idx: number) =>
     Boolean(tx?.description?.trim() || rowTagMetas[idx]);
@@ -569,7 +793,7 @@ export async function generateReceiptPng(
 
   const topPad = toothH + 16;
   const headerHeight = 42;
-  const metaHeight = 64;
+  const metaHeight = paymentQrUrl ? 88 : 64;
   const openingBalHeight = 30;
   const tableHeaderHeight = 22;
   const tableSpacing = 8;
@@ -646,54 +870,109 @@ export async function generateReceiptPng(
   drawHairline(curY, colors.hairline, 0.75);
   curY += 10;
 
-  // 2. METADATA SECTION (Clean open typography, zero highlight boxes)
+  // 2. METADATA SECTION (Clean open typography, with Payment QR anchored top-right)
   const now = new Date();
   const dateStr = now.toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US', { day: '2-digit', month: 'short', year: 'numeric' });
   const timeStr = now.toLocaleTimeString(lang === 'bn' ? 'bn-BD' : 'en-US', { hour: '2-digit', minute: '2-digit' });
   const slipNo = `CL-${custId.slice(-6).toUpperCase()}`;
 
+  const qrBoxSize = 66;
+  const qrReserveW = paymentQrUrl ? qrBoxSize + 14 : 0;
+  const leftMetaMaxX = width - padX - qrReserveW;
+
   ctx.textAlign = 'left';
   ctx.font = fontStack(8.5, '600');
   ctx.fillStyle = colors.textMuted;
-  ctx.fillText(`${lang === 'bn' ? 'রসিদ নং' : 'SLIP NO'} `, padX, curY + 10);
+  ctx.fillText(`${lang === 'bn' ? 'রসিদ নং' : 'SLIP NO'} `, padX, curY + 11);
   ctx.fillStyle = colors.textValue;
   ctx.font = fontStack(8.5, 'bold');
-  ctx.fillText(slipNo, padX + 46, curY + 10);
+  ctx.fillText(slipNo, padX + 46, curY + 11);
 
-  ctx.textAlign = 'right';
-  ctx.fillStyle = colors.textMuted;
-  ctx.font = fontStack(8.5, 'normal');
-  ctx.fillText(`${dateStr} · ${timeStr}`, width - padX, curY + 10);
+  if (paymentQrUrl) {
+    await drawPaymentQrCanvas(
+      ctx,
+      paymentQrUrl,
+      width - padX - qrBoxSize,
+      curY + 1,
+      qrBoxSize,
+      isDark,
+      colors.textMuted,
+      lang
+    );
 
-  const displayCustName = customerName.length > 24 ? customerName.slice(0, 22) + '..' : customerName;
-  ctx.textAlign = 'left';
-  ctx.font = fontStack(8.5, '600');
-  ctx.fillStyle = colors.textMuted;
-  ctx.fillText(`${lang === 'bn' ? 'গ্রাহক' : 'CLIENT'} `, padX, curY + 26);
-  ctx.fillStyle = colors.textPrimary;
-  ctx.font = fontStack(9.5, 'bold');
-  ctx.fillText(displayCustName, padX + 44, curY + 26);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = colors.textMuted;
+    ctx.font = fontStack(8, 'normal');
+    ctx.fillText(`${dateStr} · ${timeStr}`, padX, curY + 25);
 
-  ctx.textAlign = 'left';
-  ctx.font = fontStack(8.5, '600');
-  ctx.fillStyle = colors.textMuted;
-  ctx.fillText(`${lang === 'bn' ? 'ফোন' : 'PHONE'} `, padX, curY + 41);
-  ctx.fillStyle = colors.textSecondary;
-  ctx.font = fontStack(9, 'normal');
-  ctx.fillText(customerPhone, padX + 44, curY + 41);
+    ctx.font = fontStack(9.5, 'bold');
+    const fittedCustName = truncateTextToWidth(ctx, customerName, Math.max(80, leftMetaMaxX - (padX + 44)));
+    ctx.textAlign = 'left';
+    ctx.font = fontStack(8.5, '600');
+    ctx.fillStyle = colors.textMuted;
+    ctx.fillText(`${lang === 'bn' ? 'গ্রাহক' : 'CLIENT'} `, padX, curY + 41);
+    ctx.fillStyle = colors.textPrimary;
+    ctx.font = fontStack(9.5, 'bold');
+    ctx.fillText(fittedCustName, padX + 44, curY + 41);
 
-  ctx.textAlign = 'left';
-  ctx.font = fontStack(8, 'normal');
-  ctx.fillStyle = colors.textMuted;
-  ctx.fillText(
-    lang === 'bn' 
-      ? `সর্বশেষ ${safeFormatNumber(displayTxs.length, lang)}টি লেনদেনের হিসাব` 
-      : `Recent ${displayTxs.length} transactions included`,
-    padX,
-    curY + 56
-  );
+    ctx.textAlign = 'left';
+    ctx.font = fontStack(8.5, '600');
+    ctx.fillStyle = colors.textMuted;
+    ctx.fillText(`${lang === 'bn' ? 'ফোন' : 'PHONE'} `, padX, curY + 56);
+    ctx.fillStyle = colors.textSecondary;
+    ctx.font = fontStack(8.75, 'normal');
+    const fittedPhone = truncateTextToWidth(ctx, customerPhone, Math.max(80, leftMetaMaxX - (padX + 44)));
+    ctx.fillText(fittedPhone, padX + 44, curY + 56);
 
-  curY += 66;
+    ctx.textAlign = 'left';
+    ctx.font = fontStack(7.75, 'normal');
+    ctx.fillStyle = colors.textMuted;
+    ctx.fillText(
+      lang === 'bn'
+        ? `সর্বশেষ ${safeFormatNumber(displayTxs.length, lang)}টি লেনদেনের হিসাব`
+        : `Recent ${displayTxs.length} transactions included`,
+      padX,
+      curY + 72
+    );
+
+    curY += 88;
+  } else {
+    ctx.textAlign = 'right';
+    ctx.fillStyle = colors.textMuted;
+    ctx.font = fontStack(8.5, 'normal');
+    ctx.fillText(`${dateStr} · ${timeStr}`, width - padX, curY + 10);
+
+    const displayCustName = customerName.length > 24 ? customerName.slice(0, 22) + '..' : customerName;
+    ctx.textAlign = 'left';
+    ctx.font = fontStack(8.5, '600');
+    ctx.fillStyle = colors.textMuted;
+    ctx.fillText(`${lang === 'bn' ? 'গ্রাহক' : 'CLIENT'} `, padX, curY + 26);
+    ctx.fillStyle = colors.textPrimary;
+    ctx.font = fontStack(9.5, 'bold');
+    ctx.fillText(displayCustName, padX + 44, curY + 26);
+
+    ctx.textAlign = 'left';
+    ctx.font = fontStack(8.5, '600');
+    ctx.fillStyle = colors.textMuted;
+    ctx.fillText(`${lang === 'bn' ? 'ফোন' : 'PHONE'} `, padX, curY + 41);
+    ctx.fillStyle = colors.textSecondary;
+    ctx.font = fontStack(9, 'normal');
+    ctx.fillText(customerPhone, padX + 44, curY + 41);
+
+    ctx.textAlign = 'left';
+    ctx.font = fontStack(8, 'normal');
+    ctx.fillStyle = colors.textMuted;
+    ctx.fillText(
+      lang === 'bn' 
+        ? `সর্বশেষ ${safeFormatNumber(displayTxs.length, lang)}টি লেনদেনের হিসাব` 
+        : `Recent ${displayTxs.length} transactions included`,
+      padX,
+      curY + 56
+    );
+
+    curY += 66;
+  }
+
   drawHairline(curY, colors.hairline, 0.75);
   curY += 8;
 
@@ -753,7 +1032,7 @@ export async function generateReceiptPng(
       const isTxDue = tx.type === 'due';
       const typeLabel = isTxDue ? (lang === 'bn' ? 'বকেয়া' : 'Due') : (lang === 'bn' ? 'আদায়' : 'Paid');
       const sign = isTxDue ? '+' : '-';
-      const amountStr = `${sign} ${currencySymbol}${safeFormatNumber(tx.amount, lang)}`;
+      const amountStr = `${sign} ${currencySymbol}${lang === 'bn' ? ' ' : ''}${safeFormatNumber(tx.amount, lang)}`;
       const tagMeta = rowTagMetas[idx];
       const hasDesc = !!tx.description?.trim();
       const showSubLine = hasDesc || Boolean(tagMeta);
@@ -784,7 +1063,7 @@ export async function generateReceiptPng(
         let subTextX = padX + 16;
 
         if (tagMeta) {
-          const cacheKey = `${tagMeta.id}:${tagMeta.type || ''}:${tagMeta.logoDataUrl ? 'logo' : tagMeta.color}`;
+          const cacheKey = `${tagMeta.id}:${tagMeta.type || ''}:${themeTagToken}:${tagMeta.logoDataUrl ? 'logo' : tagMeta.color}`;
           const tagImg = tagVisualMap.get(cacheKey);
           if (tagImg) {
             const natW = Math.max(1, tagImg.naturalWidth || tagImg.width || 24);
@@ -801,6 +1080,10 @@ export async function generateReceiptPng(
             if (tagMeta.logoDataUrl) {
               ctx.beginPath();
               ctx.roundRect(drawX, drawY, drawW, drawH, 2);
+              if (isDark) {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+                ctx.fill();
+              }
               ctx.clip();
             }
             ctx.drawImage(tagImg, drawX, drawY, drawW, drawH);
@@ -818,7 +1101,7 @@ export async function generateReceiptPng(
 
         if (rawSubText) {
           ctx.textAlign = 'left';
-          ctx.fillStyle = colors.textMuted;
+          ctx.fillStyle = colors.textTagSub;
           ctx.font = fontStack(8.25, 'normal');
           const availableW = Math.max(60, width - padX - subTextX);
           const fittedText = truncateTextToWidth(ctx, rawSubText, availableW);
@@ -840,21 +1123,21 @@ export async function generateReceiptPng(
   ctx.textAlign = 'left';
   ctx.fillText(lang === 'bn' ? 'মোট বিল / বকেয়া:' : 'Period Invoiced:', padX, curY + 10);
   ctx.fillStyle = colors.due;
-  drawReceiptAmount(`+ ${currencySymbol}${safeFormatNumber(periodDues, lang)}`, width - padX, curY + 10, 'right', 9, 'bold');
+  drawReceiptAmount(`+ ${currencySymbol}${lang === 'bn' ? ' ' : ''}${safeFormatNumber(periodDues, lang)}`, width - padX, curY + 10, 'right', 9, 'bold');
 
   ctx.font = fontStack(8.75, 'normal');
   ctx.fillStyle = colors.textMuted;
   ctx.textAlign = 'left';
   ctx.fillText(lang === 'bn' ? 'মোট প্রাপ্ত আদায়:' : 'Period Paid:', padX, curY + 25);
   ctx.fillStyle = colors.paid;
-  drawReceiptAmount(`- ${currencySymbol}${safeFormatNumber(periodPayments, lang)}`, width - padX, curY + 25, 'right', 9, 'bold');
+  drawReceiptAmount(`- ${currencySymbol}${lang === 'bn' ? ' ' : ''}${safeFormatNumber(periodPayments, lang)}`, width - padX, curY + 25, 'right', 9, 'bold');
 
   ctx.font = fontStack(8.75, '600');
   ctx.fillStyle = colors.textSecondary;
   ctx.textAlign = 'left';
   ctx.fillText(lang === 'bn' ? 'নিট পরিবর্তন:' : 'Net Period Movement:', padX, curY + 40);
   ctx.fillStyle = netPeriodMovement >= 0 ? colors.due : colors.paid;
-  drawReceiptAmount(`${netPeriodMovement >= 0 ? '+' : '-'} ${currencySymbol}${safeFormatNumber(Math.abs(netPeriodMovement), lang)}`, width - padX, curY + 40, 'right', 9, 'bold');
+  drawReceiptAmount(`${netPeriodMovement >= 0 ? '+' : '-'} ${currencySymbol}${lang === 'bn' ? ' ' : ''}${safeFormatNumber(Math.abs(netPeriodMovement), lang)}`, width - padX, curY + 40, 'right', 9, 'bold');
 
   curY += 50;
   drawHairline(curY, colors.hairline, 0.75);
@@ -1018,9 +1301,11 @@ export async function generateCreditCardStatementPdf(
   statementTransactions: Transaction[] = [],
   meta?: CreditCardStatementMeta | null,
   lang: Language = 'en',
-  statementType: 'billed' | 'unbilled' = 'billed'
+  statementType: 'billed' | 'unbilled' = 'billed',
+  paymentProfile?: PaymentStashProfile | null
 ): Promise<CreditCardStatementPdfResult> {
   await ensureReceiptFontsLoaded();
+  const pdfPaymentQrUrl = resolvePaymentQrUrl(paymentProfile);
 
   const isUnbilled = statementType === 'unbilled';
   const currencySymbol = getCurrencySymbol();
@@ -1072,12 +1357,13 @@ export async function generateCreditCardStatementPdf(
     year: 'numeric'
   });
 
-  // A4 layout in logical pt — crisp 2.5x render for fast responsive generation and high legibility
+  // A4 layout in logical pt — crisp 2.2x render for fast responsive generation and high legibility
   const pageW = 595;
   const pageH = 842;
-  const scale = 2.5;
+  const scale = 2.2;
   const padX = 42;
   const rightX = pageW - padX;
+  const yieldToMainThread = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
   const isClassicFonts =
     typeof localStorage !== 'undefined' && localStorage.getItem('clyde_font_pairing') === 'classic';
@@ -1086,12 +1372,12 @@ export async function generateCreditCardStatementPdf(
     const w = weight === 'bold' && size >= 20 ? '300' : weight === 'bold' ? '500' : '400';
     if (lang === 'bn') {
       const bnFamily = isClassicFonts
-        ? '"Bangla Taka", "Studio Percent Display", "Noto Serif Bengali", "Noto Serif Bengali Symbols", "Bricolage Grotesque", "Manrope", "Noto Sans Bengali", sans-serif'
+        ? '"Bangla Taka", "Siyam Rupali Numerals", "Siyam Rupali Symbols", "Bricolage Grotesque", "Manrope", "Anek Bangla Letters", "Siyam Rupali Letters", "Noto Sans Bengali", sans-serif'
         : '"Bangla Taka", "Tiro Bangla Numerals", "Outfit", "Inter", "Noto Sans Bengali", sans-serif';
       return `${w} ${size}px ${bnFamily}`;
     }
     const family = isClassicFonts
-      ? '"Bangla Taka", "Bricolage Grotesque", "Manrope", "Noto Serif Bengali", "Hind Siliguri", sans-serif'
+      ? '"Bangla Taka", "Bricolage Grotesque", "Manrope", "Hind Siliguri", "Noto Sans Bengali", sans-serif'
       : '"Bangla Taka", "Outfit", "Inter", "Noto Sans Bengali", "Hind Siliguri", sans-serif';
     return `${w} ${size}px ${family}`;
   };
@@ -1100,12 +1386,12 @@ export async function generateCreditCardStatementPdf(
     const w = weight === 'normal' ? '400' : '500';
     if (lang === 'bn') {
       const bnFamily = isClassicFonts
-        ? '"Bangla Taka", "Studio Percent Sans", "Noto Serif Bengali", "Noto Serif Bengali Symbols", "Manrope", "Noto Sans Bengali", -apple-system, sans-serif'
+        ? '"Bangla Taka", "Siyam Rupali Numerals", "Siyam Rupali Symbols", "Manrope", "Siyam Rupali Letters", "Noto Sans Bengali", -apple-system, sans-serif'
         : '"Bangla Taka", "Tiro Bangla Numerals", "Inter", "Noto Sans Bengali", -apple-system, sans-serif';
       return `${w} ${size}px ${bnFamily}`;
     }
     const family = isClassicFonts
-      ? '"Bangla Taka", "Manrope", "Noto Serif Bengali", "Hind Siliguri", -apple-system, sans-serif'
+      ? '"Bangla Taka", "Manrope", "Hind Siliguri", "Noto Sans Bengali", -apple-system, sans-serif'
       : '"Bangla Taka", "Inter", "Noto Sans Bengali", "Hind Siliguri", -apple-system, sans-serif';
     return `${w} ${size}px ${family}`;
   };
@@ -1114,7 +1400,7 @@ export async function generateCreditCardStatementPdf(
     const w = weight === 'normal' ? '400' : '500';
     if (lang === 'bn') {
       const bnFamily = isClassicFonts
-        ? '"Bangla Taka", "Studio Percent Sans", "Noto Serif Bengali", "Noto Serif Bengali Symbols", "IBM Plex Mono", "Geist Mono", "Noto Sans Bengali", ui-monospace, monospace'
+        ? '"Bangla Taka", "Siyam Rupali Numerals", "Siyam Rupali Symbols", "IBM Plex Mono", "Geist Mono", "Siyam Rupali Letters", "Noto Sans Bengali", ui-monospace, monospace'
         : '"Bangla Taka", "Tiro Bangla Numerals", "JetBrains Mono", "Noto Sans Bengali", ui-monospace, monospace';
       return `${w} ${size}px ${bnFamily}`;
     }
@@ -1152,7 +1438,7 @@ export async function generateCreditCardStatementPdf(
     const after = text.slice(idx + 1);
     const mainFont = fontMono(size, weight);
     const bnFamily = isClassicFonts
-      ? '"Bangla Taka", "Studio Percent Sans", "Noto Serif Bengali", "Noto Serif Bengali Symbols", "IBM Plex Mono", "Geist Mono", "Noto Sans Bengali", ui-monospace, monospace'
+      ? '"Bangla Taka", "Siyam Rupali Numerals", "Siyam Rupali Symbols", "IBM Plex Mono", "Geist Mono", "Siyam Rupali Letters", "Noto Sans Bengali", ui-monospace, monospace'
       : '"Bangla Taka", "Tiro Bangla Numerals", "JetBrains Mono", "Noto Sans Bengali", ui-monospace, monospace';
     const takaSize = Math.max(7, Math.round(size * 0.84 * 10) / 10);
     const takaFont = `300 ${takaSize}px ${bnFamily}`;
@@ -1268,7 +1554,7 @@ export async function generateCreditCardStatementPdf(
     ctx.restore();
   };
 
-  const drawPageHeader = (ctx: CanvasRenderingContext2D) => {
+  const drawPageHeader = async (ctx: CanvasRenderingContext2D) => {
     // Architectural monochrome masthead hairline
     drawRule(ctx, 36, anchorRule, 1.4);
 
@@ -1313,22 +1599,42 @@ export async function generateCreditCardStatementPdf(
     ctx.font = fontMono(10, '500');
     ctx.fillText(`${startDateNumStr} — ${endDateNumStr}`, padX, 149);
 
-    // 2. Top Right: Original Vector CLYDE Wordmark + Barcode + Unique Biller ID
-    drawClydeWordmark(ctx, rightX, 53.5, 13.5, inkPrimary, true);
+    // 2. Top Right: Original Vector CLYDE Wordmark + Barcode + Unique Biller ID + Payment Details QR
+    drawClydeWordmark(ctx, rightX, 45, 12.5, inkPrimary, true);
 
-    const barcodeW = 118;
+    const qrSize = 72;
+    const barcodeW = 114;
     const barcodeH = 20;
-    const barcodeX = rightX - barcodeW;
-    const barcodeY = 82;
-    drawBarcode(ctx, barcodeX, barcodeY, barcodeW, barcodeH, uniqueBillerId);
 
-    ctx.save();
-    setTracking(ctx, '0.5px');
-    ctx.textAlign = 'right';
-    ctx.font = fontMono(8, 'normal');
-    ctx.fillStyle = inkMuted;
-    ctx.fillText(uniqueBillerId, rightX, barcodeY + barcodeH + 12);
-    ctx.restore();
+    if (pdfPaymentQrUrl) {
+      const qrX = rightX - qrSize;
+      const qrY = 72;
+      const barcodeX = qrX - barcodeW - 18;
+      const barcodeY = 92;
+      drawBarcode(ctx, barcodeX, barcodeY, barcodeW, barcodeH, uniqueBillerId);
+
+      ctx.save();
+      setTracking(ctx, '0.5px');
+      ctx.textAlign = 'right';
+      ctx.font = fontMono(7.75, 'normal');
+      ctx.fillStyle = inkMuted;
+      ctx.fillText(uniqueBillerId, barcodeX + barcodeW, barcodeY + barcodeH + 12);
+      ctx.restore();
+
+      await drawPaymentQrCanvas(ctx, pdfPaymentQrUrl, qrX, qrY, qrSize, false, inkMuted, lang, 'classic');
+    } else {
+      const barcodeX = rightX - barcodeW;
+      const barcodeY = 82;
+      drawBarcode(ctx, barcodeX, barcodeY, barcodeW, barcodeH, uniqueBillerId);
+
+      ctx.save();
+      setTracking(ctx, '0.5px');
+      ctx.textAlign = 'right';
+      ctx.font = fontMono(8, 'normal');
+      ctx.fillStyle = inkMuted;
+      ctx.fillText(uniqueBillerId, rightX, barcodeY + barcodeH + 12);
+      ctx.restore();
+    }
 
     drawRule(ctx, 166, hairline, 0.75);
   };
@@ -1420,7 +1726,7 @@ export async function generateCreditCardStatementPdf(
 
   // Page 1 Setup
   let ctx = createPageCanvas();
-  drawPageHeader(ctx);
+  await drawPageHeader(ctx);
 
   let curY = 192;
   curY = drawSummarySection(ctx, curY);
@@ -1443,7 +1749,8 @@ export async function generateCreditCardStatementPdf(
     );
     curY += 56;
   } else {
-    sortedEntries.forEach((tx, rowIdx) => {
+    for (let rowIdx = 0; rowIdx < sortedEntries.length; rowIdx++) {
+      const tx = sortedEntries[rowIdx];
       const txDate = parseTxDate(tx.date);
       const dateStr = `${txDate.getMonth() + 1}/${txDate.getDate()}/${txDate.getFullYear()}`;
       const isDue = tx.type === 'due';
@@ -1460,7 +1767,7 @@ export async function generateCreditCardStatementPdf(
 
       if (curY + rowH > pageH - 108) {
         ctx = createPageCanvas();
-        drawPageHeader(ctx);
+        await drawPageHeader(ctx);
         curY = drawTransactionsHeader(ctx, 192);
       }
 
@@ -1498,7 +1805,7 @@ export async function generateCreditCardStatementPdf(
       drawPdfAmount(ctx, amountStr, colTotalX, baselineY, 'right', 10, '600');
 
       curY += rowH;
-    });
+    }
 
     // Sub-row: MONTHLY TOTALS
     drawRule(ctx, curY + 4, anchorRule, 0.9);
@@ -1562,22 +1869,26 @@ export async function generateCreditCardStatementPdf(
     pCtx.restore();
   });
 
-  // Assemble ultra-sharp lossless PNG PDF + crisp preview URLs
+  await yieldToMainThread();
+
+  // Assemble ultra-sharp PDF via native-encoded high-quality JPEG (avoids main-thread JS PNG/zlib lag)
+  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
     format: 'a4',
-    compress: true
+    compress: false
   });
 
   const previewPages: string[] = [];
   for (let i = 0; i < pages.length; i++) {
     const canvas = pages[i];
     if (i > 0) doc.addPage();
+    await yieldToMainThread();
 
     const blob = await new Promise<Blob | null>((resolve) => {
       if (typeof canvas.toBlob === 'function') {
-        canvas.toBlob((b) => resolve(b), 'image/png');
+        canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.96);
       } else {
         resolve(null);
       }
@@ -1585,15 +1896,16 @@ export async function generateCreditCardStatementPdf(
 
     if (blob) {
       const bytes = new Uint8Array(await blob.arrayBuffer());
-      doc.addImage(bytes, 'PNG', 0, 0, 210, 297, undefined, 'FAST');
+      doc.addImage(bytes, 'JPEG', 0, 0, 210, 297, undefined, 'NONE');
       previewPages.push(URL.createObjectURL(blob));
     } else {
-      const pngData = canvas.toDataURL('image/png');
-      doc.addImage(pngData, 'PNG', 0, 0, 210, 297, undefined, 'FAST');
-      previewPages.push(pngData);
+      const jpgData = canvas.toDataURL('image/jpeg', 0.96);
+      doc.addImage(jpgData, 'JPEG', 0, 0, 210, 297, undefined, 'NONE');
+      previewPages.push(jpgData);
     }
   }
 
+  await yieldToMainThread();
   const pdfBlob = doc.output('blob');
 
   // Build plain-text statement summary for clipboard copy

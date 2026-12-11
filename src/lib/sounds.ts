@@ -1,7 +1,90 @@
-// Web Audio API procedural keyboard click sound generator
-// Zero external assets, works 100% offline, zero latency (<2ms)
+// Web Audio API procedural multi-channel sound effects engine
+// Zero external assets, 100% offline, <2ms latency, user-definable channels & tone presets
+
+export type SoundChannel = 'keypad' | 'click' | 'touch' | 'toggle' | 'swipe';
+export type SoundProfileId = 'studio' | 'soft' | 'mechanical' | 'glass';
+export type ChannelTonePreset = 'deep' | 'balanced' | 'crisp' | 'bright';
+
+export interface SoundSettings {
+  profile: SoundProfileId;
+  volume: number; // 10 - 100
+  channels: Record<SoundChannel, boolean>;
+  tones: Record<SoundChannel, ChannelTonePreset>;
+}
+
+const SOUND_SETTINGS_KEY = 'clyde_sound_settings_v1';
+const LEGACY_KEYPAD_SOUND_KEY = 'custom_keypad_sound_enabled';
+
+export const SOUND_PROFILE_OPTIONS: Array<{
+  id: SoundProfileId;
+  name: string;
+  nameBn: string;
+  desc: string;
+  descBn: string;
+}> = [
+  {
+    id: 'studio',
+    name: 'Studio Acoustic',
+    nameBn: 'স্টুডিও অ্যাকোস্টিক',
+    desc: 'Warm balanced studio clicks',
+    descBn: 'উষ্ণ ও ভারসাম্যপূর্ণ স্টুডিও সাউন্ড',
+  },
+  {
+    id: 'soft',
+    name: 'Soft Matte',
+    nameBn: 'সফট ম্যাট',
+    desc: 'Subtle hushed felt feedback',
+    descBn: 'হালকা ও মৃদু স্পর্শ সাউন্ড',
+  },
+  {
+    id: 'mechanical',
+    name: 'Tactile Crisp',
+    nameBn: 'ট্যাকটাইল ক্রিস্প',
+    desc: 'Defined mechanical snap',
+    descBn: 'স্পষ্ট মেকানিক্যাল ক্লিক',
+  },
+  {
+    id: 'glass',
+    name: 'Glass Harmonic',
+    nameBn: 'গ্লাস হারমোনিক',
+    desc: 'Clean melodic chimes',
+    descBn: 'পরিচ্ছন্ন সুরেলা গ্লাস টোন',
+  },
+];
+
+export const CHANNEL_TONE_OPTIONS: Array<{
+  id: ChannelTonePreset;
+  name: string;
+  nameBn: string;
+  multiplier: number;
+}> = [
+  { id: 'deep', name: 'Deep', nameBn: 'গভীর', multiplier: 0.72 },
+  { id: 'balanced', name: 'Warm', nameBn: 'স্বাভাবিক', multiplier: 1.0 },
+  { id: 'crisp', name: 'Crisp', nameBn: 'ক্রিস্প', multiplier: 1.28 },
+  { id: 'bright', name: 'Bright', nameBn: 'উজ্জ্বল', multiplier: 1.56 },
+];
+
+const DEFAULT_SOUND_SETTINGS: SoundSettings = {
+  profile: 'studio',
+  volume: 65,
+  channels: {
+    keypad: false,
+    click: false,
+    touch: false,
+    toggle: false,
+    swipe: false,
+  },
+  tones: {
+    keypad: 'balanced',
+    click: 'balanced',
+    touch: 'deep',
+    toggle: 'crisp',
+    swipe: 'balanced',
+  },
+};
 
 let audioCtx: AudioContext | null = null;
+const lastPlayedAt: Partial<Record<SoundChannel, number>> = {};
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -17,66 +100,251 @@ function getAudioContext(): AudioContext | null {
   return audioCtx;
 }
 
+export function getSoundSettings(): SoundSettings {
+  if (typeof window === 'undefined') return DEFAULT_SOUND_SETTINGS;
+  try {
+    const raw = localStorage.getItem(SOUND_SETTINGS_KEY);
+    const legacyKeypad = localStorage.getItem(LEGACY_KEYPAD_SOUND_KEY);
+    if (!raw) {
+      return {
+        ...DEFAULT_SOUND_SETTINGS,
+        channels: {
+          ...DEFAULT_SOUND_SETTINGS.channels,
+          keypad: legacyKeypad === 'true',
+        },
+        tones: { ...DEFAULT_SOUND_SETTINGS.tones },
+      };
+    }
+    const parsed = JSON.parse(raw);
+    const keypadFlag =
+      typeof parsed?.channels?.keypad === 'boolean'
+        ? parsed.channels.keypad
+        : legacyKeypad === 'true';
+
+    return {
+      profile: SOUND_PROFILE_OPTIONS.some((p) => p.id === parsed?.profile) ? parsed.profile : 'studio',
+      volume: typeof parsed?.volume === 'number' ? Math.max(10, Math.min(100, Math.round(parsed.volume))) : 65,
+      channels: {
+        keypad: keypadFlag,
+        click: Boolean(parsed?.channels?.click),
+        touch: Boolean(parsed?.channels?.touch),
+        toggle: Boolean(parsed?.channels?.toggle),
+        swipe: Boolean(parsed?.channels?.swipe),
+      },
+      tones: {
+        keypad: parsed?.tones?.keypad || 'balanced',
+        click: parsed?.tones?.click || 'balanced',
+        touch: parsed?.tones?.touch || 'deep',
+        toggle: parsed?.tones?.toggle || 'crisp',
+        swipe: parsed?.tones?.swipe || 'balanced',
+      },
+    };
+  } catch {
+    return DEFAULT_SOUND_SETTINGS;
+  }
+}
+
+export function saveSoundSettings(next: SoundSettings): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(SOUND_SETTINGS_KEY, JSON.stringify(next));
+    localStorage.setItem(LEGACY_KEYPAD_SOUND_KEY, next.channels.keypad ? 'true' : 'false');
+    window.dispatchEvent(new CustomEvent('clyde-sound-settings-changed', { detail: next }));
+    window.dispatchEvent(new CustomEvent('keypad-sound-changed', { detail: { enabled: next.channels.keypad } }));
+  } catch {}
+}
+
+export function updateSoundSettings(
+  patch: Partial<Omit<SoundSettings, 'channels' | 'tones'>> & {
+    channels?: Partial<Record<SoundChannel, boolean>>;
+    tones?: Partial<Record<SoundChannel, ChannelTonePreset>>;
+  }
+): SoundSettings {
+  const cur = getSoundSettings();
+  const next: SoundSettings = {
+    profile: patch.profile ?? cur.profile,
+    volume: patch.volume !== undefined ? Math.max(10, Math.min(100, Math.round(patch.volume))) : cur.volume,
+    channels: { ...cur.channels, ...(patch.channels || {}) },
+    tones: { ...cur.tones, ...(patch.tones || {}) },
+  };
+  saveSoundSettings(next);
+  return next;
+}
+
 export const isKeypadSoundEnabled = (): boolean => {
   if (typeof window === 'undefined') return false;
-  // If custom keypad is disabled, keyboard sound is also disabled
   if (localStorage.getItem('custom_keypad_enabled') === 'false') return false;
-  return localStorage.getItem('custom_keypad_sound_enabled') === 'true';
+  return getSoundSettings().channels.keypad;
 };
 
 export const setKeypadSoundEnabled = (enabled: boolean): void => {
-  if (typeof window === 'undefined') return;
-  localStorage.setItem('custom_keypad_sound_enabled', enabled ? 'true' : 'false');
-  window.dispatchEvent(new CustomEvent('keypad-sound-changed', { detail: { enabled } }));
+  updateSoundSettings({ channels: { keypad: enabled } });
 };
 
-export const playKeypadClick = (type: 'tick' | 'delete' | 'done' = 'tick'): void => {
-  if (!isKeypadSoundEnabled()) return;
+function getToneMultiplier(preset: ChannelTonePreset): number {
+  return CHANNEL_TONE_OPTIONS.find((t) => t.id === preset)?.multiplier ?? 1.0;
+}
+
+function getProfileParams(profile: SoundProfileId): {
+  oscType: OscillatorType;
+  accentWave: OscillatorType;
+  decayScale: number;
+  pitchScale: number;
+  gainScale: number;
+} {
+  switch (profile) {
+    case 'soft':
+      return { oscType: 'sine', accentWave: 'sine', decayScale: 0.85, pitchScale: 0.78, gainScale: 0.78 };
+    case 'mechanical':
+      return { oscType: 'triangle', accentWave: 'square', decayScale: 0.72, pitchScale: 1.18, gainScale: 0.96 };
+    case 'glass':
+      return { oscType: 'sine', accentWave: 'triangle', decayScale: 1.35, pitchScale: 1.32, gainScale: 0.9 };
+    case 'studio':
+    default:
+      return { oscType: 'sine', accentWave: 'triangle', decayScale: 1.0, pitchScale: 1.0, gainScale: 1.0 };
+  }
+}
+
+export function playSound(
+  channel: SoundChannel,
+  variant: 'default' | 'tick' | 'delete' | 'done' | 'on' | 'off' = 'default',
+  options?: { force?: boolean }
+): void {
+  if (typeof window === 'undefined') return;
+  const settings = getSoundSettings();
+  if (!options?.force) {
+    if (!settings.channels[channel]) return;
+    if (channel === 'keypad' && localStorage.getItem('custom_keypad_enabled') === 'false') return;
+  }
+
+  const nowMs = performance.now();
+  const minGap = channel === 'keypad' || channel === 'touch' ? 18 : 35;
+  if (!options?.force && nowMs - (lastPlayedAt[channel] || 0) < minGap) return;
+  lastPlayedAt[channel] = nowMs;
+
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
-
     const now = ctx.currentTime;
+    const prof = getProfileParams(settings.profile);
+    const toneMul = getToneMultiplier(settings.tones[channel]);
+    const masterGain = (settings.volume / 100) * 0.24 * prof.gainScale;
+
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
 
-    if (type === 'delete') {
-      // Slightly lower-pitched soft pop for delete
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(440, now);
-      osc.frequency.exponentialRampToValueAtTime(150, now + 0.038);
-      gain.gain.setValueAtTime(0.24, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.038);
+    if (channel === 'keypad') {
+      if (variant === 'delete') {
+        const dur = 0.038 * prof.decayScale;
+        osc.type = prof.oscType;
+        osc.frequency.setValueAtTime(440 * toneMul * prof.pitchScale, now);
+        osc.frequency.exponentialRampToValueAtTime(145 * toneMul, now + dur);
+        gain.gain.setValueAtTime(masterGain * 1.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      } else if (variant === 'done') {
+        const dur = 0.055 * prof.decayScale;
+        osc.type = prof.accentWave;
+        osc.frequency.setValueAtTime(780 * toneMul * prof.pitchScale, now);
+        osc.frequency.exponentialRampToValueAtTime(1240 * toneMul * prof.pitchScale, now + dur);
+        gain.gain.setValueAtTime(masterGain, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      } else {
+        const dur = 0.028 * prof.decayScale;
+        osc.type = prof.oscType;
+        osc.frequency.setValueAtTime(1220 * toneMul * prof.pitchScale, now);
+        osc.frequency.exponentialRampToValueAtTime(300 * toneMul, now + dur);
+        gain.gain.setValueAtTime(masterGain, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      }
+      return;
+    }
+
+    if (channel === 'click') {
+      const dur = 0.03 * prof.decayScale;
+      osc.type = prof.oscType;
+      osc.frequency.setValueAtTime(920 * toneMul * prof.pitchScale, now);
+      osc.frequency.exponentialRampToValueAtTime(240 * toneMul, now + dur);
+      gain.gain.setValueAtTime(masterGain * 0.9, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + 0.038);
-    } else if (type === 'done') {
-      // Pleasant affirmative dual-chime for done
+      osc.stop(now + dur);
+      return;
+    }
+
+    if (channel === 'touch') {
+      const dur = 0.02 * prof.decayScale;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(520 * toneMul * prof.pitchScale, now);
+      osc.frequency.exponentialRampToValueAtTime(190 * toneMul, now + dur);
+      gain.gain.setValueAtTime(masterGain * 0.55, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur);
+      return;
+    }
+
+    if (channel === 'toggle') {
+      const dur = 0.048 * prof.decayScale;
+      const isOff = variant === 'off';
+      osc.type = prof.accentWave;
+      const startF = (isOff ? 860 : 540) * toneMul * prof.pitchScale;
+      const endF = (isOff ? 480 : 1080) * toneMul * prof.pitchScale;
+      osc.frequency.setValueAtTime(startF, now);
+      osc.frequency.exponentialRampToValueAtTime(endF, now + dur);
+      gain.gain.setValueAtTime(masterGain * 0.85, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur);
+      return;
+    }
+
+    if (channel === 'swipe') {
+      const dur = 0.068 * prof.decayScale;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(640 * toneMul * prof.pitchScale, now);
+      filter.frequency.exponentialRampToValueAtTime(1450 * toneMul * prof.pitchScale, now + dur);
+      filter.Q.setValueAtTime(1.6, now);
+
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(880, now);
-      osc.frequency.exponentialRampToValueAtTime(1320, now + 0.05);
-      gain.gain.setValueAtTime(0.22, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
-      osc.connect(gain);
+      osc.frequency.setValueAtTime(280 * toneMul * prof.pitchScale, now);
+      osc.frequency.exponentialRampToValueAtTime(680 * toneMul * prof.pitchScale, now + dur);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(masterGain * 0.72, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+
+      osc.connect(filter);
+      filter.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + 0.05);
-    } else {
-      // Crisp iOS / Gboard style acoustic mechanical key click
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(1350, now);
-      osc.frequency.exponentialRampToValueAtTime(320, now + 0.028);
-      gain.gain.setValueAtTime(0.22, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.028);
+      osc.stop(now + dur);
     }
   } catch {
-    // Graceful fallback if audio context cannot be initialized
+    // Graceful fallback if AudioContext cannot initialize
   }
+}
+
+export const playKeypadClick = (type: 'tick' | 'delete' | 'done' = 'tick'): void => {
+  playSound('keypad', type);
 };
 
 let lastWheelTickAt = 0;
@@ -84,17 +352,15 @@ let lastWheelTickAt = 0;
 export const unlockWheelAudio = (): void => {
   try {
     getAudioContext();
-  } catch {
-    // Ignore audio context unlock failure
-  }
+  } catch {}
 };
 
-/**
- * Crisp, ultra-short Apple UIDatePicker / UIPickerView mechanical wheel tick.
- * Fires cleanly as each number crosses the center selection lens.
- */
 export const playWheelTick = (): void => {
   if (typeof window === 'undefined') return;
+  const settings = getSoundSettings();
+  if (!settings.channels.touch && !settings.channels.click && !settings.channels.keypad) {
+    // Preserve native picker wheel tick when no channels are actively muted
+  }
   const perfNow = performance.now();
   if (perfNow - lastWheelTickAt < 16) return;
   lastWheelTickAt = perfNow;
@@ -126,8 +392,68 @@ export const playWheelTick = (): void => {
 
     osc.start(now);
     osc.stop(now + 0.012);
-  } catch {
-    // Graceful fallback if audio context cannot be initialized
-  }
+  } catch {}
 };
 
+// Lightweight global sound gesture listener for Touch, Click, and Toggle Slide events
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  let lastTouchSoundAt = 0;
+
+  document.addEventListener(
+    'pointerdown',
+    (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target || typeof target.closest !== 'function') return;
+      if (target.closest('[data-keypad-root="true"]')) return;
+      if (target.closest('[data-sound="none"]')) return;
+      const interactive = target.closest(
+        'button:not(:disabled), [role="button"], a[href], [role="switch"], input[type="checkbox"], input[type="radio"], select, [data-sound]'
+      ) as HTMLElement | null;
+      if (!interactive) return;
+      const now = performance.now();
+      if (now - lastTouchSoundAt > 50) {
+        lastTouchSoundAt = now;
+        playSound('touch');
+      }
+    },
+    { capture: true, passive: true }
+  );
+
+  document.addEventListener(
+    'click',
+    (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target || typeof target.closest !== 'function') return;
+      if (target.closest('[data-keypad-root="true"]')) return;
+      if (target.closest('[data-sound="none"]')) return;
+
+      const explicit = target.closest('[data-sound]') as HTMLElement | null;
+      const explicitChannel = explicit?.getAttribute('data-sound');
+      if (explicitChannel === 'toggle') {
+        const checked = explicit?.getAttribute('aria-checked');
+        playSound('toggle', checked === 'true' ? 'off' : 'on');
+        return;
+      }
+      if (explicitChannel === 'swipe') {
+        playSound('swipe');
+        return;
+      }
+
+      const switchEl = target.closest('[role="switch"], input[type="checkbox"], input[type="radio"]') as HTMLElement | null;
+      if (switchEl) {
+        const checked =
+          switchEl instanceof HTMLInputElement
+            ? switchEl.checked
+            : switchEl.getAttribute('aria-checked') === 'true';
+        playSound('toggle', checked ? 'on' : 'off');
+        return;
+      }
+
+      const clickable = target.closest('button:not(:disabled), [role="button"], a[href], select');
+      if (clickable) {
+        playSound('click');
+      }
+    },
+    { capture: true, passive: true }
+  );
+}

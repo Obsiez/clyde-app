@@ -1,30 +1,51 @@
 /**
- * Helper to display system notifications safely across different devices and browsers.
- * Uses custom high-resolution PNG icon and badge to ensure CLYDE branding
- * appears on Android status bars and notification panels instead of the default Chrome logo.
+ * Helper to display system notifications safely across devices and browsers.
+ * Ensures explicit CLYDE brand naming and absolute same-origin logo/badge URLs
+ * so Chrome/Android/Desktop notification panels always render CLYDE + emblem.
  */
+function resolveNotificationIconUrl(path = '/icon-192.png'): string {
+  if (typeof window === 'undefined') return path;
+  try {
+    return new URL(path.replace(/^\.\//, '/'), window.location.origin).href;
+  } catch {
+    return path;
+  }
+}
+
+function formatClydeNotificationTitle(rawTitle: string): string {
+  const clean = (rawTitle || '').trim();
+  if (!clean) return 'CLYDE';
+  if (/^clyde\b/i.test(clean)) return clean;
+  return `CLYDE · ${clean}`;
+}
+
 export function showNotification(title: string, options?: NotificationOptions) {
+  const iconUrl = resolveNotificationIconUrl(options?.icon || '/icon-192.png');
+  const badgeUrl = resolveNotificationIconUrl(options?.badge || '/icon-192.png');
+  const brandedTitle = formatClydeNotificationTitle(title);
+
   const mergedOptions: NotificationOptions = {
-    icon: './icon-192.png',
-    badge: './icon-192.png',
-    ...options
+    silent: false,
+    ...options,
+    icon: iconUrl,
+    badge: badgeUrl,
   };
 
   try {
     if ('serviceWorker' in navigator && navigator.serviceWorker.ready) {
       navigator.serviceWorker.ready
         .then((registration) => {
-          registration.showNotification(title, mergedOptions);
+          registration.showNotification(brandedTitle, mergedOptions);
         })
         .catch((err) => {
-          console.warn("ServiceWorker showNotification failed, using fallback:", err);
-          fallbackNotification(title, mergedOptions);
+          console.warn('ServiceWorker showNotification failed, using fallback:', err);
+          fallbackNotification(brandedTitle, mergedOptions);
         });
     } else {
-      fallbackNotification(title, mergedOptions);
+      fallbackNotification(brandedTitle, mergedOptions);
     }
   } catch (err) {
-    console.warn("Notification constructor failed, caught to prevent crash:", err);
+    console.warn('Notification constructor failed, caught to prevent crash:', err);
   }
 }
 
@@ -34,6 +55,6 @@ function fallbackNotification(title: string, options?: NotificationOptions) {
       new window.Notification(title, options);
     }
   } catch (err) {
-    console.warn("Fallback Notification constructor failed:", err);
+    console.warn('Fallback Notification constructor failed:', err);
   }
 }

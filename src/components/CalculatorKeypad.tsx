@@ -11,6 +11,7 @@ import { triggerHaptic  } from '../lib/haptics';
 import { playKeypadClick  } from '../lib/sounds';
 import { Language  } from '../lib/translations';
 import { updateKeypadThemeVariables  } from '../lib/accentTheme';
+import { useBackLayer } from '../lib/backNavigation';
 import { SolarIcon  } from './SolarIcon';
 
 const CUSTOM_KEYPAD_STORAGE_KEY = 'clyde_custom_keypad_enabled';
@@ -184,7 +185,7 @@ function isTargetNumericInput(el: Element | null): el is HTMLInputElement {
   if (input.dataset.numpad === 'false') return false;
   if (input.dataset.numpad === 'true') return true;
   const origMode = input.dataset.origInputmode || input.getAttribute('inputmode') || '';
-  if (origMode === 'decimal' || origMode === 'numeric') return true;
+  if (origMode === 'decimal' || origMode === 'numeric' || origMode === 'none') return true;
   if (input.type === 'number') return true;
   return false;
 }
@@ -245,10 +246,6 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
   const lastPositionedInputRef = useRef<HTMLInputElement | null>(null);
   const keypadRef = useRef<HTMLDivElement>(null);
   const hardwareKeyDetectedRef = useRef(false);
-
-  // Back gesture & history management refs
-  const hasPushedHistoryRef = useRef(false);
-  const ignoringSelfPopCountRef = useRef(0);
 
   // Long-press delete button timer ref
   const deleteHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -384,84 +381,57 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
     []
   );
 
-  const ghostShieldRef = useRef<HTMLDivElement | null>(null);
   const ghostCleanupTimerRef = useRef<number | null>(null);
-  const ghostSwallowRef = useRef<((ev: Event) => void) | null>(null);
+  const ghostClickSwallowRef = useRef<((ev: MouseEvent) => void) | null>(null);
 
-  // Mounts an invisible top-layer shield and swallows trailing synthetic pointer/mouse/click
-  // events during keypad dismissal so elements revealed underneath never register a ghost press.
-  const suppressGhostClicks = useCallback(() => {
-    const events: Array<keyof WindowEventMap> = [
-      'click',
-      'pointerdown',
-      'pointerup',
-      'pointercancel',
-      'touchstart',
-      'touchend',
-      'mousedown',
-      'mouseup',
-      'contextmenu',
-    ];
-
+  // Swallow ONLY trailing synthetic mouse clicks within the dismissed button area (~260ms)
+  // NEVER block touch/pointer/wheel events so immediate scrolling works at 0ms latency!
+  const suppressGhostClicks = useCallback((sourceEl?: HTMLElement | null) => {
     if (ghostCleanupTimerRef.current !== null) {
       window.clearTimeout(ghostCleanupTimerRef.current);
       ghostCleanupTimerRef.current = null;
     }
-    if (ghostSwallowRef.current) {
-      for (const evt of events) {
-        window.removeEventListener(evt, ghostSwallowRef.current, { capture: true });
+    if (ghostClickSwallowRef.current) {
+      window.removeEventListener('click', ghostClickSwallowRef.current, true);
+      ghostClickSwallowRef.current = null;
+    }
+
+    const rect = sourceEl?.getBoundingClientRect();
+    const swallowClick = (ev: MouseEvent) => {
+      if (ev.detail === 0) return;
+      if (rect) {
+        const pad = 18;
+        const inDismissZone =
+          ev.clientX >= rect.left - pad &&
+          ev.clientX <= rect.right + pad &&
+          ev.clientY >= rect.top - pad &&
+          ev.clientY <= rect.bottom + pad;
+        if (!inDismissZone) return;
       }
-      ghostSwallowRef.current = null;
-    }
-    if (ghostShieldRef.current && ghostShieldRef.current.parentNode) {
-      ghostShieldRef.current.parentNode.removeChild(ghostShieldRef.current);
-      ghostShieldRef.current = null;
-    }
-
-    if (typeof document !== 'undefined' && document.body) {
-      const shield = document.createElement('div');
-      shield.setAttribute('aria-hidden', 'true');
-      shield.dataset.keypadShield = 'true';
-      shield.style.cssText =
-        'position:fixed;inset:0;z-index:2147483647;background:transparent;pointer-events:auto;touch-action:none;';
-      document.body.appendChild(shield);
-      ghostShieldRef.current = shield;
-    }
-
-    const swallow = (ev: Event) => {
       ev.preventDefault();
       ev.stopPropagation();
-      ev.stopImmediatePropagation();
     };
-    ghostSwallowRef.current = swallow;
-    for (const evt of events) {
-      window.addEventListener(evt, swallow, { capture: true, passive: false } as AddEventListenerOptions);
-    }
+
+    ghostClickSwallowRef.current = swallowClick;
+    window.addEventListener('click', swallowClick, true);
 
     ghostCleanupTimerRef.current = window.setTimeout(() => {
-      for (const evt of events) {
-        window.removeEventListener(evt, swallow, { capture: true });
+      if (ghostClickSwallowRef.current === swallowClick) {
+        window.removeEventListener('click', swallowClick, true);
+        ghostClickSwallowRef.current = null;
       }
-      if (ghostSwallowRef.current === swallow) {
-        ghostSwallowRef.current = null;
-      }
-      if (ghostShieldRef.current && ghostShieldRef.current.parentNode) {
-        ghostShieldRef.current.parentNode.removeChild(ghostShieldRef.current);
-      }
-      ghostShieldRef.current = null;
       ghostCleanupTimerRef.current = null;
-    }, 450);
+    }, 240);
   }, []);
 
   // Safely close the custom keypad without touching or resetting scroll position
   const closeKeypad = useCallback(
-    (fromPopState = false, switchingToAnotherInput = false, keepDesktopToggle = false) => {
+    (_fromPopState = false, switchingToAnotherInput = false, keepDesktopToggle = false) => {
       if (deleteHoldTimerRef.current) {
         clearTimeout(deleteHoldTimerRef.current);
         deleteHoldTimerRef.current = null;
       }
-      const savedWinScrollY = window.scrollY || document.documentElement.scrollTop;
-      lockedScrollYOnCloseRef.current = savedWinScrollY;
+      lockedScrollYOnCloseRef.current = null;
       restoreScrollPadding();
       const current = activeInputRef.current;
       activeInputRef.current = null;
@@ -476,31 +446,17 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
       if (!switchingToAnotherInput && !keepDesktopToggle && current && document.activeElement === current) {
         current.blur();
       }
-
-      if (!fromPopState && hasPushedHistoryRef.current) {
-        hasPushedHistoryRef.current = false;
-        if (window.history.state?.numpadOpen) {
-          ignoringSelfPopCountRef.current += 1;
-          window.history.back();
-          setTimeout(() => {
-            if (ignoringSelfPopCountRef.current > 0) {
-              ignoringSelfPopCountRef.current -= 1;
-            }
-            lockedScrollYOnCloseRef.current = null;
-          }, 350);
-        } else {
-          lockedScrollYOnCloseRef.current = null;
-        }
-      } else if (fromPopState) {
-        hasPushedHistoryRef.current = false;
-        setTimeout(() => {
-          lockedScrollYOnCloseRef.current = null;
-        }, 120);
-      } else {
-        lockedScrollYOnCloseRef.current = null;
-      }
     },
     [restoreScrollPadding]
+  );
+
+  useBackLayer(
+    Boolean(keypadEnabled && activeInput),
+    () => {
+      triggerHaptic('keypad');
+      closeKeypad(true);
+    },
+    'custom-keypad'
   );
 
   // Precision Centering and Keyboard Avoidance for Custom Keypad
@@ -689,38 +645,6 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
     };
   }, [activeInput, cancelOngoingSmoothScroll]);
 
-  // Intercept mobile back gesture in capture phase when keypad is open
-  useEffect(() => {
-    const handlePopStateCapture = (e: PopStateEvent) => {
-      const preserveY = lockedScrollYOnCloseRef.current ?? (window.scrollY || document.documentElement.scrollTop);
-      if (ignoringSelfPopCountRef.current > 0) {
-        ignoringSelfPopCountRef.current -= 1;
-        e.stopImmediatePropagation();
-        requestAnimationFrame(() => {
-          if (Math.abs((window.scrollY || document.documentElement.scrollTop) - preserveY) > 1) {
-            window.scrollTo(0, preserveY);
-          }
-        });
-        return;
-      }
-      if (activeInputRef.current) {
-        e.stopImmediatePropagation();
-        triggerHaptic('keypad');
-        closeKeypad(true);
-        requestAnimationFrame(() => {
-          if (Math.abs((window.scrollY || document.documentElement.scrollTop) - preserveY) > 1) {
-            window.scrollTo(0, preserveY);
-          }
-        });
-      }
-    };
-
-    window.addEventListener('popstate', handlePopStateCapture, true);
-    return () => {
-      window.removeEventListener('popstate', handlePopStateCapture, true);
-    };
-  }, [closeKeypad]);
-
   // Dismiss virtual keypad if physical keyboard typing is detected (Desktop only — never on mobile!)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -753,12 +677,19 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
 
   // Clean, non-intrusive input interception (Custom Keypad on mobile; Desktop lets physical keyboard work & shows corner toggle)
   useEffect(() => {
+    const resolveOrigInputMode = (target: HTMLInputElement) => {
+      const attr = target.getAttribute('inputmode');
+      if (attr === 'decimal' || attr === 'numeric') {
+        target.dataset.origInputmode = attr;
+      } else if (!target.dataset.origInputmode || target.dataset.origInputmode === 'none') {
+        target.dataset.origInputmode = target.type === 'tel' ? 'numeric' : 'decimal';
+      }
+    };
+
     const openMobileKeypadForTarget = (target: HTMLInputElement) => {
       desktopFocusedInputRef.current = null;
       setDesktopFocusedInput(null);
-      if (!target.dataset.origInputmode) {
-        target.dataset.origInputmode = target.getAttribute('inputmode') || 'decimal';
-      }
+      resolveOrigInputMode(target);
       if (target.getAttribute('inputmode') !== 'none') {
         target.setAttribute('inputmode', 'none');
       }
@@ -767,15 +698,6 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
       const isNewTarget = activeInputRef.current !== target;
       activeInputRef.current = target;
       setActiveInput(target);
-
-      if (wasClosed && !hasPushedHistoryRef.current) {
-        try {
-          window.history.pushState({ ...window.history.state, numpadOpen: true }, '');
-          hasPushedHistoryRef.current = true;
-        } catch {
-          // ignore history error
-        }
-      }
 
       if (isNewTarget || wasClosed) {
         lastPositionedInputRef.current = null;
@@ -788,9 +710,7 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
       if (!isTouchMobileOrTablet()) return;
       const target = e.target as Element | null;
       if (isTargetNumericInput(target)) {
-        if (!target.dataset.origInputmode) {
-          target.dataset.origInputmode = target.getAttribute('inputmode') || 'decimal';
-        }
+        resolveOrigInputMode(target);
         if (target.getAttribute('inputmode') !== 'none') {
           target.setAttribute('inputmode', 'none');
         }
@@ -938,9 +858,7 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
       const candidates = document.querySelectorAll('input');
       candidates.forEach((node) => {
         if (isTargetNumericInput(node)) {
-          if (!node.dataset.origInputmode) {
-            node.dataset.origInputmode = node.getAttribute('inputmode') || (node.type === 'number' ? 'decimal' : 'decimal');
-          }
+          resolveOrigInputMode(node);
           if (node.getAttribute('inputmode') !== 'none') {
             node.setAttribute('inputmode', 'none');
           }
@@ -1079,9 +997,16 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
 
   if (!keypadEnabled || !activeInput) return null;
 
+  const resolvedMode =
+    activeInput.dataset.integerOnly === 'true'
+      ? 'numeric'
+      : activeInput.dataset.origInputmode && activeInput.dataset.origInputmode !== 'none'
+      ? activeInput.dataset.origInputmode
+      : 'decimal';
   const allowDecimals =
-    (activeInput.dataset.origInputmode || 'decimal') === 'decimal' &&
-    activeInput.dataset.integerOnly !== 'true';
+    resolvedMode !== 'numeric' &&
+    activeInput.dataset.integerOnly !== 'true' &&
+    activeInput.type !== 'tel';
 
   // Read current raw value and caret selection mapped to raw (comma-stripped) indices
   const getRawState = () => {
@@ -1265,7 +1190,7 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
     }
   };
 
-  const handleDone = () => {
+  const handleDone = (sourceEl?: HTMLElement | null) => {
     triggerHaptic('soft');
     playKeypadClick('done');
     if (!isTouchMobileOrTablet() && desktopFocusedInputRef.current) {
@@ -1274,7 +1199,7 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
       keepFocusAndCaret(desktopFocusedInputRef.current);
       return;
     }
-    suppressGhostClicks();
+    suppressGhostClicks(sourceEl);
     closeKeypad();
   };
 
@@ -1297,7 +1222,7 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
       onContextMenu={stopBubble}
       className="fixed inset-x-0 bottom-0 z-[99999] sm:max-w-md sm:mx-auto no-select animate-keypad-up select-none pointer-events-none touch-none"
     >
-      {/* Hide Keypad Icon Button OUTSIDE the keyboard — dismisses on pointerup after mounting ghost-click shield */}
+      {/* Hide Keypad Icon Button OUTSIDE the keyboard */}
       <div className="flex items-center justify-end px-4 pb-2 pointer-events-none">
         <button
           type="button"
@@ -1309,9 +1234,10 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
           onPointerUp={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            const wasPressed = e.currentTarget.getAttribute('data-pressed') === 'true';
-            unmarkPressed(e.currentTarget);
-            if (wasPressed) handleDone();
+            const btn = e.currentTarget;
+            const wasPressed = btn.getAttribute('data-pressed') === 'true';
+            unmarkPressed(btn);
+            if (wasPressed) handleDone(btn);
           }}
           onPointerLeave={(e) => {
             e.stopPropagation();
@@ -1570,9 +1496,10 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
             onPointerUp={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              const wasPressed = e.currentTarget.getAttribute('data-pressed') === 'true';
-              unmarkPressed(e.currentTarget);
-              if (wasPressed) handleDone();
+              const btn = e.currentTarget;
+              const wasPressed = btn.getAttribute('data-pressed') === 'true';
+              unmarkPressed(btn);
+              if (wasPressed) handleDone(btn);
             }}
             onPointerLeave={(e) => {
               e.stopPropagation();

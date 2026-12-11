@@ -1,17 +1,20 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircleIcon,
-  RotateAnticlockwiseIcon,
+  RotateClockwiseIcon,
+  UndoLeftRoundIcon,
   CloseCircleIcon,
   MagnifierZoomInIcon,
   MagnifierZoomOutIcon,
 } from '@solar-icons/react/dynamic';
-import { SolarIcon  } from './SolarIcon';
+import { SolarIcon } from './SolarIcon';
 import ModalPortal from './ModalPortal';
 import LoadingSpinner from './LoadingSpinner';
-import { Language  } from '../lib/translations';
-import { triggerHaptic  } from '../lib/haptics';
-import { optimizeCustomerPhoto, OptimizedPhotoResult, prepareImageFileForBrowser  } from '../lib/imageOptimizer';
+import { Language, formatNumber } from '../lib/translations';
+import { triggerHaptic } from '../lib/haptics';
+import { playSound } from '../lib/sounds';
+import { useBackLayer } from '../lib/backNavigation';
+import { optimizeCustomerPhoto, OptimizedPhotoResult, prepareImageFileForBrowser } from '../lib/imageOptimizer';
 
 interface ContactPhotoCropModalProps {
   file: File;
@@ -22,7 +25,9 @@ interface ContactPhotoCropModalProps {
 }
 
 const MIN_ZOOM = 1;
-const MAX_ZOOM = 4;
+const MAX_ZOOM = 2.4;
+
+type QuarterTurn = 0 | 90 | 180 | 270;
 
 export const ContactPhotoCropModal: React.FC<ContactPhotoCropModalProps> = ({
   file,
@@ -40,12 +45,15 @@ export const ContactPhotoCropModal: React.FC<ContactPhotoCropModalProps> = ({
   const [naturalSize, setNaturalSize] = useState<{ w: number; h: number } | null>(null);
   const [stageSize, setStageSize] = useState<number>(280);
   const [zoom, setZoom] = useState<number>(1);
+  const [rotationDeg, setRotationDeg] = useState<QuarterTurn>(0);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
+  const rotationRef = useRef<QuarterTurn>(rotationDeg);
+  rotationRef.current = rotationDeg;
   const panRef = useRef(pan);
   panRef.current = pan;
   const naturalRef = useRef(naturalSize);
@@ -57,14 +65,19 @@ export const ContactPhotoCropModal: React.FC<ContactPhotoCropModalProps> = ({
   const pinchStartRef = useRef<{ dist: number; zoom: number } | null>(null);
   const lastDragPointRef = useRef<{ x: number; y: number } | null>(null);
 
-  const hasHistoryRef = useRef(false);
-  const ignoringSelfPopRef = useRef(false);
   const onCancelRef = useRef(onCancel);
   onCancelRef.current = onCancel;
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
   const savingRef = useRef(saving);
   savingRef.current = saving;
+
+  const handleCloseCancel = useCallback(() => {
+    if (savingRef.current) return;
+    onCancelRef.current();
+  }, []);
+
+  useBackLayer(true, handleCloseCancel, 'photo-crop');
 
   // Normalize HEIC/exotic image formats into a browser-decodable File, then create & revoke object URL safely
   useEffect(() => {
@@ -75,6 +88,9 @@ export const ContactPhotoCropModal: React.FC<ContactPhotoCropModalProps> = ({
     setPreparedFile(null);
     setNaturalSize(null);
     setObjectUrl('');
+    setRotationDeg(0);
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
 
     prepareImageFileForBrowser(file)
       .then((normalized) => {
@@ -116,91 +132,61 @@ export const ContactPhotoCropModal: React.FC<ContactPhotoCropModalProps> = ({
     return () => window.removeEventListener('resize', measure);
   }, []);
 
-  const popCropHistory = useCallback(() => {
-    if (hasHistoryRef.current && window.history.state?.photoCropper) {
-      hasHistoryRef.current = false;
-      ignoringSelfPopRef.current = true;
-      window.history.back();
-      window.setTimeout(() => {
-        ignoringSelfPopRef.current = false;
-      }, 450);
-    } else {
-      hasHistoryRef.current = false;
-    }
-  }, []);
-
-  const handleCloseCancel = useCallback(() => {
-    if (savingRef.current) return;
-    popCropHistory();
-    onCancelRef.current();
-  }, [popCropHistory]);
-
-  // Browser / Android Back gesture support
   useEffect(() => {
-    try {
-      window.history.pushState({ ...window.history.state, photoCropper: true }, '');
-      hasHistoryRef.current = true;
-    } catch {}
-
-    const onPopState = (e: PopStateEvent) => {
-      if (ignoringSelfPopRef.current) {
-        ignoringSelfPopRef.current = false;
-        return;
-      }
-      if (hasHistoryRef.current && !e.state?.photoCropper) {
-        hasHistoryRef.current = false;
-        onCancelRef.current();
-      }
-    };
-
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !savingRef.current) {
         e.preventDefault();
         handleCloseCancel();
       }
     };
-
-    window.addEventListener('popstate', onPopState);
     window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('popstate', onPopState);
-      window.removeEventListener('keydown', onKeyDown);
-      if (hasHistoryRef.current && window.history.state?.photoCropper) {
-        hasHistoryRef.current = false;
-        ignoringSelfPopRef.current = true;
-        window.history.back();
-        window.setTimeout(() => {
-          ignoringSelfPopRef.current = false;
-        }, 450);
-      }
-    };
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleCloseCancel]);
 
-  const clampPan = useCallback((nextX: number, nextY: number, z: number) => {
-    const nat = naturalRef.current;
-    const view = stageSizeRef.current;
-    if (!nat || view <= 0) return { x: 0, y: 0 };
-    const baseScale = view / Math.min(nat.w, nat.h);
-    const dispW = nat.w * baseScale * z;
-    const dispH = nat.h * baseScale * z;
-    const maxX = Math.max(0, (dispW - view) / 2);
-    const maxY = Math.max(0, (dispH - view) / 2);
-    return {
-      x: Math.max(-maxX, Math.min(maxX, nextX)),
-      y: Math.max(-maxY, Math.min(maxY, nextY)),
-    };
-  }, []);
+  const clampPan = useCallback(
+    (nextX: number, nextY: number, z: number, rot: QuarterTurn = rotationRef.current) => {
+      const nat = naturalRef.current;
+      const view = stageSizeRef.current;
+      if (!nat || view <= 0) return { x: 0, y: 0 };
+      const isQuarter = rot === 90 || rot === 270;
+      const rotW = isQuarter ? nat.h : nat.w;
+      const rotH = isQuarter ? nat.w : nat.h;
+      const baseScale = view / Math.min(rotW, rotH);
+      const dispW = rotW * baseScale * z;
+      const dispH = rotH * baseScale * z;
+      const maxX = Math.max(0, (dispW - view) / 2);
+      const maxY = Math.max(0, (dispH - view) / 2);
+      return {
+        x: Math.max(-maxX, Math.min(maxX, nextX)),
+        y: Math.max(-maxY, Math.min(maxY, nextY)),
+      };
+    },
+    []
+  );
 
   const applyZoom = useCallback(
     (nextZoomRaw: number) => {
       const nextZ = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, nextZoomRaw));
       const ratio = zoomRef.current > 0 ? nextZ / zoomRef.current : 1;
-      const clamped = clampPan(panRef.current.x * ratio, panRef.current.y * ratio, nextZ);
+      const clamped = clampPan(panRef.current.x * ratio, panRef.current.y * ratio, nextZ, rotationRef.current);
       setZoom(nextZ);
       setPan(clamped);
     },
     [clampPan]
   );
+
+  const handleRotate90 = useCallback(() => {
+    if (!naturalRef.current || savingRef.current) return;
+    triggerHaptic('tick');
+    playSound('click');
+    const nextRot = ((rotationRef.current + 90) % 360) as QuarterTurn;
+    const rotatedPan = {
+      x: -panRef.current.y,
+      y: panRef.current.x,
+    };
+    setRotationDeg(nextRot);
+    setPan(clampPan(rotatedPan.x, rotatedPan.y, zoomRef.current, nextRot));
+  }, [clampPan]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!naturalSize || saving) return;
@@ -239,7 +225,7 @@ export const ContactPhotoCropModal: React.FC<ContactPhotoCropModalProps> = ({
       const dx = e.clientX - lastDragPointRef.current.x;
       const dy = e.clientY - lastDragPointRef.current.y;
       lastDragPointRef.current = { x: e.clientX, y: e.clientY };
-      setPan((prev) => clampPan(prev.x + dx, prev.y + dy, zoomRef.current));
+      setPan((prev) => clampPan(prev.x + dx, prev.y + dy, zoomRef.current, rotationRef.current));
     }
   };
 
@@ -265,7 +251,7 @@ export const ContactPhotoCropModal: React.FC<ContactPhotoCropModalProps> = ({
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     if (!naturalSize || saving) return;
     e.preventDefault();
-    const delta = -e.deltaY * 0.0022;
+    const delta = -e.deltaY * 0.0016;
     applyZoom(zoomRef.current + delta);
   };
 
@@ -273,34 +259,44 @@ export const ContactPhotoCropModal: React.FC<ContactPhotoCropModalProps> = ({
     if (!naturalSize || !preparedFile || saving) return;
     setSaving(true);
     try {
-      const baseScale = stageSize / Math.min(naturalSize.w, naturalSize.h);
+      const isQuarter = rotationDeg === 90 || rotationDeg === 270;
+      const rotW = isQuarter ? naturalSize.h : naturalSize.w;
+      const rotH = isQuarter ? naturalSize.w : naturalSize.h;
+      const baseScale = stageSize / Math.min(rotW, rotH);
       const totalScale = baseScale * zoom;
-      const dispW = naturalSize.w * totalScale;
-      const dispH = naturalSize.h * totalScale;
-      const imgLeft = stageSize / 2 + pan.x - dispW / 2;
-      const imgTop = stageSize / 2 + pan.y - dispH / 2;
+      const rotDispW = rotW * totalScale;
+      const rotDispH = rotH * totalScale;
+      const imgLeft = stageSize / 2 + pan.x - rotDispW / 2;
+      const imgTop = stageSize / 2 + pan.y - rotDispH / 2;
 
       const sSize = stageSize / totalScale;
       const sx = -imgLeft / totalScale;
       const sy = -imgTop / totalScale;
 
-      const optimized = await optimizeCustomerPhoto(preparedFile, { sx, sy, sSize });
+      const optimized = await optimizeCustomerPhoto(preparedFile, {
+        sx,
+        sy,
+        sSize,
+        rotationDeg,
+      });
       triggerHaptic('single');
-      popCropHistory();
+      playSound('click');
       onConfirm(optimized);
     } catch (err) {
       triggerHaptic('double');
-      popCropHistory();
       onError(err);
     } finally {
       setSaving(false);
     }
   };
 
-  const baseScale = naturalSize ? stageSize / Math.min(naturalSize.w, naturalSize.h) : 1;
+  const isQuarterTurn = rotationDeg === 90 || rotationDeg === 270;
+  const rotW = naturalSize ? (isQuarterTurn ? naturalSize.h : naturalSize.w) : stageSize;
+  const rotH = naturalSize ? (isQuarterTurn ? naturalSize.w : naturalSize.h) : stageSize;
+  const baseScale = naturalSize ? stageSize / Math.min(rotW, rotH) : 1;
   const dispW = naturalSize ? naturalSize.w * baseScale * zoom : stageSize;
   const dispH = naturalSize ? naturalSize.h * baseScale * zoom : stageSize;
-  const isModified = zoom > 1.01 || Math.abs(pan.x) > 1 || Math.abs(pan.y) > 1;
+  const isModified = zoom > 1.01 || Math.abs(pan.x) > 1 || Math.abs(pan.y) > 1 || rotationDeg !== 0;
 
   return (
     <ModalPortal lockScroll={true}>
@@ -308,23 +304,31 @@ export const ContactPhotoCropModal: React.FC<ContactPhotoCropModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label={isBn ? 'ছবি ক্রপ করুন' : 'Move and Scale Photo'}
-        className="fixed inset-0 z-[150] bg-black/82 backdrop-blur-md flex flex-col justify-between p-4 sm:p-6 select-none overflow-hidden overscroll-none animate-backdrop-blur"
+        className="fixed inset-0 z-[150] bg-black/84 backdrop-blur-md flex flex-col justify-between p-4 sm:p-6 select-none overflow-hidden overscroll-none animate-backdrop-blur"
       >
-        {/* Top Apple-style Action Bar */}
+        {/* Top Action Bar */}
         <div className="max-w-lg w-full mx-auto flex items-center justify-between gap-3 pt-1">
           <button
             type="button"
             disabled={saving}
             onClick={handleCloseCancel}
-            className="h-9 px-3.5 rounded-full bg-white/10 hover:bg-white/18 text-white/90 text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50 touch-press"
+            className="h-9 px-3.5 rounded-full bg-white/10 hover:bg-white/18 text-white/90 text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50 touch-press"
           >
             <SolarIcon icon={CloseCircleIcon} className="w-3.5 h-3.5" />
             <span>{isBn ? 'বাতিল' : 'Cancel'}</span>
           </button>
 
-          <h3 className="font-display text-sm sm:text-base font-normal text-white tracking-tight">
-            {isBn ? 'ছবি ঠিক করুন' : 'Move and Scale'}
-          </h3>
+          <div className="text-center">
+            <h3 className="font-display text-sm sm:text-base font-normal text-white tracking-tight">
+              {isBn ? 'ছবি ঠিক করুন' : 'Move and Scale'}
+            </h3>
+            {naturalSize && (
+              <p className="text-[10px] font-mono tabular-nums text-white/55">
+                {formatNumber(Number(zoom.toFixed(1)), lang)}×
+                {rotationDeg > 0 ? ` · ${formatNumber(rotationDeg, lang)}°` : ''}
+              </p>
+            )}
+          </div>
 
           <button
             type="button"
@@ -352,7 +356,7 @@ export const ContactPhotoCropModal: React.FC<ContactPhotoCropModalProps> = ({
             onPointerUp={handlePointerUpOrCancel}
             onPointerCancel={handlePointerUpOrCancel}
             onWheel={handleWheel}
-            className="relative w-[min(76vw,304px)] h-[min(76vw,304px)] rounded-3xl overflow-hidden bg-zinc-950 touch-none cursor-grab active:cursor-grabbing ring-1 ring-white/15 shadow-[0_24px_70px_rgba(0,0,0,0.75)]"
+            className="relative w-[min(78vw,312px)] h-[min(78vw,312px)] rounded-3xl overflow-hidden bg-zinc-950 touch-none cursor-grab active:cursor-grabbing ring-1 ring-white/15 shadow-[0_24px_70px_rgba(0,0,0,0.75)]"
           >
             {preparing && (
               <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 text-white/80">
@@ -378,7 +382,6 @@ export const ContactPhotoCropModal: React.FC<ContactPhotoCropModalProps> = ({
                   setPan({ x: 0, y: 0 });
                 }}
                 onError={() => {
-                  popCropHistory();
                   onErrorRef.current?.(new Error('INVALID_IMAGE'));
                 }}
                 style={{
@@ -389,7 +392,7 @@ export const ContactPhotoCropModal: React.FC<ContactPhotoCropModalProps> = ({
                   height: `${dispH}px`,
                   maxWidth: 'none',
                   maxHeight: 'none',
-                  transform: `translate3d(calc(-50% + ${pan.x.toFixed(2)}px), calc(-50% + ${pan.y.toFixed(2)}px), 0)`,
+                  transform: `translate3d(calc(-50% + ${pan.x.toFixed(2)}px), calc(-50% + ${pan.y.toFixed(2)}px), 0) rotate(${rotationDeg}deg)`,
                   willChange: 'transform',
                 }}
                 className="pointer-events-none select-none"
@@ -409,7 +412,7 @@ export const ContactPhotoCropModal: React.FC<ContactPhotoCropModalProps> = ({
               <div className="absolute inset-y-0 left-2/3 w-px bg-white/40" />
             </div>
 
-            {/* Circular Apple-style Viewfinder Aperture Mask */}
+            {/* Circular Viewfinder Aperture Mask */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 rounded-full ring-[1.5px] ring-white/85"
@@ -420,12 +423,44 @@ export const ContactPhotoCropModal: React.FC<ContactPhotoCropModalProps> = ({
           </div>
         </div>
 
-        {/* Bottom Zoom & Reset Controls */}
-        <div className="max-w-xs w-full mx-auto pb-[max(0.5rem,env(safe-area-inset-bottom))] space-y-2.5">
+        {/* Bottom Zoom, Rotate & Reset Controls */}
+        <div className="max-w-sm w-full mx-auto pb-[max(0.5rem,env(safe-area-inset-bottom))] space-y-2.5">
+          {/* Icon-only Action Controls: Rotate & Reset */}
+          <div className="flex items-center justify-center gap-3">
+            <button
+              type="button"
+              disabled={!naturalSize || saving}
+              onClick={handleRotate90}
+              aria-label={isBn ? '৯০° ঘোরান' : 'Rotate 90°'}
+              title={isBn ? '৯০° ঘোরান' : 'Rotate 90°'}
+              className="w-10 h-10 rounded-full bg-white/[0.1] hover:bg-white/[0.18] border border-white/12 text-white flex items-center justify-center cursor-pointer transition-colors disabled:opacity-35 touch-press"
+            >
+              <SolarIcon icon={RotateClockwiseIcon} className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              disabled={!isModified || saving}
+              onClick={() => {
+                triggerHaptic('tick');
+                playSound('click');
+                setZoom(1);
+                setPan({ x: 0, y: 0 });
+                setRotationDeg(0);
+              }}
+              aria-label={isBn ? 'রিসেট' : 'Reset'}
+              title={isBn ? 'রিসেট' : 'Reset'}
+              className="w-10 h-10 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/10 text-white/85 flex items-center justify-center cursor-pointer transition-colors disabled:opacity-30 touch-press"
+            >
+              <SolarIcon icon={UndoLeftRoundIcon} className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Smooth Zoom Slider */}
           <div className="px-4 py-3 rounded-2xl bg-white/[0.08] border border-white/12 backdrop-blur-sm flex items-center gap-3">
             <button
               type="button"
-              onClick={() => applyZoom(zoom - 0.25)}
+              onClick={() => applyZoom(zoom - 0.15)}
               disabled={zoom <= MIN_ZOOM || saving}
               aria-label={isBn ? 'জুম আউট' : 'Zoom out'}
               className="text-white/70 hover:text-white disabled:opacity-35 cursor-pointer transition-colors"
@@ -447,32 +482,17 @@ export const ContactPhotoCropModal: React.FC<ContactPhotoCropModalProps> = ({
 
             <button
               type="button"
-              onClick={() => applyZoom(zoom + 0.25)}
+              onClick={() => applyZoom(zoom + 0.15)}
               disabled={zoom >= MAX_ZOOM || saving}
               aria-label={isBn ? 'জুম ইন' : 'Zoom in'}
               className="text-white/70 hover:text-white disabled:opacity-35 cursor-pointer transition-colors"
             >
               <SolarIcon icon={MagnifierZoomInIcon} className="w-4 h-4" />
             </button>
-
-            <button
-              type="button"
-              disabled={!isModified || saving}
-              onClick={() => {
-                triggerHaptic('tick');
-                setZoom(1);
-                setPan({ x: 0, y: 0 });
-              }}
-              aria-label={isBn ? 'রিসেট' : 'Reset'}
-              title={isBn ? 'রিসেট করুন' : 'Reset'}
-              className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-30 text-white flex items-center justify-center cursor-pointer transition-colors shrink-0"
-            >
-              <SolarIcon icon={RotateAnticlockwiseIcon} className="w-3.5 h-3.5" />
-            </button>
           </div>
 
           <p className="text-center text-[11px] font-medium text-white/60">
-            {isBn ? 'সরিয়ে মুখ মাঝখানে আনুন · স্লাইড করে জুম করুন' : 'Drag to frame the photo · Pinch or slide to zoom'}
+            {isBn ? 'সরিয়ে মুখ মাঝখানে আনুন · ঘোরান বা হালকা জুম করুন' : 'Drag to reposition · Rotate or slide to zoom'}
           </p>
         </div>
       </div>
@@ -481,3 +501,4 @@ export const ContactPhotoCropModal: React.FC<ContactPhotoCropModalProps> = ({
 };
 
 export default ContactPhotoCropModal;
+

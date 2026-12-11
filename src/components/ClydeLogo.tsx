@@ -97,10 +97,10 @@ export const ClydeWordmark: React.FC<ClydeWordmarkProps> = ({
   return (
     <svg
       height={scaledHeight}
-      viewBox={`0 0 ${CLYDE_WORDMARK_VIEWBOX.width} ${CLYDE_WORDMARK_VIEWBOX.height}`}
+      viewBox={`-2 -2 ${CLYDE_WORDMARK_VIEWBOX.width + 4} ${CLYDE_WORDMARK_VIEWBOX.height + 5}`}
       fill="currentColor"
       xmlns="http://www.w3.org/2000/svg"
-      className={`shrink-0 select-none ${className}`}
+      className={`shrink-0 select-none overflow-visible block ${className}`}
       style={{ height: `${scaledHeight}px`, width: 'auto' }}
       role="img"
       aria-label="CLYDE"

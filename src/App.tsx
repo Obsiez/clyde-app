@@ -1,36 +1,42 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { flushSync  } from 'react-dom';
-import { 
- onAuthStateChanged, 
- signInWithPopup, 
- signInAnonymously, 
- signOut, 
- updateProfile,
- User 
- } from 'firebase/auth';
-import { auth, googleProvider  } from './firebase';
-import { useLedger  } from './hooks/useLedger';
+import { flushSync } from 'react-dom';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signInAnonymously,
+  signOut,
+  updateProfile,
+  User,
+} from 'firebase/auth';
+import { auth, googleProvider } from './firebase';
+import { useLedger } from './hooks/useLedger';
 import Dashboard from './components/Dashboard';
 import CustomerManager from './components/CustomerManager';
 import RemindersManager from './components/RemindersManager';
 import SettingsManager from './components/SettingsManager';
 import GoalsManager from './components/GoalsManager';
 import QuickEntryModal from './components/QuickEntryModal';
-import AnalyticsManager from './components/AnalyticsManager';
-import { ClydeMark, ClydeWordmark  } from './components/ClydeLogo';
-import { SolarThemeProvider, SolarIcon, DynamicSolarComponent, useSolarIconTheme  } from './components/SolarIcon';
 import AccentColorPickerModal from './components/AccentColorPickerModal';
 import BiometricLockScreen from './components/BiometricLockScreen';
 import CalculatorKeypad from './components/CalculatorKeypad';
 import ManageTagsModal from './components/ManageTagsModal';
 import PaymentStashModal from './components/PaymentStashModal';
 import QrScannerModal from './components/QrScannerModal';
-import { PaymentStashViewerModal, StandalonePaymentStashPage  } from './components/PaymentStashPublicView';
-import { ParsedQrRouteTarget, parsePaymentStashFromUrl, preloadPaymentLogos, syncOwnerMetadataToPaymentStash  } from './lib/paymentStash';
-import { preloadOperatorLogos  } from './lib/phoneUtils';
+import { PaymentStashViewerModal, StandalonePaymentStashPage } from './components/PaymentStashPublicView';
+import { ClydeMark, ClydeWordmark } from './components/ClydeLogo';
+import { SolarThemeProvider, SolarIcon, DynamicSolarComponent, useSolarIconTheme } from './components/SolarIcon';
+import {
+  ParsedQrRouteTarget,
+  parsePaymentStashFromUrl,
+  preloadPaymentLogos,
+  syncOwnerMetadataToPaymentStash,
+} from './lib/paymentStash';
+import { preloadOperatorLogos } from './lib/phoneUtils';
+import { warmupNativeSolarCatalog, prefetchNativeSolarIcons } from './lib/solarIconLoader';
+import { EXPENSE_TAGS, PAYMENT_TAGS } from './lib/tagSystem';
 import ModalPortal from './components/ModalPortal';
 import LoadingSpinner from './components/LoadingSpinner';
-import { NativeDatePicker  } from './components/NativePickers';
+import { NativeDatePicker } from './components/NativePickers';
 import {
   isBiometricEnabled,
   setBiometricEnabledState,
@@ -73,6 +79,8 @@ import { showNotification  } from './lib/notifications';
 import { motion, AnimatePresence, MotionConfig  } from 'motion/react';
 import { Toaster, toast  } from 'sonner';
 import { triggerHaptic  } from './lib/haptics';
+import { playSound } from './lib/sounds';
+import { setAppRoutePopHandler, useBackLayer } from './lib/backNavigation';
 import { translations, Language, formatNumber  } from './lib/translations';
 
 const parseFirestoreDate = (dateVal: any): Date => {
@@ -90,6 +98,129 @@ const getLocalDateString = (date: Date): string => {
   const d = String(date.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 };
+
+const LOGIN_SPEECHES_EN: string[] = [
+  'Quiet precision for every credit, client, and settlement.',
+  'Track every due and payment without losing a single taka.',
+  'Built to balance daily accounts with calm architectural clarity.',
+  'Keep every client relationship clear, fair, and effortlessly organized.',
+  'Log sales offline anywhere, and sync seamlessly the moment you reconnect.',
+  'Turn scattered paper ledgers into verifiable statements in seconds.',
+  'Know who owes what today with instant, unmistakable focus.',
+  'Designed for disciplined cashflow, gentle reminders, and faster collections.',
+  'Organize installments and savings reserves alongside every active ledger.',
+  'Share itemized PNG receipts and card statements with zero friction.',
+  'Your business memory—accurate, private, and ready whenever a client settles.',
+  'Every number recorded cleanly, every settlement closed with confidence.',
+];
+
+const LOGIN_SPEECHES_BN: string[] = [
+  'পরিচ্ছন্ন, সহজ ও নির্ভুল ব্যবসার খতিয়ান।',
+  'প্রতিটি বাকি ও আদায়ের হিসাব রাখুন একদম নির্ভুলভাবে।',
+  'কাগজের খাতার ঝামেলা ছেড়ে পান গোছানো ডিজিটাল হিসাব।',
+  'ইন্টারনেট ছাড়াই লেনদেন লিখুন, সংযোগ পেলেই নিরাপদে ক্লাউডে সিঙ্ক।',
+  'প্রতিটি গ্রাহকের পাওনা ও পরিশোধের স্পষ্ট চিত্র এক নজরে।',
+  'সময়মতো তাগাদা আর কিস্তির রিমাইন্ডারে আদায় হোক আরও সহজ।',
+  'কয়েক সেকেন্ডেই তৈরি করুন পরিচ্ছন্ন রসিদ ও মাসিক স্টেটমেন্ট।',
+  'ব্যবসায়িক সম্পর্ক থাকুক স্বচ্ছ, বিশ্বস্ত ও হিসাবি ছন্দে।',
+  'বকেয়ার পাশাপাশি রিজার্ভ ও সঞ্চয়ের পরিকল্পনাও সাজিয়ে রাখুন।',
+  'প্রতিদিনের নগদ প্রবাহ বুঝে নিন শান্ত ও সুশৃঙ্খল উপস্থাপনায়।',
+  'আপনার ব্যবসার প্রতিটি হিসাব থাকুক ব্যক্তিগত ও সম্পূর্ণ সুরক্ষিত।',
+  'প্রতিটি টাকা সঠিক খাতায়, প্রতিটি নিষ্পত্তি নিশ্চিন্ত আস্থায়।',
+];
+
+function LoginHeroSpeech({
+  lang,
+  reducedMotion,
+}: {
+  lang: Language;
+  reducedMotion: boolean;
+}) {
+  const speeches = lang === 'bn' ? LOGIN_SPEECHES_BN : LOGIN_SPEECHES_EN;
+  const [speechIndex, setSpeechIndex] = useState(0);
+  const [visibleWords, setVisibleWords] = useState(1);
+  const [isLeaving, setIsLeaving] = useState(false);
+
+  const currentSpeech = speeches[speechIndex % speeches.length];
+  const words = useMemo(() => currentSpeech.trim().split(/\s+/), [currentSpeech]);
+
+  useEffect(() => {
+    setSpeechIndex(0);
+    setVisibleWords(reducedMotion ? LOGIN_SPEECHES_EN[0].split(/\s+/).length : 1);
+    setIsLeaving(false);
+  }, [lang, reducedMotion]);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      setVisibleWords(words.length);
+      setIsLeaving(false);
+      return;
+    }
+
+    setVisibleWords(1);
+    setIsLeaving(false);
+
+    let wordCount = 1;
+    let wordTimer: number | null = null;
+    let holdTimer: number | null = null;
+    let switchTimer: number | null = null;
+
+    const stepNextWord = () => {
+      if (wordCount < words.length) {
+        wordCount += 1;
+        setVisibleWords(wordCount);
+        wordTimer = window.setTimeout(stepNextWord, 105);
+      } else {
+        holdTimer = window.setTimeout(() => {
+          setIsLeaving(true);
+          switchTimer = window.setTimeout(() => {
+            setSpeechIndex((prev) => (prev + 1) % speeches.length);
+          }, 420);
+        }, 3400);
+      }
+    };
+
+    wordTimer = window.setTimeout(stepNextWord, 105);
+
+    return () => {
+      if (wordTimer !== null) window.clearTimeout(wordTimer);
+      if (holdTimer !== null) window.clearTimeout(holdTimer);
+      if (switchTimer !== null) window.clearTimeout(switchTimer);
+    };
+  }, [speechIndex, words, speeches.length, reducedMotion]);
+
+  const isTyping = !reducedMotion && !isLeaving && visibleWords < words.length;
+  const renderedWords = reducedMotion ? words : words.slice(0, visibleWords);
+
+  return (
+    <h1
+      className="text-3xl sm:text-4xl lg:text-[44px] font-display font-light tracking-[-0.03em] text-slate-950 dark:text-white leading-[1.15] max-w-lg min-h-[4.85em] sm:min-h-[3.65em]"
+      aria-live="polite"
+    >
+      <span
+        key={`${lang}-${speechIndex}`}
+        className={`inline transition-all duration-300 ease-out ${
+          isLeaving ? 'opacity-0 -translate-y-1.5 blur-[3px]' : 'opacity-100 translate-y-0 blur-0'
+        }`}
+      >
+        {renderedWords.map((word, idx) => (
+          <React.Fragment key={`${speechIndex}-${idx}`}>
+            {idx > 0 && ' '}
+            <span className={reducedMotion ? 'inline' : 'clyde-speech-word'}>
+              {word}
+            </span>
+          </React.Fragment>
+        ))}
+        {!reducedMotion && isTyping && (
+          <span
+            aria-hidden="true"
+            className="inline-block align-middle ml-2 w-[0.34em] h-[0.34em] rounded-full bg-current opacity-90 clyde-writer-dot"
+          />
+        )}
+      </span>
+    </h1>
+  );
+}
 
 const APP_TIME_FORMATTER_EN = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit' });
 const APP_TIME_FORMATTER_BN = new Intl.DateTimeFormat('bn-BD', { hour: '2-digit', minute: '2-digit' });
@@ -358,6 +489,7 @@ const MobileBottomDock = React.memo(({
           window.clearTimeout(g.holdTimer);
           g.holdTimer = null;
         }
+        playSound('swipe');
         setHoveredDragTab(DOCK_TABS[g.hoveredIdx]);
       } else {
         return;
@@ -368,6 +500,7 @@ const MobileBottomDock = React.memo(({
     if (idx !== g.hoveredIdx) {
       g.hoveredIdx = idx;
       triggerHaptic('single');
+      playSound('swipe');
       setHoveredDragTab(DOCK_TABS[idx]);
     }
 
@@ -713,6 +846,10 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
   const [authLoading, setAuthLoading] = useState(true);
   const [currentTab, setCurrentTab] = useState<AppTab>('home');
   const [selectedCustomerIdForDetail, setSelectedCustomerIdForDetail] = useState<string | null>(null);
+  const currentTabRef = React.useRef<AppTab>(currentTab);
+  currentTabRef.current = currentTab;
+  const selectedCustomerIdRef = React.useRef<string | null>(selectedCustomerIdForDetail);
+  selectedCustomerIdRef.current = selectedCustomerIdForDetail;
   const navRafRef = React.useRef<number | null>(null);
   const navTimerRef = React.useRef<number | null>(null);
   const [isQuickEntryOpen, setIsQuickEntryOpen] = useState(false);
@@ -795,31 +932,6 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
     };
   }, []);
   useNumberFormat();
-
-  const isQuickEntryOpenRef = React.useRef(isQuickEntryOpen);
-  React.useEffect(() => {
-    isQuickEntryOpenRef.current = isQuickEntryOpen;
-  }, [isQuickEntryOpen]);
-
-  const isAccentModalOpenRef = React.useRef(isAccentModalOpen);
-  React.useEffect(() => {
-    isAccentModalOpenRef.current = isAccentModalOpen;
-  }, [isAccentModalOpen]);
-
-  const isPaymentStashOpenRef = React.useRef(isPaymentStashOpen);
-  React.useEffect(() => {
-    isPaymentStashOpenRef.current = isPaymentStashOpen;
-  }, [isPaymentStashOpen]);
-
-  const isQrScannerOpenRef = React.useRef(isQrScannerOpen);
-  React.useEffect(() => {
-    isQrScannerOpenRef.current = isQrScannerOpen;
-  }, [isQrScannerOpen]);
-
-  const viewedStashTargetRef = React.useRef(viewedStashTarget);
-  React.useEffect(() => {
-    viewedStashTargetRef.current = viewedStashTarget;
-  }, [viewedStashTarget]);
 
   // Reset scroll height to top on tab or selected customer changes
   useEffect(() => {
@@ -908,7 +1020,7 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
         setSelectedCustomerIdForDetail(customerId);
       });
       try {
-        const state = { tab, customerId, quickEntry: false };
+        const state = { tab, customerId };
         const url = `?tab=${tab}${customerId ? `&c=${customerId}` : ''}`;
         if (replace) {
           window.history.replaceState(state, '', url);
@@ -939,93 +1051,65 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
 
   const openQuickEntry = useCallback(() => {
     triggerHaptic('single');
-    window.history.pushState({ ...window.history.state, quickEntry: true }, '', window.location.href);
     setIsQuickEntryOpen(true);
   }, []);
 
   const closeQuickEntry = useCallback(() => {
     triggerHaptic('tick');
-    isQuickEntryOpenRef.current = false;
     setIsQuickEntryOpen(false);
-    if (window.history.state?.quickEntry) {
-      window.history.back();
-    }
   }, []);
 
   const openAccentModal = useCallback(() => {
     triggerHaptic('single');
-    window.history.pushState({ ...window.history.state, modal: 'accentPalette' }, '', window.location.href);
     setIsAccentModalOpen(true);
   }, []);
 
   const closeAccentModal = useCallback(() => {
     triggerHaptic('tick');
-    isAccentModalOpenRef.current = false;
     setIsAccentModalOpen(false);
-    if (window.history.state?.modal === 'accentPalette') {
-      window.history.back();
-    }
   }, []);
 
   const openPaymentDetails = useCallback(() => {
     triggerHaptic('single');
     preloadPaymentLogos();
     preloadOperatorLogos();
-    window.history.pushState({ ...window.history.state, modal: 'paymentDetails' }, '', window.location.href);
     setIsPaymentStashOpen(true);
   }, []);
 
   const closePaymentDetails = useCallback(() => {
     triggerHaptic('tick');
-    isPaymentStashOpenRef.current = false;
     setIsPaymentStashOpen(false);
-    if (window.history.state?.modal === 'paymentDetails') {
-      window.history.back();
-    }
   }, []);
 
   const openQrScanner = useCallback(() => {
     triggerHaptic('single');
-    window.history.pushState({ ...window.history.state, modal: 'qrScanner' }, '', window.location.href);
     setIsQrScannerOpen(true);
   }, []);
 
   const closeQrScanner = useCallback(() => {
     triggerHaptic('tick');
-    isQrScannerOpenRef.current = false;
     setIsQrScannerOpen(false);
-    if (window.history.state?.modal === 'qrScanner') {
-      window.history.back();
-    }
   }, []);
 
-  const openPaymentViewer = useCallback((target: ParsedQrRouteTarget, replaceScannerState = false) => {
+  const openPaymentViewer = useCallback((target: ParsedQrRouteTarget) => {
     triggerHaptic('single');
-    if (replaceScannerState && window.history.state?.modal === 'qrScanner') {
-      window.history.replaceState({ ...window.history.state, modal: 'paymentViewer' }, '', window.location.href);
-    } else if (window.history.state?.modal !== 'paymentViewer') {
-      window.history.pushState({ ...window.history.state, modal: 'paymentViewer' }, '', window.location.href);
-    }
     setViewedStashTarget(target);
   }, []);
 
   const closePaymentViewer = useCallback(() => {
     triggerHaptic('tick');
-    viewedStashTargetRef.current = null;
     setViewedStashTarget(null);
     if (pendingStashTarget) {
       setPendingStashTarget(null);
       try {
         window.history.replaceState(
-          { tab: currentTab, customerId: selectedCustomerIdForDetail, quickEntry: false },
+          { tab: currentTabRef.current, customerId: selectedCustomerIdRef.current },
           '',
-          `?tab=${currentTab}${selectedCustomerIdForDetail ? `&c=${selectedCustomerIdForDetail}` : ''}`
+          `?tab=${currentTabRef.current}${selectedCustomerIdRef.current ? `&c=${selectedCustomerIdRef.current}` : ''}`
         );
       } catch {}
-    } else if (window.history.state?.modal === 'paymentViewer') {
-      window.history.back();
     }
-  }, [pendingStashTarget, currentTab, selectedCustomerIdForDetail]);
+  }, [pendingStashTarget]);
 
   useEffect(() => {
     const idleTimer = window.setTimeout(() => {
@@ -1043,7 +1127,7 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
     setIsQuickEntryOpen(false);
 
     if (!initialStash) {
-      window.history.replaceState({ tab: 'home', customerId: null, quickEntry: false }, '', window.location.pathname + '?tab=home');
+      window.history.replaceState({ tab: 'home', customerId: null }, '', window.location.pathname + '?tab=home');
     } else {
       setPendingStashTarget(initialStash);
     }
@@ -1065,59 +1149,24 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
       } catch {}
     }
 
-    const handlePopState = (e: PopStateEvent) => {
-      setAppDialog(null);
-      const modalName = e.state?.modal;
-      if (viewedStashTargetRef.current && modalName !== 'paymentViewer') {
-        viewedStashTargetRef.current = null;
-        setViewedStashTarget(null);
-        setPendingStashTarget(null);
-      }
-      if (isQrScannerOpenRef.current && modalName !== 'qrScanner') {
-        isQrScannerOpenRef.current = false;
-        setIsQrScannerOpen(false);
-      }
-      if (
-        isPaymentStashOpenRef.current &&
-        modalName !== 'paymentDetails' &&
-        modalName !== 'qrScanner' &&
-        modalName !== 'paymentViewer'
-      ) {
-        isPaymentStashOpenRef.current = false;
-        setIsPaymentStashOpen(false);
-      }
-      if (isAccentModalOpenRef.current && modalName !== 'accentPalette') {
-        isAccentModalOpenRef.current = false;
-        setIsAccentModalOpen(false);
-      }
-      const wasQuickEntryOpen = isQuickEntryOpenRef.current;
-      const isNowQuickEntryOpen = e.state?.quickEntry || false;
-      if (wasQuickEntryOpen && !isNowQuickEntryOpen) {
-        triggerHaptic('tick');
-      }
-      if (e.state) {
-        if (e.state.tab) {
-          const nextTab = e.state.tab as AppTab;
-          const nextCid = e.state.customerId !== undefined ? e.state.customerId : null;
-          if (nextTab !== currentTab || nextCid !== selectedCustomerIdForDetail) {
-            window.dispatchEvent(new CustomEvent('clyde-nav-intent', { detail: { tab: nextTab, customerId: nextCid } }));
-            React.startTransition(() => {
-              setCurrentTab(nextTab);
-              setSelectedCustomerIdForDetail(nextCid);
-            });
-          }
+    setAppRoutePopHandler((state) => {
+      if (state && state.tab) {
+        const nextTab = state.tab as AppTab;
+        const nextCid = state.customerId !== undefined ? state.customerId : null;
+        if (nextTab !== currentTabRef.current || nextCid !== selectedCustomerIdRef.current) {
+          triggerHaptic('tick');
+          playSound('swipe');
+          window.dispatchEvent(new CustomEvent('clyde-nav-intent', { detail: { tab: nextTab, customerId: nextCid } }));
+          React.startTransition(() => {
+            setCurrentTab(nextTab);
+            setSelectedCustomerIdForDetail(nextCid);
+          });
         }
-        if (!isNowQuickEntryOpen) {
-          isQuickEntryOpenRef.current = false;
-          setIsQuickEntryOpen(false);
-        }
-      } else {
-        isQuickEntryOpenRef.current = false;
-        setIsQuickEntryOpen(false);
       }
+    });
+    return () => {
+      setAppRoutePopHandler(null);
     };
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
   // Cleanup any old senior mode remnants on mount + listen for open-daily-transactions
@@ -1169,15 +1218,20 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
  return (localStorage.getItem('theme') as 'light' | 'dark') || 'dark';
  });
 
- // Apply theme class to document element dynamically
+ // Apply theme class to document element dynamically only when out of sync
  useEffect(() => {
  const root = document.documentElement;
- if (theme === 'dark') {
- root.classList.add('dark');
- } else {
- root.classList.remove('dark');
+ const wantDark = theme === 'dark';
+ if (root.classList.contains('dark') !== wantDark) {
+   if (wantDark) {
+     root.classList.add('dark');
+   } else {
+     root.classList.remove('dark');
+   }
  }
- localStorage.setItem('theme', theme);
+ try {
+   localStorage.setItem('theme', theme);
+ } catch {}
  }, [theme]);
 
  const [authError, setAuthError] = useState<string | null>(null);
@@ -1337,6 +1391,26 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
     tagConfig,
     saveTagConfig
   } = useLedger(user?.uid, selectedDailyDate, selectedCustomerIdForDetail);
+
+  // Pre-warm active popup visual assets (native icons, QR encoder, logos) so first open is instant
+  useEffect(() => {
+    if (!user || ledgerLoading) return;
+    const warmPopups = () => {
+      warmupNativeSolarCatalog(48);
+      const defaultTagIcons = [
+        ...EXPENSE_TAGS.map((tag) => tag.iconName),
+        ...PAYMENT_TAGS.map((tag) => tag.iconName),
+      ];
+      void prefetchNativeSolarIcons(defaultTagIcons, 12);
+      void import('qrcode');
+    };
+    if (typeof window !== 'undefined' && 'requestIdleCallback' in window && typeof (window as any).requestIdleCallback === 'function') {
+      const id = (window as any).requestIdleCallback(warmPopups, { timeout: 1200 });
+      return () => (window as any).cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(warmPopups, 300);
+    return () => window.clearTimeout(timer);
+  }, [user, ledgerLoading]);
 
 // End-of-Day Cash Summary Notification
   useEffect(() => {
@@ -1499,26 +1573,30 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
     return () => window.removeEventListener('keydown', handleEsc);
   }, [appDialog]);
 
+  useBackLayer(
+    Boolean(appDialog?.isOpen),
+    () => {
+      appDialog?.onCancel?.();
+      setAppDialog(null);
+    },
+    'app-dialog'
+  );
+
   const triggerAlert = useCallback((title: string, message: string) => {
     toast.error(title, { description: message });
   }, []);
 
   const triggerConfirm = useCallback((title: string, message: string, onConfirmCallback: () => void) => {
-    window.history.pushState({ ...window.history.state, dialogOpen: true }, '', window.location.href);
     setAppDialog({
       isOpen: true,
       type: 'confirm',
       title,
       message,
       onConfirm: () => {
-        if (window.history.state?.dialogOpen) {
-          window.history.replaceState({ ...window.history.state, dialogOpen: false }, '', window.location.href);
-        }
         onConfirmCallback();
         setAppDialog(null);
       },
       onCancel: () => {
-        if (window.history.state?.dialogOpen) window.history.back();
         setAppDialog(null);
       }
     });
@@ -1548,10 +1626,18 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
       themeSwitchTimerRef.current = null;
     }
 
+    const clearTransitionState = () => {
+      root.classList.remove('theme-switching');
+      root.removeAttribute('data-theme-transition');
+      root.style.removeProperty('--theme-clip-x');
+      root.style.removeProperty('--theme-clip-y');
+      root.style.removeProperty('--theme-clip-r');
+    };
+
     const systemReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     const startViewTransition = (document as any).startViewTransition?.bind(document);
 
-    if (typeof startViewTransition === 'function' && !reducedMotion && !systemReduced) {
+    if (typeof startViewTransition === 'function' && !reducedMotionRef.current && !systemReduced) {
       const cx = origin ? Math.round(origin.x) : Math.round(window.innerWidth / 2);
       const cy = origin ? Math.round(origin.y) : Math.round(window.innerHeight / 2);
       const maxRadius = Math.ceil(
@@ -1559,16 +1645,16 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
           Math.max(cx, window.innerWidth - cx),
           Math.max(cy, window.innerHeight - cy)
         )
-      ) + 32;
+      ) + 4;
 
       root.style.setProperty('--theme-clip-x', `${cx}px`);
       root.style.setProperty('--theme-clip-y', `${cy}px`);
       root.style.setProperty('--theme-clip-r', `${maxRadius}px`);
       root.setAttribute('data-theme-transition', nextIsDark ? 'expand' : 'collapse');
+      root.classList.add('theme-switching');
 
       try {
         const vt = startViewTransition(() => {
-          root.classList.add('theme-switching');
           flushSync(() => {
             root.classList.toggle('dark', nextIsDark);
             syncIconRootCssVariables();
@@ -1581,11 +1667,20 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
 
         activeViewTransitionRef.current = vt;
 
+        // Safety watchdog in case a WebView stalls vt.finished resolution
+        themeSwitchTimerRef.current = window.setTimeout(() => {
+          if (activeViewTransitionRef.current === vt) {
+            activeViewTransitionRef.current = null;
+            clearTransitionState();
+          }
+          themeSwitchTimerRef.current = null;
+        }, 860);
+
         vt.ready
           .then(() => {
             if (activeViewTransitionRef.current !== vt) return;
             if (nextIsDark) {
-              // Expand outward from click point: new dark mode grows to cover entire screen
+              // Symmetric matched circular expansion (linear initial velocity out of icon, smooth deceleration)
               root.animate(
                 {
                   clipPath: [
@@ -1595,13 +1690,13 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
                 },
                 {
                   duration: 480,
-                  easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                  easing: 'cubic-bezier(0.38, 0.38, 0.30, 1)',
                   fill: 'both',
                   pseudoElement: '::view-transition-new(root)',
                 }
               );
             } else {
-              // Collapse inward into click point: old dark mode shrinks into point zero revealing light mode underneath
+              // Exact time-reversed mirror curve shrinking cleanly back into the toggle origin
               root.animate(
                 {
                   clipPath: [
@@ -1611,31 +1706,33 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
                 },
                 {
                   duration: 480,
-                  easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                  easing: 'cubic-bezier(0.70, 0, 0.62, 0.62)',
                   fill: 'both',
                   pseudoElement: '::view-transition-old(root)',
                 }
               );
             }
           })
-          .catch(() => {});
+          .catch(() => {
+            if (activeViewTransitionRef.current === vt) {
+              activeViewTransitionRef.current = null;
+              clearTransitionState();
+            }
+          });
 
         vt.finished.finally(() => {
           if (activeViewTransitionRef.current === vt) {
             activeViewTransitionRef.current = null;
-            root.classList.remove('theme-switching');
-            root.removeAttribute('data-theme-transition');
-            root.style.removeProperty('--theme-clip-x');
-            root.style.removeProperty('--theme-clip-y');
-            root.style.removeProperty('--theme-clip-r');
+            clearTransitionState();
+          }
+          if (themeSwitchTimerRef.current !== null) {
+            window.clearTimeout(themeSwitchTimerRef.current);
+            themeSwitchTimerRef.current = null;
           }
         });
         return;
       } catch {
-        root.removeAttribute('data-theme-transition');
-        root.style.removeProperty('--theme-clip-x');
-        root.style.removeProperty('--theme-clip-y');
-        root.style.removeProperty('--theme-clip-r');
+        clearTransitionState();
       }
     }
 
@@ -1956,11 +2053,7 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
                 <p className={lang === 'bn' ? 'text-xs font-medium text-slate-500 dark:text-slate-400' : 'micro-mono-label text-slate-500 dark:text-slate-400'}>
                   {lang === 'bn' ? 'আন্তর্জাতিক ফ্রিল্যান্সার ও এসএমইদের জন্য' : 'FOR FREELANCERS & GLOBAL SMES'}
                 </p>
-                <h1 className="text-3xl sm:text-4xl lg:text-[44px] font-display font-light tracking-[-0.03em] text-slate-950 dark:text-white leading-[1.08] max-w-lg">
-                  {lang === 'bn'
-                    ? 'পরিচ্ছন্ন, সহজ ও নির্ভুল ব্যবসার খতিয়ান।'
-                    : 'Quiet precision for every credit, client, and settlement.'}
-                </h1>
+                <LoginHeroSpeech lang={lang} reducedMotion={reducedMotion} />
                 <p className="hidden md:block text-sm sm:text-[15px] text-slate-600 dark:text-slate-400 font-light leading-relaxed max-w-md">
                   {t.ledgerForTablet}
                 </p>
@@ -2430,105 +2523,109 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
   />
  )}
 
- {currentTab === 'customers' && (
- <CustomerManager 
- customers={customers}
- transactions={customerTransactions}
- allTransactions={allCustomerTransactions}
- createCustomer={createCustomer}
- addTransaction={addTransaction}
- editTransaction={editTransaction}
- deleteTransaction={deleteTransaction}
- updateCustomerDetails={updateCustomerDetails}
- deleteCustomer={deleteCustomer}
- selectedCustomerId={selectedCustomerIdForDetail}
- setSelectedCustomerId={handleSelectCustomerId} hasMoreTxs={hasMoreCustomerTxs} loadMoreTransactions={loadMoreCustomerTransactions} customerTxLimit={customerTxLimit} resetCustomerTxLimit={resetCustomerTxLimit}
- activeCustomerTxCount={activeCustomerTxCount}
- lang={lang}
- triggerConfirm={triggerConfirm}
- swipeGesturesEnabled={swipeGesturesEnabled}
- highlightedTxId={highlightedTxId}
- setHighlightedTxId={setHighlightedTxId}
- archivedStatements={archivedStatements}
- archiveCustomerExcessStatements={archiveCustomerExcessStatements}
- exportArchivedStatements={exportArchivedStatements}
- />
+ {currentTab !== 'home' && currentTab !== 'daily_transactions' && (
+   <>
+     {currentTab === 'customers' && (
+     <CustomerManager 
+     customers={customers}
+     transactions={customerTransactions}
+     allTransactions={allCustomerTransactions}
+     createCustomer={createCustomer}
+     addTransaction={addTransaction}
+     editTransaction={editTransaction}
+     deleteTransaction={deleteTransaction}
+     updateCustomerDetails={updateCustomerDetails}
+     deleteCustomer={deleteCustomer}
+     selectedCustomerId={selectedCustomerIdForDetail}
+     setSelectedCustomerId={handleSelectCustomerId} hasMoreTxs={hasMoreCustomerTxs} loadMoreTransactions={loadMoreCustomerTransactions} customerTxLimit={customerTxLimit} resetCustomerTxLimit={resetCustomerTxLimit}
+     activeCustomerTxCount={activeCustomerTxCount}
+     lang={lang}
+     triggerConfirm={triggerConfirm}
+     swipeGesturesEnabled={swipeGesturesEnabled}
+     highlightedTxId={highlightedTxId}
+     setHighlightedTxId={setHighlightedTxId}
+     archivedStatements={archivedStatements}
+     archiveCustomerExcessStatements={archiveCustomerExcessStatements}
+     exportArchivedStatements={exportArchivedStatements}
+     />
+     )}
+
+     {currentTab === 'reminders' && (
+     <RemindersManager 
+     reminders={reminders}
+     customers={customers}
+     goals={goals}
+     addReminder={addReminder}
+     toggleReminder={toggleReminder}
+     deleteReminder={deleteReminder}
+     dailyReminderTime={settings?.dailyReminderTime || '09:00'}
+    updateSettings={updateSettings}
+     lang={lang}
+     />
+     )}
+
+     {currentTab === 'goals' && (
+      <GoalsManager 
+      goals={goals}
+      goalsSynced={goalsSynced}
+      customers={customers}
+      createGoal={createGoal}
+      addGoalContribution={addGoalContribution}
+      deleteGoal={deleteGoal}
+      updateGoalStatus={updateGoalStatus}
+      updateGoalTitle={updateGoalTitle}
+      updateGoalNotes={updateGoalNotes}
+      editGoalContribution={editGoalContribution}
+      deleteGoalContribution={deleteGoalContribution}
+      reminders={reminders}
+      addReminder={addReminder}
+      deleteReminder={deleteReminder}
+      lang={lang}
+      />
+      )}
+
+      {currentTab === 'settings' && (
+      <SettingsManager 
+              theme={theme}
+              settings={settings}
+              updateTheme={handleThemeChange}
+              customers={customers}
+              exportBackup={exportBackup}
+              rebuildMonthlySummaries={rebuildMonthlySummaries}
+              onSignOut={handleSignOut}
+              lang={lang}
+              onLangChange={handleLangChange}
+              deferredPrompt={deferredPrompt}
+              onInstallComplete={handleInstallComplete}
+              trashCustomers={trashCustomers}
+              restoreCustomer={restoreCustomer}
+              permanentlyDeleteCustomer={permanentlyDeleteCustomer}
+              emptyTrash={emptyTrash}
+              swipeGesturesEnabled={swipeGesturesEnabled}
+              onSwipeGesturesToggle={handleSwipeGesturesToggle}
+              showDashboardReminders={showDashboardReminders}
+              onToggleDashboardReminders={handleToggleDashboardReminders}
+              importLedgerData={importLedgerData}
+              userId={user?.uid}
+              userEmail={user?.email || 'CLYDE Member'}
+              userName={resolvedUserName}
+              onUpdateDisplayName={handleUpdateDisplayName}
+              userPhotoURL={user?.photoURL || user?.providerData?.find((p) => p?.photoURL)?.photoURL || null}
+              archivedStatements={archivedStatements}
+              updateStatementAutoMerge={updateStatementAutoMerge}
+              onUpdateStatementAutoMerge={updateStatementAutoMerge}
+              exportArchivedStatements={exportArchivedStatements}
+              onExportArchivedStatements={exportArchivedStatements}
+              onLockBiometricSession={handleLockBiometricSession}
+              showTagChart={showTagChart}
+              onToggleTagChart={handleToggleTagChart}
+              tagConfig={tagConfig}
+              saveTagConfig={saveTagConfig}
+              onOpenPaymentStash={openPaymentDetails}
+            />
+      )}
+   </>
  )}
-
- {currentTab === 'reminders' && (
- <RemindersManager 
- reminders={reminders}
- customers={customers}
- goals={goals}
- addReminder={addReminder}
- toggleReminder={toggleReminder}
- deleteReminder={deleteReminder}
- dailyReminderTime={settings?.dailyReminderTime || '09:00'}
-updateSettings={updateSettings}
- lang={lang}
- />
- )}
-
- {currentTab === 'goals' && (
-  <GoalsManager 
-  goals={goals}
-  goalsSynced={goalsSynced}
-  customers={customers}
-  createGoal={createGoal}
-  addGoalContribution={addGoalContribution}
-  deleteGoal={deleteGoal}
-  updateGoalStatus={updateGoalStatus}
-  updateGoalTitle={updateGoalTitle}
-  updateGoalNotes={updateGoalNotes}
-  editGoalContribution={editGoalContribution}
-  deleteGoalContribution={deleteGoalContribution}
-  reminders={reminders}
-  addReminder={addReminder}
-  deleteReminder={deleteReminder}
-  lang={lang}
-  />
-  )}
-
-  {currentTab === 'settings' && (
-  <SettingsManager 
-          theme={theme}
-          settings={settings}
-          updateTheme={handleThemeChange}
-          customers={customers}
-          exportBackup={exportBackup}
-          rebuildMonthlySummaries={rebuildMonthlySummaries}
-          onSignOut={handleSignOut}
-          lang={lang}
-          onLangChange={handleLangChange}
-          deferredPrompt={deferredPrompt}
-          onInstallComplete={handleInstallComplete}
-          trashCustomers={trashCustomers}
-          restoreCustomer={restoreCustomer}
-          permanentlyDeleteCustomer={permanentlyDeleteCustomer}
-          emptyTrash={emptyTrash}
-          swipeGesturesEnabled={swipeGesturesEnabled}
-          onSwipeGesturesToggle={handleSwipeGesturesToggle}
-          showDashboardReminders={showDashboardReminders}
-          onToggleDashboardReminders={handleToggleDashboardReminders}
-          importLedgerData={importLedgerData}
-          userId={user?.uid}
-          userEmail={user?.email || 'CLYDE Member'}
-          userName={resolvedUserName}
-          onUpdateDisplayName={handleUpdateDisplayName}
-          userPhotoURL={user?.photoURL || user?.providerData?.find((p) => p?.photoURL)?.photoURL || null}
-          archivedStatements={archivedStatements}
-          updateStatementAutoMerge={updateStatementAutoMerge}
-          onUpdateStatementAutoMerge={updateStatementAutoMerge}
-          exportArchivedStatements={exportArchivedStatements}
-          onExportArchivedStatements={exportArchivedStatements}
-          onLockBiometricSession={handleLockBiometricSession}
-          showTagChart={showTagChart}
-          onToggleTagChart={handleToggleTagChart}
-          tagConfig={tagConfig}
-          saveTagConfig={saveTagConfig}
-          onOpenPaymentStash={openPaymentDetails}
-        />
-  )}
 
       {currentTab === 'daily_transactions' && (
         <div className="space-y-6 no-select animate-reveal pb-24">
@@ -2687,7 +2784,7 @@ updateSettings={updateSettings}
     reducedMotion={reducedMotion}
   />
 
-  {/* RENDER MASTER QUICK_ADD FORM MODAL */}
+  {/* RENDER MASTER QUICK_ADD FORM MODAL (kept prepared for zero first-open delay) */}
   <QuickEntryModal 
     isOpen={isQuickEntryOpen}
     onClose={closeQuickEntry}
@@ -2702,14 +2799,14 @@ updateSettings={updateSettings}
     setHighlightedTxId={setHighlightedTxId}
   />
 
-  {/* CUSTOM ACCENT COLOR PICKER MODAL */}
+  {/* CUSTOM ACCENT COLOR PICKER MODAL (kept prepared for instant open) */}
   <AccentColorPickerModal
     isOpen={isAccentModalOpen}
     onClose={closeAccentModal}
     lang={lang}
   />
 
-  {/* DASHBOARD MANAGE TAGS MODAL */}
+  {/* DASHBOARD MANAGE TAGS MODAL (kept prepared for instant open) */}
   <ManageTagsModal
     isOpen={isManageTagsOpen}
     onClose={() => setIsManageTagsOpen(false)}
@@ -2718,19 +2815,17 @@ updateSettings={updateSettings}
     onSaveTagConfig={saveTagConfig}
   />
 
-  {/* OWNER PAYMENT DETAILS MODAL */}
-  {isPaymentStashOpen && (
-    <PaymentStashModal
-      isOpen={isPaymentStashOpen}
-      onClose={closePaymentDetails}
-      ownerUid={user.uid}
-      ownerName={resolvedUserName || user.email?.split('@')[0] || 'CLYDE Owner'}
-      ownerPhotoUrl={user?.photoURL || user?.providerData?.find((p) => p?.photoURL)?.photoURL || null}
-      lang={lang}
-      onOpenScanner={openQrScanner}
-      onOpenTarget={(target) => openPaymentViewer(target, false)}
-    />
-  )}
+  {/* OWNER PAYMENT DETAILS MODAL (kept prepared so QR matrix & profile are hot on Settings) */}
+  <PaymentStashModal
+    isOpen={isPaymentStashOpen}
+    onClose={closePaymentDetails}
+    ownerUid={user.uid}
+    ownerName={resolvedUserName || user.email?.split('@')[0] || 'CLYDE Owner'}
+    ownerPhotoUrl={user?.photoURL || user?.providerData?.find((p) => p?.photoURL)?.photoURL || null}
+    lang={lang}
+    onOpenScanner={openQrScanner}
+    onOpenTarget={(target) => openPaymentViewer(target)}
+  />
 
   {/* QR SCANNER MODAL */}
   <QrScannerModal
@@ -2738,9 +2833,10 @@ updateSettings={updateSettings}
     onClose={closeQrScanner}
     lang={lang}
     onScanned={(target) => {
-      isQrScannerOpenRef.current = false;
       setIsQrScannerOpen(false);
-      openPaymentViewer(target, true);
+      window.setTimeout(() => {
+        openPaymentViewer(target);
+      }, 30);
     }}
   />
 
@@ -2752,14 +2848,10 @@ updateSettings={updateSettings}
     lang={lang}
     onClose={closePaymentViewer}
     onScanAnother={() => {
-      viewedStashTargetRef.current = null;
       setViewedStashTarget(null);
-      if (window.history.state?.modal === 'paymentViewer') {
-        window.history.replaceState({ ...window.history.state, modal: 'qrScanner' }, '', window.location.href);
-        setIsQrScannerOpen(true);
-      } else {
+      window.setTimeout(() => {
         openQrScanner();
-      }
+      }, 30);
     }}
   />
 

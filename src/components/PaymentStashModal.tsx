@@ -48,6 +48,7 @@ import {
 import { cleanBangladeshiPhone  } from '../lib/phoneUtils';
 import { optimizeTagLogoImage  } from '../lib/tagSystem';
 import { Language  } from '../lib/translations';
+import { useBackLayer } from '../lib/backNavigation';
 import ContactNumberPickerModal from './ContactNumberPickerModal';
 import ModalPortal, { useModalScrollLock } from './ModalPortal';
 import { NativeBankPicker  } from './NativePickers';
@@ -441,7 +442,7 @@ export default function PaymentStashModal({
   }, [profile, ownerUid, cloudRuleNotice]);
 
   const qrMatrix = useMemo(() => {
-    if (!isOpen || !qrUrl) return null;
+    if (!qrUrl) return null;
     try {
       const qr = QRCode.create(qrUrl, { errorCorrectionLevel: 'Q' });
       const size = qr.modules.size;
@@ -470,7 +471,7 @@ export default function PaymentStashModal({
     } catch {
       return null;
     }
-  }, [isOpen, qrUrl]);
+  }, [qrUrl]);
 
   const persistProfile = async (next: PaymentStashProfile) => {
     const normalized: PaymentStashProfile = {
@@ -635,6 +636,15 @@ export default function PaymentStashModal({
     }
     setShowBankForm(false);
   };
+
+  useBackLayer(isOpen, () => {
+    triggerHaptic('tick');
+    onClose();
+  }, 'payment-stash');
+  useBackLayer(Boolean(isOpen && showMfsForm), resetMfsForm, 'payment-mfs-form');
+  useBackLayer(Boolean(isOpen && showBankForm), resetBankForm, 'payment-bank-form');
+  useBackLayer(Boolean(isOpen && showEnterQrIdModal), () => setShowEnterQrIdModal(false), 'payment-qr-id');
+  useBackLayer(Boolean(isOpen && pendingDelete), () => setPendingDelete(null), 'payment-delete');
 
   const openEditBank = (entry: BankAccountEntry) => {
     triggerHaptic('tick');

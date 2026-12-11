@@ -23,6 +23,8 @@ import {
   getOwnerQrId,
 } from '../lib/paymentStash';
 import { Language  } from '../lib/translations';
+import { openExternalLink } from '../lib/externalLinks';
+import { useBackLayer } from '../lib/backNavigation';
 import { ClydeWordmark  } from './ClydeLogo';
 import { SolarIcon  } from './SolarIcon';
 import ModalPortal, { useModalScrollLock } from './ModalPortal';
@@ -409,7 +411,7 @@ export function StandalonePaymentStashPage({
 
   const handleOpenInstalledApp = () => {
     triggerHaptic('single');
-    window.open(window.location.href, '_blank', 'noopener');
+    openExternalLink(window.location.href);
   };
 
   return (
@@ -516,6 +518,10 @@ export function PaymentStashViewerModal({
   onScanAnother,
 }: PaymentStashViewerModalProps) {
   useModalScrollLock(isOpen);
+  useBackLayer(isOpen, () => {
+    triggerHaptic('tick');
+    onClose();
+  }, 'payment-viewer');
 
   const [profile, setProfile] = useState<PaymentStashProfile | null>(inlineFallback);
   const [loading, setLoading] = useState<boolean>(true);

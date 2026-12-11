@@ -61,6 +61,9 @@ import { motion, AnimatePresence, useAnimation  } from 'motion/react';
 import { getPhoneticKey, matchesPhonetic, isPhoneticSearchEnabled  } from '../lib/phonetics';
 import { translations, formatNumber, formatIndianNumberString, Language  } from '../lib/translations';
 import { triggerHaptic  } from '../lib/haptics';
+import { playSound } from '../lib/sounds';
+import { useBackLayer } from '../lib/backNavigation';
+import { openExternalLink } from '../lib/externalLinks';
 import { showNotification  } from '../lib/notifications';
 import ContactNumberPickerModal from './ContactNumberPickerModal';
 import { cleanBangladeshiPhone  } from '../lib/phoneUtils';
@@ -369,6 +372,7 @@ const SwipeableCustomerItem = React.memo(({
 
 			if (Math.abs(diffX) >= thresholdX && !hasVibratedRef.current) {
 				triggerHaptic('punchy');
+				playSound('swipe');
 				hasVibratedRef.current = true;
 			} else if (Math.abs(diffX) < thresholdX && hasVibratedRef.current) {
 				hasVibratedRef.current = false;
@@ -410,7 +414,7 @@ const SwipeableCustomerItem = React.memo(({
 	};
 
 	return (
-		<div ref={cardRef} className="relative overflow-hidden rounded-[24px] w-full">
+		<div ref={cardRef} className="surface-card-shell relative overflow-hidden rounded-[24px] w-full">
 			<div
 				ref={rightBgRef}
 				aria-hidden="true"
@@ -418,7 +422,7 @@ const SwipeableCustomerItem = React.memo(({
 				className="pointer-events-none absolute inset-[2px] z-0 bg-[#048848] flex items-center justify-start pl-6 text-white rounded-[22px] font-medium text-xs gap-2"
 			>
 				<WhatsAppIcon />
-				<span className="font-medium text-xs">{lang === 'bn' ? 'হোয়াটসঅ্যাপ' : 'WhatsApp'}</span>
+				<span className="font-medium text-xs">{lang === 'bn' ? 'হোয়াটসঅ্যাপ' : 'WhatsApp'}</span>
 			</div>
 			<div
 				ref={leftBgRef}
@@ -536,7 +540,7 @@ const CustomerCardGridItem = React.memo(({
           }`}
         >
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0 pr-2">
+            <div className="flex items-center gap-3 min-w-0 pr-1">
               {c.photoUrl && !imgError ? (
                 <div className="w-10 h-10 p-[1.5px] rounded-full contact-avatar-ring shrink-0 box-border overflow-hidden">
                   <img
@@ -578,18 +582,18 @@ const CustomerCardGridItem = React.memo(({
                     triggerHaptic('single');
                     onOpenPinModal(c);
                   }}
-                  className="text-sm sm:text-base font-normal text-slate-950 dark:text-white truncate flex items-center gap-1.5 cursor-pointer group-hover:opacity-80 transition-opacity"
+                  className="text-sm sm:text-base font-normal text-slate-950 dark:text-white leading-snug py-[0.5px] truncate flex items-center gap-1.5 cursor-pointer group-hover:opacity-80 transition-opacity"
                 >
                   <span className="truncate">{c.name}</span>
                   {isPinned && (
                     <SolarIcon icon={PinIcon} className="w-3.5 h-3.5 text-amber-500 rotate-45 shrink-0" />
                   )}
                 </div>
-                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1 truncate font-mono">
+                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1 min-w-0 font-mono">
                   {c.accountType === 'credit_card' ? (
                     <>
                       <SolarIcon icon={CalendarIcon} className="w-3 h-3 shrink-0 opacity-70" />
-                      <span className="truncate">
+                      <span className="truncate leading-normal py-[1px]">
                         {lang === 'bn'
                           ? `বিলিং: প্রতি মাসের ${formatNumber(c.billingDay || 15, 'bn')} তারিখ`
                           : `Billing Day: ${c.billingDay || 15}`}
@@ -598,7 +602,7 @@ const CustomerCardGridItem = React.memo(({
                   ) : (
                     <>
                       <SolarIcon icon={PhoneRoundedIcon} className="w-3 h-3 shrink-0 opacity-70" />
-                      <span data-english-field={c.phone ? 'true' : undefined} className="truncate">{c.phone ? cleanedPhone : (lang === 'bn' ? '(ফোন নম্বর নেই)' : '(No phone)')}</span>
+                      <span data-english-field={c.phone ? 'true' : undefined} className="truncate leading-normal py-[1px]">{c.phone ? cleanedPhone : (lang === 'bn' ? '(ফোন নম্বর নেই)' : '(No phone)')}</span>
                     </>
                   )}
                 </div>
@@ -641,14 +645,14 @@ const CustomerCardGridItem = React.memo(({
               }`}>
                 {c.accountType === 'credit_card' ? (
                   isDue ? (
-                    lang === 'bn' ? 'কার্ড বিল বকেয়া' : 'Card Bill Due'
+                    lang === 'bn' ? 'কার্ড বিল বকেয়া' : 'Card Bill Due'
                   ) : isOverpaid ? (
                     lang === 'bn' ? 'অতিরিক্ত জমা' : 'Extra Credit'
                   ) : (
                     lang === 'bn' ? 'বিল পরিশোধিত' : 'Bill Settled'
                   )
                 ) : isDue ? (
-                  lang === 'bn' ? 'বকেয়া ব্যালেন্স' : 'Due Balance'
+                  lang === 'bn' ? 'বকেয়া ব্যালেন্স' : 'Due Balance'
                 ) : isOverpaid ? (
                   lang === 'bn' ? 'অগ্রিম ক্রেডিট' : 'Advance Credit'
                 ) : (
@@ -666,30 +670,32 @@ const CustomerCardGridItem = React.memo(({
             <div className="flex items-center gap-1.5">
               {c.phone && (
                 <>
-                  <a
-                    href={`https://wa.me/${waNumber}`}
-                    target="_blank"
-                    rel="noreferrer"
+                  <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       triggerHaptic('single');
+                      openExternalLink(`https://wa.me/${waNumber}`, e);
                     }}
-                    className="w-7 h-7 rounded-full bg-emerald-500/12 hover:bg-emerald-500/22 text-emerald-600 dark:text-emerald-400 transition-colors active:scale-95 flex items-center justify-center"
+                    className="w-7 h-7 rounded-full bg-emerald-500/12 hover:bg-emerald-500/22 text-emerald-600 dark:text-emerald-400 transition-colors active:scale-95 flex items-center justify-center cursor-pointer"
                     title="WhatsApp"
+                    aria-label="WhatsApp"
                   >
                     <SolarIcon icon={ChatRoundLineIcon} className="w-3.5 h-3.5" />
-                  </a>
-                  <a
-                    href={`tel:${c.phone}`}
+                  </button>
+                  <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       triggerHaptic('single');
+                      openExternalLink(`tel:${c.phone}`, e);
                     }}
-                    className="w-7 h-7 rounded-full bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] text-slate-700 dark:text-slate-300 transition-colors active:scale-95 flex items-center justify-center"
+                    className="w-7 h-7 rounded-full bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] text-slate-700 dark:text-slate-300 transition-colors active:scale-95 flex items-center justify-center cursor-pointer"
                     title={lang === 'bn' ? 'কল করুন' : 'Call'}
+                    aria-label={lang === 'bn' ? 'কল করুন' : 'Call'}
                   >
                     <SolarIcon icon={PhoneRoundedIcon} className="w-3.5 h-3.5" />
-                  </a>
+                  </button>
                 </>
               )}
               <button
@@ -797,6 +803,24 @@ const CustomerManager = React.memo(function CustomerManager({
  const [manualKeepCountInput, setManualKeepCountInput] = useState('15');
  const [isManualArchiving, setIsManualArchiving] = useState(false);
  const [listBatchExpanded, setListBatchExpanded] = useState(false);
+ const customerGridRef = React.useRef<HTMLDivElement>(null);
+ const [isTwoColGrid, setIsTwoColGrid] = useState<boolean>(() =>
+   typeof window !== 'undefined' ? window.innerWidth >= 640 : false
+ );
+ const [measuredRowHeight, setMeasuredRowHeight] = useState<number>(138);
+ const [windowRowRange, setWindowRowRange] = useState<{ startRow: number; endRow: number }>({
+   startRow: 0,
+   endRow: 18,
+ });
+
+ React.useEffect(() => {
+   if (typeof window === 'undefined' || !window.matchMedia) return;
+   const mql = window.matchMedia('(min-width: 640px)');
+   const syncCols = () => setIsTwoColGrid(mql.matches);
+   syncCols();
+   mql.addEventListener('change', syncCols);
+   return () => mql.removeEventListener('change', syncCols);
+ }, []);
 
  React.useEffect(() => {
    if (listBatchExpanded || selectedCustomerId) return;
@@ -813,15 +837,21 @@ const CustomerManager = React.memo(function CustomerManager({
    };
  }, [listBatchExpanded, selectedCustomerId]);
 
+ const resetCustomerTxLimitRef = React.useRef(resetCustomerTxLimit);
+ resetCustomerTxLimitRef.current = resetCustomerTxLimit;
+
  React.useEffect(() => {
    setShowExtraBalanceCards(false);
    setShowMonthlyCycle(false);
    setIsManageStatementsOpen(false);
    setIsCcPdfChoiceOpen(false);
+   setIsEditingCustomer(false);
+   setOpenActionType(null);
    setCardCycleTab('unbilled');
    setActionTargetCycle('unbilled');
    setLedgerTagFilter(null);
    setDetailAvatarError(false);
+   resetCustomerTxLimitRef.current();
  }, [selectedCustomerId]);
 
  const [pendingPhotoCrop, setPendingPhotoCrop] = useState<{ file: File; target: 'new' | 'edit' } | null>(null);
@@ -1127,7 +1157,6 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [editTxDateStr, setEditTxDateStr] = useState<string>(() => getTodayDateStr());
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
   const [deletingCustomer, setDeletingCustomer] = useState<Customer | null>(null);
-  const [ledgerLimit, setLedgerLimit] = useState(5);
 
   const [auditLogTx, setAuditLogTx] = useState<Transaction | null>(null);
   const [snapshotTx, setSnapshotTx] = useState<Transaction | null>(null);
@@ -1148,7 +1177,6 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [hasShownDuplicateWarning, setHasShownDuplicateWarning] = useState(false);
 
   React.useEffect(() => {
-    setLedgerLimit(5);
     setDuplicateTxWarning(null);
     setHasShownDuplicateWarning(false);
   }, [selectedCustomerId]);
@@ -1264,79 +1292,54 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
     isManualArchiving
   ]);
 
-   // Handle history for modals (mobile back gesture)
-  React.useEffect(() => {
-    const handlePopState = (e: PopStateEvent) => {
-      // Ignore popstate events restoring into another modal, quickEntry, or active photo cropper
-      if (e.state?.modal === 'accentPalette' || e.state?.quickEntry || e.state?.dialogOpen || e.state?.photoCropper) {
-        return;
-      }
-      // Close edit mode first (one back press = exit edit)
-      if (isEditingCustomer && e.state?.modal !== 'editingCustomer') {
-        // Capture scroll position before React re-render to prevent unwanted scroll
-        const savedScrollY = window.scrollY;
-        setIsEditingCustomer(false);
-        // Restore scroll position after the DOM settles from the state change
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            window.scrollTo({ top: savedScrollY, behavior: 'instant' });
-          });
-        });
-        return;
-      }
-      if (isCcPdfChoiceOpen && e.state?.modal !== 'ccPdfChoice') {
-        setIsCcPdfChoiceOpen(false);
-        return;
-      }
-      if (isManageStatementsOpen && e.state?.modal !== 'manageStatements') {
-        setIsManageStatementsOpen(false);
-        return;
-      }
-      if (auditLogTx && e.state?.modal !== 'auditLog') {
-        setAuditLogTx(null);
-        return;
-      }
-      if (snapshotTx && e.state?.modal !== 'txSnapshot') {
-        setSnapshotTx(null);
-        return;
-      }
-      if (receiptResult && e.state?.modal !== 'receiptPreview') {
-        setReceiptResult((prev) => {
-          if (prev?.kind === 'pdf') {
-            prev.previewPages.forEach((u) => {
-              if (u.startsWith('blob:')) {
-                try { URL.revokeObjectURL(u); } catch {}
-              }
-            });
-          } else if (prev?.dataUrl?.startsWith('blob:')) {
-            try { URL.revokeObjectURL(prev.dataUrl); } catch {}
-          }
-          return null;
-        });
-        return;
-      }
-      if (editingTx && e.state?.modal !== 'editTx') {
-        setEditingTx(null);
-      }
-      if (deletingTx && e.state?.modal !== 'deleteTx') {
-        setDeletingTx(null);
-      }
-      if (deletingCustomer && e.state?.modal !== 'deleteCustomer') {
-        setDeletingCustomer(null);
-      }
-      if (duplicateTxWarning) {
-        setDuplicateTxWarning(null);
-      }
-      if (pinActionCustomer && e.state?.modal !== 'pinActionCustomer') {
-        setPinActionCustomer(null);
-      }
-      if (phoneWarningCustomer && e.state?.modal !== 'phoneWarningCustomer') {
-        setPhoneWarningCustomer(null);
-      }
-    };
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, [isEditingCustomer, isCcPdfChoiceOpen, isManageStatementsOpen, auditLogTx, snapshotTx, editingTx, deletingTx, deletingCustomer, duplicateTxWarning, pinActionCustomer, phoneWarningCustomer, receiptResult]);
+  const closeEditCustomerWithScrollPreserve = React.useCallback(() => {
+    const savedScrollY = window.scrollY;
+    setIsEditingCustomer(false);
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: savedScrollY, behavior: 'instant' });
+      });
+    });
+  }, []);
+
+  const revokeReceiptBlobUrls = React.useCallback((prev: ReceiptImageResult | CreditCardStatementPdfResult | null) => {
+    if (!prev) return;
+    if (prev.kind === 'pdf') {
+      prev.previewPages.forEach((u) => {
+        if (u.startsWith('blob:')) {
+          try { URL.revokeObjectURL(u); } catch {}
+        }
+      });
+    } else if (prev.dataUrl?.startsWith('blob:')) {
+      try { URL.revokeObjectURL(prev.dataUrl); } catch {}
+    }
+  }, []);
+
+  // Register every sub-panel and modal strictly on the LIFO back-navigation stack
+  useBackLayer(isSortOpen, () => setIsSortOpen(false), 'cm-sort');
+  useBackLayer(Boolean(showAddForm && !selectedCustomerId), () => setShowAddForm(false), 'cm-add-customer');
+  useBackLayer(Boolean(selectedCustomerId && isEditingCustomer), closeEditCustomerWithScrollPreserve, 'cm-edit-customer');
+  useBackLayer(Boolean(selectedCustomerId && openActionType), () => setOpenActionType(null), 'cm-inline-tx');
+  useBackLayer(Boolean(isManageStatementsOpen && !isManualArchiving), () => setIsManageStatementsOpen(false), 'cm-manage-statements');
+  useBackLayer(Boolean(isCcPdfChoiceOpen && !isGeneratingReceipt), () => setIsCcPdfChoiceOpen(false), 'cm-cc-pdf-choice');
+  useBackLayer(Boolean(receiptResult), () => {
+    setReceiptResult((prev) => {
+      revokeReceiptBlobUrls(prev);
+      return null;
+    });
+  }, 'cm-receipt-preview');
+  useBackLayer(Boolean(snapshotTx), () => setSnapshotTx(null), 'cm-tx-snapshot');
+  useBackLayer(Boolean(auditLogTx), () => setAuditLogTx(null), 'cm-audit-log');
+  useBackLayer(Boolean(editingTx), () => {
+    setEditingTx(null);
+    setEditTxTag(null);
+    setEditTxCustomIcon(null);
+  }, 'cm-edit-tx');
+  useBackLayer(Boolean(deletingTx), () => setDeletingTx(null), 'cm-delete-tx');
+  useBackLayer(Boolean(deletingCustomer), () => setDeletingCustomer(null), 'cm-delete-customer');
+  useBackLayer(Boolean(pinActionCustomer), () => setPinActionCustomer(null), 'cm-pin-customer');
+  useBackLayer(Boolean(phoneWarningCustomer), () => setPhoneWarningCustomer(null), 'cm-phone-warning');
+  useBackLayer(Boolean(duplicateTxWarning), () => setDuplicateTxWarning(null), 'cm-duplicate-warning');
 
   const [recentlyEditedTxId, setRecentlyEditedTxId] = useState<string | null>(null);
 
@@ -1437,24 +1440,18 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
    setEditTxTag(tx.tag || null);
    setEditTxCustomIcon(tx.customIcon || null);
    setEditTxDateStr(formatLocalYyyyMmDd(parseFirestoreDate(tx.date)));
-   window.history.pushState({ ...window.history.state, modal: 'editTx' }, '');
  };
 
  const openDeleteTxModal = (tx: Transaction) => {
    setDeletingTx(tx);
-   window.history.pushState({ ...window.history.state, modal: 'deleteTx' }, '');
  };
 
  const openSnapshotModal = (tx: Transaction) => {
    setSnapshotTx(tx);
-   window.history.pushState({ ...window.history.state, modal: 'txSnapshot' }, '');
  };
 
  const closeSnapshotModal = () => {
    setSnapshotTx(null);
-   if (window.history.state?.modal === 'txSnapshot') {
-     window.history.back();
-   }
  };
 
  const closeTxModals = () => {
@@ -1462,55 +1459,29 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
     setDeletingTx(null);
     setEditTxTag(null);
     setEditTxCustomIcon(null);
-    if (window.history.state?.modal === 'editTx' || window.history.state?.modal === 'deleteTx') {
-      window.history.back(); // This triggers popstate, which sets states to null
-    }
   };
 
   const closePinActionModal = () => {
     setPinActionCustomer(null);
-    if (window.history.state?.modal === 'pinActionCustomer') {
-      window.history.back();
-    }
   };
 
   const closeDeleteCustomerModal = () => {
     setDeletingCustomer(null);
-    if (window.history.state?.modal === 'deleteCustomer') {
-      window.history.back();
-    }
   };
 
   const closePhoneWarningModal = () => {
     setPhoneWarningCustomer(null);
-    if (window.history.state?.modal === 'phoneWarningCustomer') {
-      window.history.back();
-    }
   };
 
   const closeCcPdfChoiceModal = () => {
     setIsCcPdfChoiceOpen(false);
-    if (window.history.state?.modal === 'ccPdfChoice') {
-      window.history.back();
-    }
   };
 
   const closeReceiptModal = () => {
     setReceiptResult((prev) => {
-      if (prev?.kind === 'pdf') {
-        prev.previewPages.forEach((u) => {
-          if (u.startsWith('blob:')) {
-            try { URL.revokeObjectURL(u); } catch {}
-          }
-        });
-      } else if (prev?.dataUrl?.startsWith('blob:')) {
-        try { URL.revokeObjectURL(prev.dataUrl); } catch {}
-      }
+      revokeReceiptBlobUrls(prev);
       return null;
     });
-    if (window.history.state?.modal === 'receiptPreview') {
-      window.history.back();
-    }
   };
 
   const snapKeepCountToFive = (raw: number | string | undefined, fallback = 15) => {
@@ -1522,26 +1493,18 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const openManageStatementsModal = () => {
     setManualKeepCountInput((prev) => String(snapKeepCountToFive(prev, 15)));
     setIsManageStatementsOpen(true);
-    window.history.pushState({ ...window.history.state, modal: 'manageStatements' }, '');
   };
 
   const closeManageStatementsModal = () => {
     setIsManageStatementsOpen(false);
-    if (window.history.state?.modal === 'manageStatements') {
-      window.history.back();
-    }
   };
 
   const openAuditLogModal = (tx: Transaction) => {
     setAuditLogTx(tx);
-    window.history.pushState({ ...window.history.state, modal: 'auditLog' }, '');
   };
 
   const closeAuditLogModal = () => {
     setAuditLogTx(null);
-    if (window.history.state?.modal === 'auditLog') {
-      window.history.back();
-    }
   };
 
 
@@ -1611,6 +1574,117 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
 
     return filtered;
   }, [customers, searchQuery, filterStatus, sortBy, pinnedCustomerNameSet, customOrder, searchBanglaInEnglish]);
+
+  const gridCols = isTwoColGrid ? 2 : 1;
+  const shouldWindowClients = !selectedCustomerId && filteredCustomers.length > 24;
+  const rowGapPx = 12;
+  const rowStridePx = measuredRowHeight + rowGapPx;
+  const totalClientRows = Math.ceil(filteredCustomers.length / gridCols);
+
+  React.useEffect(() => {
+    if (!shouldWindowClients) return;
+    const gridEl = customerGridRef.current;
+    if (!gridEl || typeof ResizeObserver === 'undefined') return;
+
+    const sampleCard = gridEl.querySelector('.customer-card-cv') as HTMLElement | null;
+    if (!sampleCard) return;
+
+    const measure = () => {
+      const h = Math.round(sampleCard.getBoundingClientRect().height);
+      if (h > 60) {
+        setMeasuredRowHeight((prev) => (Math.abs(prev - h) >= 2 ? h : prev));
+      }
+    };
+    measure();
+
+    const ro = new ResizeObserver(measure);
+    ro.observe(sampleCard);
+    return () => ro.disconnect();
+  }, [shouldWindowClients, gridCols, filteredCustomers.length, windowRowRange.startRow]);
+
+  React.useEffect(() => {
+    if (!shouldWindowClients || typeof window === 'undefined') return;
+    let rafId: number | null = null;
+
+    const updateWindow = () => {
+      const gridEl = customerGridRef.current;
+      if (!gridEl) return;
+      const gridTop = gridEl.getBoundingClientRect().top;
+      const vh = window.innerHeight || 800;
+      const viewTopInGrid = Math.max(0, -gridTop);
+      const viewBottomInGrid = Math.max(0, vh - gridTop);
+
+      const overscanAbove = 5;
+      const overscanBelow = 6;
+      const nextStartRow = Math.max(0, Math.floor(viewTopInGrid / rowStridePx) - overscanAbove);
+      const nextEndRow = Math.min(totalClientRows, Math.ceil(viewBottomInGrid / rowStridePx) + overscanBelow);
+
+      setWindowRowRange((prev) =>
+        prev.startRow === nextStartRow && prev.endRow === nextEndRow
+          ? prev
+          : { startRow: nextStartRow, endRow: nextEndRow }
+      );
+    };
+
+    const scheduleUpdate = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        updateWindow();
+      });
+    };
+
+    updateWindow();
+    window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', scheduleUpdate, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', scheduleUpdate);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, [shouldWindowClients, rowStridePx, totalClientRows]);
+
+  const {
+    renderedCustomers,
+    renderedStartIndex,
+    windowTopSpacerPx,
+    windowBottomSpacerPx,
+  } = useMemo(() => {
+    if (!shouldWindowClients) {
+      const baseList =
+        listBatchExpanded || searchQuery.trim().length > 0
+          ? filteredCustomers
+          : filteredCustomers.slice(0, 16);
+      return {
+        renderedCustomers: baseList,
+        renderedStartIndex: 0,
+        windowTopSpacerPx: 0,
+        windowBottomSpacerPx: 0,
+      };
+    }
+
+    const clampedStartRow = Math.min(windowRowRange.startRow, Math.max(0, totalClientRows - 1));
+    const clampedEndRow = Math.min(totalClientRows, Math.max(clampedStartRow + 1, windowRowRange.endRow));
+    const startIdx = clampedStartRow * gridCols;
+    const endIdx = Math.min(filteredCustomers.length, clampedEndRow * gridCols);
+    const remainingRows = Math.max(0, totalClientRows - clampedEndRow);
+
+    return {
+      renderedCustomers: filteredCustomers.slice(startIdx, endIdx),
+      renderedStartIndex: startIdx,
+      windowTopSpacerPx: clampedStartRow > 0 ? clampedStartRow * rowStridePx - rowGapPx : 0,
+      windowBottomSpacerPx: remainingRows > 0 ? remainingRows * rowStridePx - rowGapPx : 0,
+    };
+  }, [
+    shouldWindowClients,
+    listBatchExpanded,
+    searchQuery,
+    filteredCustomers,
+    windowRowRange,
+    totalClientRows,
+    gridCols,
+    rowStridePx,
+  ]);
 
  // Selected customer object & transactions
  const selectedCustomer = useMemo(() => {
@@ -1719,7 +1793,7 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
         triggerHaptic('single');
         toast.success(
           lang === 'bn'
-            ? `"${trimmedName}"-এর হিসাব তৈরি ও খোলা হয়েছে`
+            ? `"${trimmedName}"-এর হিসাব তৈরি ও খোলা হয়েছে`
             : `Account for "${trimmedName}" created & opened`
         );
       }
@@ -1825,19 +1899,20 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
 
   const handleGenerateReceiptImage = async (
     statementType: 'billed' | 'unbilled' = 'billed',
-    options?: { replaceHistoryModal?: boolean }
+    _options?: { replaceHistoryModal?: boolean }
   ) => {
     if (!selectedCustomer) return;
     const isStatementPdf = selectedCustomer.accountType === 'credit_card';
     triggerHaptic('single');
 
     setIsGeneratingReceipt(true);
-    // Allow React to paint the inline spinner (and statement loading state for PDFs) before canvas encoding
+    // Allow React to paint the loading overlay & settle entrance animation before heavy canvas/PDF work
     await new Promise<void>((resolve) => {
+      const delay = isStatementPdf ? 150 : 0;
       if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-        window.requestAnimationFrame(() => setTimeout(resolve, 0));
+        window.requestAnimationFrame(() => setTimeout(resolve, delay));
       } else {
-        setTimeout(resolve, 0);
+        setTimeout(resolve, delay);
       }
     });
 
@@ -1852,7 +1927,8 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
           statementTxs,
           creditCardCycleData,
           lang,
-          statementType
+          statementType,
+          ownerPaymentDetails
         );
         setReceiptResult(result);
       } else {
@@ -1863,18 +1939,10 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
           selectedCustomer,
           selectedCustomerAllTransactions,
           lang,
-          currentTheme
+          currentTheme,
+          ownerPaymentDetails
         );
         setReceiptResult(result);
-      }
-      try {
-        if (options?.replaceHistoryModal && window.history.state?.modal === 'ccPdfChoice') {
-          window.history.replaceState({ ...window.history.state, modal: 'receiptPreview' }, '');
-        } else {
-          window.history.pushState({ ...window.history.state, modal: 'receiptPreview' }, '');
-        }
-      } catch {
-        // history navigation fallback
       }
     } catch (err: any) {
       console.error('Receipt generation error:', err);
@@ -2121,13 +2189,11 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   }, [selectedCustomerId, setSelectedCustomerId]);
 
   const handleCardOpenPin = React.useCallback((c: Customer) => {
-    window.history.pushState({ ...window.history.state, modal: 'pinActionCustomer' }, '');
     setPinActionCustomer(c);
   }, []);
 
   const handleCardDelete = React.useCallback((c: Customer) => {
     triggerHaptic('double');
-    window.history.pushState({ ...window.history.state, modal: 'deleteCustomer' }, '');
     setDeletingCustomer(c);
   }, []);
 
@@ -2172,8 +2238,8 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
  setSelectedCustomerId(newId as string); // open their profile immediately!
  toast.success(
    newAccountType === 'credit_card'
-     ? (lang === 'bn' ? 'ক্রেডিট কার্ড হিসাব তৈরি সম্পন্ন হয়েছে' : 'Credit card ledger created successfully')
-     : (lang === 'bn' ? 'গ্রাহক তৈরি সম্পন্ন হয়েছে' : 'Customer created successfully')
+     ? (lang === 'bn' ? 'ক্রেডিট কার্ড হিসাব তৈরি সম্পন্ন হয়েছে' : 'Credit card ledger created successfully')
+     : (lang === 'bn' ? 'গ্রাহক তৈরি সম্পন্ন হয়েছে' : 'Customer created successfully')
  );
  }
  } catch (err: any) {
@@ -2254,7 +2320,6 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   };
 
   const handleDelete = (c: Customer) => {
-    window.history.pushState({ ...window.history.state, modal: 'deleteCustomer' }, '');
     setDeletingCustomer(c);
   };
 
@@ -2265,7 +2330,7 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
       if (templateIdx === 1) {
         baseText = `আসসালামু আলাইকুম ${c.name}। আপনার কাছে আমাদের বকেয়া পাওনা ${currencySymbol}${formatNumber(c.outstandingDue, 'bn')}। সম্ভব হলে অনুগ্রহ করে দ্রুত পরিশোধ করুন। ধন্যবাদ!`;
       } else if (templateIdx === 2) {
-        baseText = `আসসালামু আলাইকুম ${c.name}। আশা করি ভালো আছেন। আপনার বকেয়া হিসাব ${currencySymbol}${formatNumber(c.outstandingDue, 'bn')} পরিশোধ বা সমন্বয় করার অনুরোধ রইল। ধন্যবাদ!`;
+        baseText = `আসসালামু আলাইকুম ${c.name}। আশা করি ভালো আছেন। আপনার বকেয়া হিসাব ${currencySymbol}${formatNumber(c.outstandingDue, 'bn')} পরিশোধ বা সমন্বয় করার অনুরোধ রইল। ধন্যবাদ!`;
       } else {
         baseText = `প্রিয় ${c.name}। আপনার মোট বকেয়া পাওনা ${currencySymbol}${formatNumber(c.outstandingDue, 'bn')}। অনুগ্রহ করে দ্রুত পরিশোধ করার জন্য অনুরোধ করা হলো। ধন্যবাদ!`;
       }
@@ -2308,11 +2373,10 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const handleCardWhatsApp = React.useCallback((c: Customer) => {
     if (!c.phone || !c.phone.trim()) {
       triggerHaptic('double');
-      window.history.pushState({ ...window.history.state, modal: 'phoneWarningCustomer' }, '');
       setPhoneWarningCustomer(c);
     } else {
       triggerHaptic('single');
-      window.open(getShareLink(c, 'whatsapp'), '_blank');
+      openExternalLink(getShareLink(c, 'whatsapp'));
     }
   }, [getShareLink]);
 
@@ -2329,7 +2393,7 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pt-1 px-1">
               <div>
                 <span className={lang === 'bn' ? 'text-[11px] font-medium text-slate-500 dark:text-slate-400 block mb-1' : 'micro-mono-label text-slate-500 dark:text-slate-400 block mb-1'}>
-                  {lang === 'bn' ? `${formatNumber(customers.length, lang)}টি প্রোফাইল খতিয়ানে` : `${formatNumber(customers.length, lang)} Profiles on Ledger`}
+                  {lang === 'bn' ? `${formatNumber(customers.length, lang)}টি প্রোফাইল খতিয়ানে` : `${formatNumber(customers.length, lang)} Profiles on Ledger`}
                 </span>
                 <h2 className="font-display text-2xl sm:text-3xl font-light text-slate-950 dark:text-white tracking-tight leading-tight">
                   {t.customerAccounts}
@@ -2358,7 +2422,7 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 onSubmit={handleCreateCustomer}
-                className="surface-glass border p-5 sm:p-6 rounded-[28px] space-y-4 shadow-sm"
+                className="surface-glass border p-5 sm:p-6 rounded-[28px] space-y-4"
               >
                 <div className="flex items-center justify-between border-b border-slate-900/[0.06] dark:border-white/[0.06] pb-3">
                   <div className={lang === 'bn' ? 'text-xs font-medium text-slate-500 dark:text-slate-400 tracking-normal' : 'micro-mono-label text-slate-600 dark:text-slate-300 font-medium'}>
@@ -2402,7 +2466,7 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
                       }`}
                     >
                       <SolarIcon icon={UsersGroupRoundedIcon} className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">{lang === 'bn' ? 'গ্রাহক খতিয়ান' : 'Customer Ledger'}</span>
+                      <span className="truncate">{lang === 'bn' ? 'গ্রাহক খতিয়ান' : 'Customer Ledger'}</span>
                     </button>
 
                     <button
@@ -2509,6 +2573,7 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
                             type="text"
                             inputMode={numpadNumericMode}
                             data-numpad="true"
+                            data-integer-only="true"
                             placeholder={lang === 'bn' ? '১-৩১' : '1–31'}
                             value={newBillingDay}
                             onChange={(e) => {
@@ -2722,13 +2787,21 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
             </div>
           </div>
 
-          {/* Customer Profile Grid (First viewport cards render immediately, rest yield cleanly after paint) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {(listBatchExpanded || searchQuery.trim().length > 0 ? filteredCustomers : filteredCustomers.slice(0, 16)).map((c, idx) => (
+          {/* Customer Profile Grid (Windowed for large lists while preserving blurry-reveal & scroll-shrink animations) */}
+          <div ref={customerGridRef} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {windowTopSpacerPx > 0 && (
+              <div
+                aria-hidden="true"
+                className="col-span-1 sm:col-span-2 pointer-events-none"
+                style={{ height: `${windowTopSpacerPx}px` }}
+              />
+            )}
+
+            {renderedCustomers.map((c, idx) => (
               <CustomerCardGridItem
                 key={c.id}
                 customer={c}
-                index={idx}
+                index={renderedStartIndex + idx}
                 lang={lang}
                 currencySymbol={currencySymbol}
                 isSelected={selectedCustomerId === c.id}
@@ -2741,6 +2814,14 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
                 onDeleteCustomer={handleCardDelete}
               />
             ))}
+
+            {windowBottomSpacerPx > 0 && (
+              <div
+                aria-hidden="true"
+                className="col-span-1 sm:col-span-2 pointer-events-none"
+                style={{ height: `${windowBottomSpacerPx}px` }}
+              />
+            )}
 
             {filteredCustomers.length === 0 && (
               <div className="col-span-1 sm:col-span-2 p-8 sm:p-10 text-center surface-glass rounded-[28px] border text-slate-500">
@@ -2761,8 +2842,8 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
  setSelectedCustomerId(null);
  setOpenActionType(null);
  setIsEditingCustomer(false);
-  setLedgerLimit(5);
-  }}
+ resetCustomerTxLimit();
+ }}
   className="surface-glass-interactive inline-flex items-center gap-2 px-4 py-2 font-medium text-slate-900 dark:text-slate-100 rounded-full text-xs cursor-pointer border border-slate-200/80 dark:border-white/[0.1] touch-press shadow-2xs"
  id="back_to_list_btn"
  >
@@ -2798,9 +2879,6 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
         onClick={() => {
           triggerHaptic('single');
           if (selectedCustomer.accountType === 'credit_card') {
-            try {
-              window.history.pushState({ ...window.history.state, modal: 'ccPdfChoice' }, '');
-            } catch {}
             setIsCcPdfChoiceOpen(true);
           } else {
             handleGenerateReceiptImage();
@@ -2813,7 +2891,7 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
           : (lang === 'bn' ? 'রসিদ ইমেজ তৈরি ও ডাউনলোড করুন' : 'Generate & Download Receipt Image')}
       >
         {isGeneratingReceipt ? (
-          <SolarIcon icon={RefreshIcon} className="w-4 h-4 text-slate-500 animate-spin" />
+          <LoadingSpinner size="sm" className="text-slate-500 dark:text-slate-300" />
         ) : (
           <SolarIcon icon={BillListIcon} className="w-4 h-4 text-slate-500 dark:text-slate-400" />
         )}
@@ -2828,7 +2906,6 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
           setEditAccountType(selectedCustomer.accountType || 'standard');
           setEditBillingDay(selectedCustomer.billingDay ? String(selectedCustomer.billingDay) : '');
           setEditError('');
-          window.history.replaceState({ tab: 'customers', customerId: selectedCustomer.id, modal: 'editingCustomer', quickEntry: false }, '', `?tab=customers&c=${selectedCustomer.id}`);
           setIsEditingCustomer(true);
         }}
         className="w-9 h-9 bg-slate-100/80 hover:bg-slate-200/80 dark:bg-white/[0.06] dark:hover:bg-white/[0.12] text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-white/[0.08] rounded-full transition-colors cursor-pointer flex items-center justify-center touch-press"
@@ -2917,7 +2994,7 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
            }`}
          >
            <SolarIcon icon={UsersGroupRoundedIcon} className="w-3.5 h-3.5" />
-           <span>{lang === 'bn' ? 'গ্রাহক খতিয়ান' : 'Customer Ledger'}</span>
+           <span>{lang === 'bn' ? 'গ্রাহক খতিয়ান' : 'Customer Ledger'}</span>
          </button>
          <button
            type="button"
@@ -2983,7 +3060,7 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
                  });
                  setIsEditingCustomer(false);
                  triggerHaptic('single');
-                 toast.success(lang === 'bn' ? 'মোবাইল নম্বর ও প্রোফাইল স্বয়ংক্রিয়ভাবে সংরক্ষিত হয়েছে' : 'Profile saved automatically');
+                 toast.success(lang === 'bn' ? 'মোবাইল নম্বর ও প্রোফাইল স্বয়ংক্রিয়ভাবে সংরক্ষিত হয়েছে' : 'Profile saved automatically');
                } catch (err: any) {
                  if (err && (err as any).message === 'DUPLICATE_NAME') {
                    setEditError(lang === 'bn' ? 'এই নামের গ্রাহক ইতিমধ্যে খতিয়ানে সংরক্ষিত আছে।' : 'A customer with this name already exists.');
@@ -3016,6 +3093,7 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
            type="text"
            inputMode={numpadNumericMode}
            data-numpad="true"
+           data-integer-only="true"
            placeholder={lang === 'bn' ? '১-৩১' : '1–31'}
            value={editBillingDay}
            onChange={(e) => {
@@ -3112,7 +3190,10 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
  {selectedCustomer.phone ? (
  <a
    href={`tel:${cleanBangladeshiPhone(selectedCustomer.phone)}`}
-   onClick={() => triggerHaptic('single')}
+   onClick={(e) => {
+     triggerHaptic('single');
+     openExternalLink(`tel:${cleanBangladeshiPhone(selectedCustomer.phone)}`, e);
+   }}
    data-english-field="true"
    title={lang === 'bn' ? 'কল করতে ট্যাপ করুন' : 'Tap to call'}
    className="inline-flex items-center gap-1.5 mt-2 text-sm text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white font-mono whitespace-nowrap cursor-pointer transition-colors group"
@@ -3130,9 +3211,9 @@ onClick={() => handlePickContact(async (pickedPhone) => {
       billingDay: selectedCustomer.billingDay
     });
     triggerHaptic('single');
-    toast.success(lang === 'bn' ? 'মোবাইল নম্বর স্বয়ংক্রিয়ভাবে সংরক্ষিত হয়েছে' : 'Phone number saved automatically');
+    toast.success(lang === 'bn' ? 'মোবাইল নম্বর স্বয়ংক্রিয়ভাবে সংরক্ষিত হয়েছে' : 'Phone number saved automatically');
   } catch (e) {
-    toast.error(lang === 'bn' ? 'সংরক্ষণ ব্যর্থ হয়েছে' : 'Failed to save phone number');
+    toast.error(lang === 'bn' ? 'সংরক্ষণ ব্যর্থ হয়েছে' : 'Failed to save phone number');
   }
 })}
 className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1.5 cursor-pointer"
@@ -3144,9 +3225,9 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
 
 {/* Single-line Billing Date underneath the Phone Number matching Phone Number styling */}
 {selectedCustomer.accountType === 'credit_card' && creditCardCycleData && (
-  <p className="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-1.5 font-mono whitespace-nowrap overflow-hidden text-ellipsis">
+  <p className="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-1.5 font-mono min-w-0">
     <SolarIcon icon={CalendarIcon} className="w-3.5 h-3.5 text-ledger-green shrink-0" />
-     <span className="truncate text-[12px]">
+     <span className="truncate text-[12px] leading-normal py-[1px]">
        {creditCardCycleData.isBillingDayToday
          ? (lang === 'bn'
              ? `আজ বিলিং দিন (${creditCardCycleData.lastStatementDate.toLocaleDateString('bn-BD', { month: 'short', day: 'numeric' })})`
@@ -3187,7 +3268,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
      <div className="space-y-1.5 min-w-0 flex-1 text-right">
        <span className={`block ${lang === 'bn' ? 'text-xs font-medium text-slate-500 dark:text-slate-400 tracking-normal' : 'micro-mono-label text-slate-500 dark:text-slate-400 font-medium'}`}>
          {selectedCustomer.accountType === 'credit_card'
-           ? (lang === 'bn' ? 'মোট বকেয়া কার্ড ব্যালেন্স' : 'Total Outstanding Card Balance')
+           ? (lang === 'bn' ? 'মোট বকেয়া কার্ড ব্যালেন্স' : 'Total Outstanding Card Balance')
            : lang === 'bn'
              ? (selectedCustomer.outstandingDue > 0
                  ? 'বর্তমান ব্যালেন্স (বকেয়া)'
@@ -3282,7 +3363,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
                    <span className={lang === 'bn' ? 'font-light opacity-65 text-[0.86em] leading-none mr-0.5' : ''}>{currencySymbol}</span>{formatNumber(billedAmt, lang)}
                  </div>
                  <p className="text-[10px] text-slate-400 dark:text-slate-500 font-mono truncate">
-                   {formatNumber(selectedCustomerMetrics.txCount, lang)} {lang === 'bn' ? 'টি খতিয়ান এন্ট্রি' : 'ledger entries'}
+                   {formatNumber(selectedCustomerMetrics.txCount, lang)} {lang === 'bn' ? 'টি খতিয়ান এন্ট্রি' : 'ledger entries'}
                  </p>
                </div>
              </div>
@@ -3300,7 +3381,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
                  }`}>
                    {selectedCustomer.accountType === 'credit_card'
                      ? (lang === 'bn' ? 'বিল পরিশোধ' : 'Bill Paid')
-                     : (lang === 'bn' ? 'মোট আদায়' : 'Total Paid')}
+                     : (lang === 'bn' ? 'মোট আদায়' : 'Total Paid')}
                  </span>
                  <SolarIcon icon={ArrowLeftDownIcon} className="w-3.5 h-3.5 text-ledger-green shrink-0" />
                </div>
@@ -3325,10 +3406,10 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
                  {lang === 'bn' ? 'বাকি' : 'Billed'} {formatNumber(billedPct, lang)}%
                </span>
                <span className="text-slate-500 dark:text-slate-400">
-                 {formatNumber(recoveryPct, lang)}% {lang === 'bn' ? 'আদায় হার' : 'settled'}
+                 {formatNumber(recoveryPct, lang)}% {lang === 'bn' ? 'আদায় হার' : 'settled'}
                </span>
                <span className="text-ledger-green">
-                 {lang === 'bn' ? 'আদায়' : 'Paid'} {formatNumber(paidPct, lang)}%
+                 {lang === 'bn' ? 'আদায়' : 'Paid'} {formatNumber(paidPct, lang)}%
                </span>
              </div>
              <div className="h-[5px] w-full rounded-full bg-slate-900/[0.06] dark:bg-white/[0.08] flex items-center gap-[2px] overflow-hidden">
@@ -3475,25 +3556,29 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
  <div className="!mt-3 pt-3 border-t border-slate-900/[0.06] dark:border-white/[0.06] flex flex-wrap gap-2.5 relative z-10">
  {selectedCustomer.phone && selectedCustomer.outstandingDue > 0 && (
  <>
- <a
- href={getShareLink(selectedCustomer, 'whatsapp')}
- target="_blank"
- rel="noreferrer"
- onClick={() => triggerHaptic('single')}
+ <button
+ type="button"
+ onClick={(e) => {
+   triggerHaptic('single');
+   openExternalLink(getShareLink(selectedCustomer, 'whatsapp'), e);
+ }}
  className="w-full basis-full sm:w-auto sm:basis-auto sm:flex-1 sm:min-w-[150px] py-2.5 px-4 bg-[#25D366] hover:bg-[#20ba59] font-medium text-white rounded-full shadow-xs flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm transition-all touch-press"
  >
  <SolarIcon icon={ChatRoundDotsIcon} className="w-4 h-4 shrink-0" />
  <span>{t.remindWhatsApp}</span>
- </a>
+ </button>
 
- <a
- href={getShareLink(selectedCustomer, 'sms')}
- onClick={() => triggerHaptic('single')}
+ <button
+ type="button"
+ onClick={(e) => {
+   triggerHaptic('single');
+   openExternalLink(getShareLink(selectedCustomer, 'sms'), e);
+ }}
  className="flex-1 min-w-[140px] py-2.5 px-4 bg-blue-600 hover:bg-blue-700 font-medium text-white rounded-full shadow-xs flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm transition-all touch-press"
  >
  <SolarIcon icon={PlaneIcon} className="w-4 h-4 shrink-0" />
  <span>{t.sendSmsReminder}</span>
- </a>
+ </button>
  </>
  )}
  
@@ -3592,7 +3677,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
        : (lang === 'bn' ? `${selectedCustomer.name}-এর জন্য কার্ড বিল পরিশোধ লিখুন` : `Record Card Bill Payment for ${selectedCustomer.name}`))
    : (openActionType === 'due'
        ? (lang === 'bn' ? `${selectedCustomer.name}-এর জন্য নতুন বাকি লিখুন` : `Record New Due for ${selectedCustomer.name}`)
-       : (lang === 'bn' ? `${selectedCustomer.name}-এর জন্য আদায়কৃত পেমেন্ট লিখুন` : `Record Received Payment for ${selectedCustomer.name}`))}
+       : (lang === 'bn' ? `${selectedCustomer.name}-এর জন্য আদায়কৃত পেমেন্ট লিখুন` : `Record Received Payment for ${selectedCustomer.name}`))}
  </h4>
  <button
    type="button"
@@ -3698,6 +3783,13 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
                       } else {
                         setPaymentQuickFillIntent(null);
                         setActionAmount('');
+                        const trimmedDesc = actionDesc.trim();
+                        if (
+                          trimmedDesc === 'Billed Statement Payment' ||
+                          trimmedDesc === 'পূর্ববর্তী মাসের বিল পরিশোধ'
+                        ) {
+                          setActionDesc('');
+                        }
                       }
                     }}
                     className="w-full flex items-center text-left gap-2.5 mt-2 p-3 rounded-2xl surface-subcard hover:bg-slate-200/50 dark:hover:bg-white/[0.06] border-[1.5px] border-slate-300/85 dark:border-white/[0.16] cursor-pointer transition-colors select-none"
@@ -3713,7 +3805,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
                       {isChecked && <SolarIcon icon={CheckCircleIcon} className="w-3 h-3" />}
                     </span>
                     <span className="text-xs font-medium text-amber-800 dark:text-amber-200 select-none">
-                      {lang === 'bn' ? 'পূর্ববর্তী মাসের বিল্ড বকেয়া পরিশোধ করুন' : "Pay billed (previous month's)"} ({currencySymbol}{formatNumber(targetBilled, lang)})
+                      {lang === 'bn' ? 'পূর্ববর্তী মাসের বিল্ড বকেয়া পরিশোধ করুন' : "Pay billed (previous month's)"} ({currencySymbol}{formatNumber(targetBilled, lang)})
                     </span>
                   </button>
                 );
@@ -3757,7 +3849,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
                     <span className="text-xs font-medium text-slate-800 dark:text-slate-200 select-none">
                       {selectedCustomer.accountType === 'credit_card'
                         ? (lang === 'bn' ? 'মোট কার্ড ব্যালেন্স পরিশোধ করুন' : 'Pay total card balance')
-                        : (lang === 'bn' ? 'সম্পূর্ণ বকেয়া পরিশোধ করুন' : 'Settle complete due')} ({currencySymbol}{formatNumber(targetDue, lang)})
+                        : (lang === 'bn' ? 'সম্পূর্ণ বকেয়া পরিশোধ করুন' : 'Settle complete due')} ({currencySymbol}{formatNumber(targetDue, lang)})
                     </span>
                   </button>
                 );
@@ -4128,7 +4220,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
                   </div>
                   <div className="text-[11px] text-slate-500 dark:text-slate-400">
                     {lang === 'bn'
-                      ? `বিলিং তারিখ (${formatNumber(creditCardCycleData.billingDay, 'bn')} তারিখ)-এর আগের লেনদেন আনবিল্ড থাকে এবং বিলিং দিনে স্বয়ংক্রিয়ভাবে বিল্ড-এ চলে যায়।`
+                      ? `বিলিং তারিখ (${formatNumber(creditCardCycleData.billingDay, 'bn')} তারিখ)-এর আগের লেনদেন আনবিল্ড থাকে এবং বিলিং দিনে স্বয়ংক্রিয়ভাবে বিল্ড-এ চলে যায়।`
                       : `Transactions before the billing date stay Unbilled and move into Billed automatically on day ${creditCardCycleData.billingDay}.`}
                   </div>
                 </div>
@@ -4253,9 +4345,8 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
         </div>
       ) : (() => {
         const isStandardLedger = selectedCustomer.accountType !== 'credit_card';
-        const activeLimit = ledgerTagFilter ? tagFilterLimit : customerTxLimit;
-        const showMoreVisible = isStandardLedger && filteredTotalCount > Math.max(5, displayedCount);
-        const showLessVisible = isStandardLedger && displayedCount > 5 && activeLimit > 5;
+        const showMoreVisible = isStandardLedger && (displayedCount < filteredTotalCount || (!ledgerTagFilter && hasMoreTxs));
+        const showLessVisible = isStandardLedger && displayedCount > 5;
         const hasLedgerFooter = showMoreVisible || showLessVisible;
 
         return (
@@ -4636,7 +4727,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
                 <span className={lang === 'bn' ? 'text-[11px] font-medium text-slate-500 dark:text-slate-400 block' : 'micro-mono-label text-slate-500 dark:text-slate-400 font-medium block'}>
                   {isCard
                     ? (lang === 'bn' ? 'এই লেনদেনের পর কার্ড ব্যালেন্স' : 'Card balance at this point')
-                    : (lang === 'bn' ? 'এই লেনদেনের পর মোট বকেয়া' : 'Balance at this point')}
+                    : (lang === 'bn' ? 'এই লেনদেনের পর মোট বকেয়া' : 'Balance at this point')}
                 </span>
                 <div className={`font-display text-3xl font-light tabular-nums tracking-tight ${
                   snap.dueAtPoint > 0
@@ -4673,8 +4764,8 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-slate-500 dark:text-slate-400">
                     {isDueTx
-                      ? (lang === 'bn' ? 'এই এন্ট্রি (বকেয়া)' : 'This entry (Due)')
-                      : (lang === 'bn' ? 'এই এন্ট্রি (আদায়)' : 'This entry (Payment)')}
+                      ? (lang === 'bn' ? 'এই এন্ট্রি (বকেয়া)' : 'This entry (Due)')
+                      : (lang === 'bn' ? 'এই এন্ট্রি (আদায়)' : 'This entry (Payment)')}
                   </span>
                   <span className={`font-mono font-medium tabular-nums ${isDueTx ? 'text-ledger-red' : 'text-ledger-green'}`}>
                     {isDueTx ? '+' : '-'} {currencySymbol}{formatNumber(snapshotTx.amount, lang)}
@@ -4684,7 +4775,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
                   <span className="text-slate-500 dark:text-slate-400">
                     {isCard
                       ? (lang === 'bn' ? 'এ পর্যন্ত বিল পরিশোধ' : 'Paid up to this point')
-                      : (lang === 'bn' ? 'এ পর্যন্ত মোট আদায়' : 'Paid up to this point')}
+                      : (lang === 'bn' ? 'এ পর্যন্ত মোট আদায়' : 'Paid up to this point')}
                   </span>
                   <span className="font-mono font-medium text-ledger-green tabular-nums">
                     {currencySymbol}{formatNumber(snap.paidAtPoint, lang)}
@@ -4955,7 +5046,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
             {lang === 'bn' 
-              ? 'হোয়াটসঅ্যাপ রিমাইন্ডার পাঠাতে অনুগ্রহ করে প্রথমে এই গ্রাহকের প্রোফাইলে একটি মোবাইল নম্বর যুক্ত করুন।' 
+              ? 'হোয়াটসঅ্যাপ রিমাইন্ডার পাঠাতে অনুগ্রহ করে প্রথমে এই গ্রাহকের প্রোফাইলে একটি মোবাইল নম্বর যুক্ত করুন।' 
               : 'Please add/link a phone number to this customer profile first to send WhatsApp reminders.'}
           </p>
           
@@ -4969,14 +5060,9 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
           <button
             onClick={() => {
               const targetCustomer = phoneWarningCustomer;
-              if (window.history.state?.modal === 'phoneWarningCustomer') {
-                window.history.replaceState({ tab: 'customers', customerId: targetCustomer.id, quickEntry: false }, '', `?tab=customers&c=${targetCustomer.id}`);
-              }
-              window.history.replaceState({ tab: 'customers', customerId: targetCustomer.id, modal: 'editingCustomer', quickEntry: false }, '', `?tab=customers&c=${targetCustomer.id}`);
-              
               setSelectedCustomerId(targetCustomer.id);
               setPhoneWarningCustomer(null);
-              
+
               setEditName(targetCustomer.name);
               setEditPhone('');
               setEditAccountType(targetCustomer.accountType || 'standard');
@@ -4993,12 +5079,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
             {lang === 'bn' ? 'মোবাইল নম্বর যুক্ত করুন' : 'Add Phone Number'}
           </button>
           <button
-            onClick={() => {
-              setPhoneWarningCustomer(null);
-              if (window.history.state?.modal === 'phoneWarningCustomer') {
-                window.history.back();
-              }
-            }}
+            onClick={() => setPhoneWarningCustomer(null)}
             className="w-full py-3 bg-slate-100/90 hover:bg-slate-200 dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-slate-800 dark:text-slate-200 font-medium rounded-full border border-slate-200/80 dark:border-white/[0.08] cursor-pointer text-xs transition-colors touch-press"
           >
             {lang === 'bn' ? 'বাতিল' : 'Cancel'}
@@ -5049,9 +5130,6 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
             onClick={() => {
               togglePinCustomer(pinActionCustomer.id);
               setPinActionCustomer(null);
-              if (window.history.state?.modal === 'pinActionCustomer') {
-                window.history.back();
-              }
             }}
             className="w-full py-3 bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-medium rounded-full cursor-pointer text-xs transition-colors touch-press"
           >
@@ -5061,12 +5139,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
           </button>
           <button
             type="button"
-            onClick={() => {
-              setPinActionCustomer(null);
-              if (window.history.state?.modal === 'pinActionCustomer') {
-                window.history.back();
-              }
-            }}
+            onClick={() => setPinActionCustomer(null)}
             className="w-full py-3 bg-slate-100/90 hover:bg-slate-200 dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-slate-800 dark:text-slate-200 font-medium rounded-full border border-slate-200/80 dark:border-white/[0.08] cursor-pointer text-xs transition-colors touch-press"
           >
             {lang === 'bn' ? 'বাতিল' : 'Cancel'}
@@ -5138,9 +5211,6 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
               triggerHaptic('double');
               const id = deletingCustomer.id;
               setDeletingCustomer(null);
-              if (window.history.state?.modal === 'deleteCustomer') {
-                window.history.back();
-              }
               await deleteCustomer(id);
               setSelectedCustomerId(null);
               toast.info(lang === 'bn' ? 'গ্রাহক ট্র্যাশে স্থানান্তরিত হয়েছে' : 'Customer account moved to trash');
@@ -5150,12 +5220,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
             {lang === 'bn' ? 'হ্যাঁ, ট্র্যাশে পাঠান' : 'Yes, Trash'}
           </button>
           <button
-            onClick={() => {
-              setDeletingCustomer(null);
-              if (window.history.state?.modal === 'deleteCustomer') {
-                window.history.back();
-              }
-            }}
+            onClick={() => setDeletingCustomer(null)}
             className="w-full py-3 bg-slate-100/90 hover:bg-slate-200 dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-slate-800 dark:text-slate-200 font-medium rounded-full border border-slate-200/80 dark:border-white/[0.08] cursor-pointer text-xs transition-colors touch-press"
           >
             {lang === 'bn' ? 'বাতিল' : 'Cancel'}
@@ -5261,8 +5326,8 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
           aria-live="polite"
           className="animate-slide-up relative z-10 glass-modal rounded-3xl px-6 py-5 shadow-2xl border flex items-center gap-3.5 max-w-xs w-full"
         >
-          <div className="w-10 h-10 rounded-full surface-subcard border flex items-center justify-center shrink-0 text-slate-900 dark:text-white">
-            <SolarIcon icon={RefreshIcon} className="w-4.5 h-4.5 animate-spin" />
+          <div className="w-10 h-10 rounded-full surface-subcard border flex items-center justify-center shrink-0 text-slate-900 dark:text-white transform-gpu">
+            <LoadingSpinner size="md" label={lang === 'bn' ? 'স্টেটমেন্ট তৈরি হচ্ছে' : 'Preparing statement'} />
           </div>
           <div className="min-w-0">
             <p className="font-display text-sm font-medium text-slate-950 dark:text-white truncate">
@@ -5425,10 +5490,10 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
                   }
                 }}
                 className="px-4 py-2.5 bg-slate-100/90 hover:bg-slate-200 dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-slate-800 dark:text-slate-200 font-medium rounded-full border border-slate-200/80 dark:border-white/[0.08] text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer touch-press"
-                title={lang === 'bn' ? 'শেয়ার করুন' : 'Share'}
+                title={lang === 'bn' ? 'শেয়ার করুন' : 'Share'}
               >
                 <SolarIcon icon={ShareIcon} className="w-4 h-4" />
-                <span className="hidden sm:inline">{lang === 'bn' ? 'শেয়ার' : 'Share'}</span>
+                <span className="hidden sm:inline">{lang === 'bn' ? 'শেয়ার' : 'Share'}</span>
               </button>
             )}
           </div>

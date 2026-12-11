@@ -23,6 +23,16 @@
           }
           var savedLang = localStorage.getItem('lang') || 'en';
           document.documentElement.lang = savedLang;
+          var savedFontPairing = localStorage.getItem('clyde_font_pairing');
+          if (savedFontPairing === 'classic' || savedFontPairing === 'studio') {
+            document.documentElement.setAttribute('data-font-pairing', savedFontPairing);
+          } else {
+            document.documentElement.setAttribute('data-font-pairing', 'studio');
+          }
+          var savedBgTex = localStorage.getItem('clyde_bg_texture_type');
+          if (savedBgTex) {
+            document.documentElement.setAttribute('data-bg-texture', savedBgTex);
+          }
           if (localStorage.getItem('clyde_disable_transitions') === 'true') {
             document.documentElement.classList.add('reduce-motion');
           }
@@ -64,7 +74,7 @@
     <meta name="theme-color" content="#F4F5F6" media="(prefers-color-scheme: light)" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200;12..96,300;12..96,400;12..96,500;12..96,600&family=Hind+Siliguri:wght@300;400;500;600&family=IBM+Plex+Mono:wght@300;400;500&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500&family=Manrope:wght@200;300;400;500;600&family=Noto+Sans+Bengali:wght@300;400;500;600&family=Noto+Serif+Bengali:wght@300;400;500;600&family=Outfit:wght@200;300;400;500;600&family=Tiro+Bangla:wght@400&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@300;400;500;600&family=Bricolage+Grotesque:opsz,wght@12..96,200;12..96,300;12..96,400;12..96,500;12..96,600&family=Hind+Siliguri:wght@300;400;500;600&family=IBM+Plex+Mono:wght@300;400;500&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500&family=Manrope:wght@200;300;400;500;600&family=Noto+Sans+Bengali:wght@300;400;500;600&family=Noto+Serif+Bengali:wght@300;400;500;600&family=Outfit:wght@200;300;400;500;600&family=Tiro+Bangla:wght@400&display=swap" rel="stylesheet">
   </head>
   <body class="bg-[#F4F5F6] dark:bg-[#0D0D0E] text-black dark:text-white antialiased selection:bg-black selection:text-white dark:selection:bg-white dark:selection:text-black">
     <div id="root"></div>

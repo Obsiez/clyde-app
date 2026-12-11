@@ -16,10 +16,10 @@ export const CURRENCY_OPTIONS: CurrencyOption[] = [
   { code: 'USD', symbol: '$', nameEn: 'US Dollar', nameBn: 'মার্কিন ডলার' },
   { code: 'EUR', symbol: '€', nameEn: 'Euro', nameBn: 'ইউরো' },
   { code: 'GBP', symbol: '£', nameEn: 'British Pound', nameBn: 'ব্রিটিশ পাউন্ড' },
-  { code: 'INR', symbol: '₹', nameEn: 'Indian Rupee', nameBn: 'ভারতীয় রুপি' },
-  { code: 'JPY', symbol: '¥', nameEn: 'Japanese Yen', nameBn: 'জাপানি ইয়েন' },
-  { code: 'CAD', symbol: 'C$', nameEn: 'Canadian Dollar', nameBn: 'কানাডিয়ান ডলার' },
-  { code: 'AUD', symbol: 'A$', nameEn: 'Australian Dollar', nameBn: 'অস্ট্রেলিয়ান ডলার' },
+  { code: 'INR', symbol: '₹', nameEn: 'Indian Rupee', nameBn: 'ভারতীয় রুপি' },
+  { code: 'JPY', symbol: '¥', nameEn: 'Japanese Yen', nameBn: 'জাপানি ইয়েন' },
+  { code: 'CAD', symbol: 'C$', nameEn: 'Canadian Dollar', nameBn: 'কানাডিয়ান ডলার' },
+  { code: 'AUD', symbol: 'A$', nameEn: 'Australian Dollar', nameBn: 'অস্ট্রেলিয়ান ডলার' },
 ];
 
 export type NumberFormatLocale = 'en-IN' | 'en-US' | 'en-GB' | 'de-DE';
@@ -34,7 +34,7 @@ export interface NumberFormatOption {
 export const NUMBER_FORMAT_STORAGE_KEY = 'clyde_number_format';
 
 export const NUMBER_FORMAT_OPTIONS: NumberFormatOption[] = [
-  { id: 'en-IN', label: 'SA', labelBn: 'দক্ষিণ এশিয়া (SA)', sample: '1,25,000' },
+  { id: 'en-IN', label: 'SA', labelBn: 'দক্ষিণ এশিয়া (SA)', sample: '1,25,000' },
   { id: 'en-US', label: 'US / Intl', labelBn: 'আন্তর্জাতিক (US)', sample: '125,000' },
   { id: 'en-GB', label: 'UK / ISO', labelBn: 'ব্রিটিশ (UK)', sample: '125,000.00' },
   { id: 'de-DE', label: 'Europe', labelBn: 'ইউরোপ (EU)', sample: '125.000' },

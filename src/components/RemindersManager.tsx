@@ -21,6 +21,7 @@ import { useCurrency, useNumberFormat  } from '../lib/currency';
 import { triggerHaptic  } from '../lib/haptics';
 import { toast  } from 'sonner';
 import { showNotification  } from '../lib/notifications';
+import { useBackLayer } from '../lib/backNavigation';
 import { StaggerReveal  } from './MotionPrimitives';
 import ModalPortal from './ModalPortal';
 import LoadingSpinner from './LoadingSpinner';
@@ -93,6 +94,9 @@ export default function RemindersManager({
 
   // In-app test trigger alert state
   const [testAlertText, setTestAlertText] = useState<string | null>(null);
+
+  useBackLayer(showAddForm, () => setShowAddForm(false), 'reminder-add');
+  useBackLayer(Boolean(testAlertText), () => setTestAlertText(null), 'reminder-test-alert');
 
   const emiDayOptions = useMemo(
     () =>
@@ -237,7 +241,7 @@ export default function RemindersManager({
 
   const triggerDemoAlert = () => {
     const randomPick = currentActiveReminders[0] || {
-      customerName: lang === 'bn' ? 'ওয়াহিদ জামান' : 'Wahid Zaman',
+      customerName: lang === 'bn' ? 'ওয়াহিদ জামান' : 'Wahid Zaman',
       notes: lang === 'bn' ? 'বকেয়া ১২০০ টাকা পরিশোধের ফলো-আপ।' : `Follow up on ${currencySymbol}1,200 pending due.`
     };
 
@@ -760,7 +764,7 @@ export default function RemindersManager({
                       onClick={() => {
                         triggerHaptic('single');
                         deleteReminder(rem.id);
-                        toast.info(lang === 'bn' ? 'রিমাইন্ডার মুছে ফেলা হয়েছে' : 'Reminder deleted');
+                        toast.info(lang === 'bn' ? 'রিমাইন্ডার মুছে ফেলা হয়েছে' : 'Reminder deleted');
                       }}
                       className="w-8 h-8 rounded-full bg-slate-900/[0.04] hover:bg-rose-500/10 dark:bg-white/[0.05] dark:hover:bg-rose-500/20 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
                       title="Delete reminder alarm"

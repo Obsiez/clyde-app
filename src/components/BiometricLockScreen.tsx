@@ -6,15 +6,16 @@ import {
   Sun2Icon,
   MoonIcon,
   GlobalIcon,
-  LockKeyholeMinimalisticIcon,
   RestartIcon,
 } from '@solar-icons/react/dynamic';
-import { SolarIcon  } from './SolarIcon';
-import { ClydeMark, ClydeWordmark  } from './ClydeLogo';
-import { verifyBiometricCredential  } from '../lib/biometrics';
-import { triggerHaptic  } from '../lib/haptics';
-import { Language  } from '../lib/translations';
-import { usePrefersReducedMotion  } from './MotionPrimitives';
+import { AnimatePresence, motion } from 'motion/react';
+import { SolarIcon } from './SolarIcon';
+import { ClydeMark, ClydeWordmark } from './ClydeLogo';
+import { verifyBiometricCredential } from '../lib/biometrics';
+import { triggerHaptic } from '../lib/haptics';
+import { Language } from '../lib/translations';
+import { usePrefersReducedMotion } from './MotionPrimitives';
+import { isWatermarkEnabled } from '../lib/accentTheme';
 
 interface BiometricLockScreenProps {
   userId: string;
@@ -41,9 +42,20 @@ export default function BiometricLockScreen({
 }: BiometricLockScreenProps) {
   const [verifying, setVerifying] = useState(false);
   const [verifiedSuccess, setVerifiedSuccess] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [authFailed, setAuthFailed] = useState(false);
+  const [watermarkOn, setWatermarkOn] = useState<boolean>(() => isWatermarkEnabled());
   const reducedMotion = usePrefersReducedMotion();
   const busyRef = useRef(false);
+
+  useEffect(() => {
+    const syncWatermark = () => setWatermarkOn(isWatermarkEnabled());
+    window.addEventListener('clyde-watermark-changed', syncWatermark);
+    window.addEventListener('storage', syncWatermark);
+    return () => {
+      window.removeEventListener('clyde-watermark-changed', syncWatermark);
+      window.removeEventListener('storage', syncWatermark);
+    };
+  }, []);
 
   const displayName = (userName || userEmail?.split('@')[0] || 'CLYDE Member').trim();
   const displayInitial = displayName.charAt(0).toUpperCase() || 'C';
@@ -53,12 +65,13 @@ export default function BiometricLockScreen({
     busyRef.current = true;
     triggerHaptic('single');
     setVerifying(true);
-    setErrorMsg(null);
+    setAuthFailed(false);
 
     const res = await verifyBiometricCredential(userId);
     if (res.success) {
       setVerifiedSuccess(true);
       setVerifying(false);
+      setAuthFailed(false);
       triggerHaptic('double');
       window.setTimeout(() => {
         onUnlocked();
@@ -66,14 +79,10 @@ export default function BiometricLockScreen({
     } else {
       busyRef.current = false;
       setVerifying(false);
+      setAuthFailed(true);
       triggerHaptic([120, 80, 120]);
-      setErrorMsg(
-        lang === 'bn'
-          ? 'বায়োমেট্রিক যাচাইকরণ বাতিল বা অসম্পূর্ণ হয়েছে। আবার চেষ্টা করুন।'
-          : 'Biometric verification was cancelled or did not match. Try again.'
-      );
     }
-  }, [userId, onUnlocked, lang, reducedMotion]);
+  }, [userId, onUnlocked, reducedMotion]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -82,70 +91,84 @@ export default function BiometricLockScreen({
     return () => window.clearTimeout(timer);
   }, [handleAuthenticate]);
 
+  const statusKey = verifiedSuccess
+    ? 'unlocked'
+    : verifying
+      ? 'verifying'
+      : authFailed
+        ? 'failed'
+        : 'ready';
+
   const statusHeadline = verifiedSuccess
     ? lang === 'bn'
       ? 'যাচাই সম্পন্ন'
-      : 'Vault Unlocked'
+      : 'Unlocked'
     : verifying
       ? lang === 'bn'
-        ? 'পরিচয় যাচাই চলছে'
+        ? 'পরিচয় যাচাই চলছে'
         : 'Verifying Identity'
-      : errorMsg
+      : authFailed
         ? lang === 'bn'
-          ? 'পুনরায় যাচাই করুন'
+          ? 'যাচাই প্রয়োজন — আবার চেষ্টা করুন'
           : 'Verification Required'
         : lang === 'bn'
-          ? 'খতিয়ান আনলক করুন'
+          ? 'খতিয়ান আনলক করুন'
           : 'Unlock Ledger';
 
   const statusSubtitle = verifiedSuccess
     ? lang === 'bn'
-      ? 'আপনার খতিয়ান প্রস্তুত করা হচ্ছে'
+      ? 'আপনার খতিয়ান প্রস্তুত করা হচ্ছে'
       : 'Opening your workspace'
     : verifying
       ? lang === 'bn'
         ? 'ডিভাইস পাসকি বা সেন্সর নিশ্চিত করুন'
         : 'Confirm with Face ID, Touch ID, or passkey'
-      : lang === 'bn'
-        ? 'নিরাপদ প্রবেশের জন্য বায়োমেট্রিক সেন্সর স্পর্শ করুন'
-        : 'Touch sensor or tap below to verify access';
+      : authFailed
+        ? lang === 'bn'
+          ? 'বায়োমেট্রিক যাচাই মিলেনি · পুনরায় সেন্সর স্পর্শ করুন'
+          : 'Verification did not complete · Tap sensor to try again'
+        : lang === 'bn'
+          ? 'নিরাপদ প্রবেশের জন্য বায়োমেট্রিক সেন্সর স্পর্শ করুন'
+          : 'Touch sensor or tap below to verify access';
 
   return (
     <div
       id="biometric_auth_view"
       className="min-h-[100dvh] app-canvas-bg text-slate-900 dark:text-slate-100 flex flex-col justify-between px-5 py-6 sm:p-8 no-select transition-colors relative overflow-hidden"
     >
+      {/* Matching App / Login Atmosphere Backdrop */}
       <div className="app-ambient-backdrop" aria-hidden="true">
         <div className="app-ambient-grid" />
         <div className="app-ambient-noise" />
       </div>
 
-      {/* Subtle Geometrical Vault Frame */}
+      {/* Matching Architectural Geometrical Canvas Lines from Login / App Background */}
       <svg
         aria-hidden="true"
-        viewBox="0 0 800 800"
+        viewBox="0 0 1200 900"
         fill="none"
-        className="pointer-events-none absolute inset-0 w-full h-full opacity-[0.045] dark:opacity-[0.055]"
+        preserveAspectRatio="xMidYMid slice"
+        className="pointer-events-none absolute inset-0 w-full h-full opacity-[0.05] dark:opacity-[0.06]"
       >
-        <circle cx="400" cy="400" r="240" stroke="currentColor" strokeWidth="0.8" />
-        <circle cx="400" cy="400" r="340" stroke="currentColor" strokeWidth="0.6" strokeDasharray="4 6" />
-        <line x1="0" y1="400" x2="800" y2="400" stroke="currentColor" strokeWidth="0.6" />
-        <line x1="400" y1="0" x2="400" y2="800" stroke="currentColor" strokeWidth="0.6" />
+        <circle cx="900" cy="240" r="320" stroke="currentColor" strokeWidth="0.75" />
+        <circle cx="900" cy="240" r="460" stroke="currentColor" strokeWidth="0.6" strokeDasharray="5 7" />
+        <circle cx="240" cy="720" r="280" stroke="currentColor" strokeWidth="0.6" />
+        <line x1="0" y1="240" x2="1200" y2="240" stroke="currentColor" strokeWidth="0.5" />
+        <line x1="900" y1="0" x2="900" y2="900" stroke="currentColor" strokeWidth="0.5" />
+        <path d="M120 820 L980 60" stroke="currentColor" strokeWidth="0.55" />
       </svg>
 
-      {/* Top Utility Row — Wordmark & Lock Status */}
-      <header className="relative z-10 w-full max-w-4xl mx-auto flex items-center justify-between pt-0.5">
-        <div className="flex items-center gap-3 text-slate-900 dark:text-white">
-          <ClydeWordmark height={15} />
-          <span className="h-3 w-[1px] bg-slate-900/15 dark:bg-white/15" aria-hidden="true" />
-          <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
-            <SolarIcon icon={LockKeyholeMinimalisticIcon} size={13} />
-            <span className={lang === 'bn' ? 'text-xs font-medium' : 'micro-mono-label'}>
-              {lang === 'bn' ? 'সুরক্ষিত খতিয়ান' : 'Protected Vault'}
-            </span>
-          </span>
+      {watermarkOn && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed -right-12 -bottom-14 sm:-right-10 sm:-bottom-16 z-0 opacity-[0.028] dark:opacity-[0.038] text-slate-950 dark:text-white select-none"
+        >
+          <ClydeMark size={320} label="" className="w-[240px] h-[360px] sm:w-[320px] sm:h-[482px]" />
         </div>
+      )}
 
+      {/* Clean Top Utility Row — Theme & Language Controls */}
+      <header className="relative z-10 w-full max-w-4xl mx-auto flex items-center justify-end pt-0.5">
         <div className="hidden md:flex items-center gap-2">
           <button
             type="button"
@@ -178,10 +201,10 @@ export default function BiometricLockScreen({
         </div>
       </header>
 
-      {/* Center Architectural Vault Stage — Standalone ClydeMark watermark behind sensor */}
-      <main className="relative z-10 w-full max-w-sm mx-auto flex flex-col items-center text-center my-auto py-8 space-y-7 animate-reveal">
-        <div className="text-slate-900 dark:text-white opacity-85">
-          <ClydeMark size={38} />
+      {/* Center Stage — Prominent CLYDE Wordmark Text Logo Above Fingerprint Sensor */}
+      <main className="relative z-10 w-full max-w-sm mx-auto flex flex-col items-center text-center my-auto py-8 space-y-8 animate-reveal">
+        <div className="text-slate-950 dark:text-white opacity-95">
+          <ClydeWordmark height={24} />
         </div>
 
         {/* Interactive Biometric Ring & Sensor Orb */}
@@ -190,12 +213,14 @@ export default function BiometricLockScreen({
             <span
               aria-hidden="true"
               className={`pointer-events-none absolute inset-2 rounded-full blur-xl transition-opacity duration-300 ${
-                verifying || verifiedSuccess ? 'opacity-70' : 'opacity-40'
+                verifying || verifiedSuccess || authFailed ? 'opacity-70' : 'opacity-40'
               }`}
               style={{
                 background: verifiedSuccess
                   ? 'radial-gradient(circle, rgba(16, 185, 129, 0.28) 0%, transparent 72%)'
-                  : 'radial-gradient(circle, var(--accent-glow) 0%, transparent 72%)',
+                  : authFailed
+                    ? 'radial-gradient(circle, rgba(225, 29, 72, 0.24) 0%, transparent 72%)'
+                    : 'radial-gradient(circle, var(--accent-glow) 0%, transparent 72%)',
               }}
             />
 
@@ -214,7 +239,11 @@ export default function BiometricLockScreen({
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1"
-                className="text-slate-900/[0.08] dark:text-white/[0.1]"
+                className={
+                  authFailed
+                    ? 'text-ledger-red opacity-35 transition-colors duration-300'
+                    : 'text-slate-900/[0.08] dark:text-white/[0.1] transition-colors duration-300'
+                }
               />
               {(verifying || verifiedSuccess) && (
                 <circle
@@ -235,13 +264,15 @@ export default function BiometricLockScreen({
               type="button"
               onClick={handleAuthenticate}
               disabled={verifying || verifiedSuccess}
-              aria-label={lang === 'bn' ? 'বায়োমেট্রিক দিয়ে আনলক করুন' : 'Authenticate with Biometrics'}
+              aria-label={lang === 'bn' ? 'বায়োমেট্রিক দিয়ে আনলক করুন' : 'Authenticate with Biometrics'}
               className={`touch-press relative w-28 h-28 rounded-full border flex items-center justify-center transition-all duration-200 cursor-pointer focus-visible:outline-none ${
                 verifiedSuccess
                   ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-500 shadow-lg scale-[1.03]'
                   : verifying
                     ? 'surface-hero-glass text-[var(--accent-color)] scale-[0.98]'
-                    : 'surface-hero-glass text-slate-950 dark:text-white hover:scale-[1.02]'
+                    : authFailed
+                      ? 'surface-hero-glass text-ledger-red border-ledger-red-subtle'
+                      : 'surface-hero-glass text-slate-950 dark:text-white hover:scale-[1.02]'
               }`}
             >
               {verifiedSuccess ? (
@@ -252,13 +283,38 @@ export default function BiometricLockScreen({
             </button>
           </div>
 
-          <div className="mt-6 space-y-1.5">
-            <h1 className="text-2xl sm:text-[26px] font-display font-light text-slate-950 dark:text-white tracking-tight text-balance">
-              {statusHeadline}
-            </h1>
-            <p className="text-xs sm:text-[13px] font-light text-slate-500 dark:text-slate-400 max-w-[260px] mx-auto leading-relaxed">
-              {statusSubtitle}
-            </p>
+          <div className="mt-6 min-h-[68px] flex flex-col items-center justify-start">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={statusKey}
+                initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                className="space-y-1.5 text-center"
+              >
+                <h1
+                  className={`text-2xl sm:text-[26px] font-display font-light tracking-tight text-balance transition-colors duration-200 ${
+                    authFailed
+                      ? 'text-ledger-red'
+                      : verifiedSuccess
+                        ? 'text-ledger-green'
+                        : 'text-slate-950 dark:text-white'
+                  }`}
+                >
+                  {statusHeadline}
+                </h1>
+                <p
+                  className={`text-xs sm:text-[13px] font-light max-w-[260px] mx-auto leading-relaxed transition-colors duration-200 ${
+                    authFailed
+                      ? 'text-ledger-red opacity-85'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  {statusSubtitle}
+                </p>
+              </motion.div>
+            </AnimatePresence>
           </div>
         </div>
 
@@ -281,15 +337,6 @@ export default function BiometricLockScreen({
             )}
           </div>
         </div>
-
-        {errorMsg && (
-          <div
-            role="alert"
-            className="w-full px-4 py-3 rounded-2xl bg-ledger-red-subtle border border-ledger-red-subtle text-xs font-medium text-ledger-red leading-relaxed"
-          >
-            {errorMsg}
-          </div>
-        )}
       </main>
 
       {/* Bottom Thumb-Zone Actions */}
@@ -315,7 +362,7 @@ export default function BiometricLockScreen({
               <SolarIcon icon={RestartIcon} size={17} className={reducedMotion ? '' : 'animate-spin'} />
               <span>{lang === 'bn' ? 'যাচাই চলছে...' : 'Verifying...'}</span>
             </>
-          ) : errorMsg ? (
+          ) : authFailed ? (
             <>
               <SolarIcon icon={FingerprintIcon} size={17} />
               <span>{lang === 'bn' ? 'আবার চেষ্টা করুন' : 'Try Again'}</span>
@@ -323,7 +370,7 @@ export default function BiometricLockScreen({
           ) : (
             <>
               <SolarIcon icon={FingerprintIcon} size={17} />
-              <span>{lang === 'bn' ? 'বায়োমেট্রিক দিয়ে খুলুন' : 'Authenticate'}</span>
+              <span>{lang === 'bn' ? 'বায়োমেট্রিক দিয়ে খুলুন' : 'Authenticate'}</span>
             </>
           )}
         </button>

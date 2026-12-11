@@ -177,7 +177,7 @@ export default function AnalyticsManager({
     const [year, monthStr] = monthKey.split('-');
     const monthIndex = parseInt(monthStr, 10) - 1;
     const enMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    const bnMonths = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
+    const bnMonths = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
     const mName = lang === 'bn' ? bnMonths[monthIndex] : enMonths[monthIndex];
     const yName = lang === 'bn' ? toBnNum(year) : year;
     return `${mName} ${yName}`;
@@ -380,7 +380,7 @@ export default function AnalyticsManager({
         <StaggerReveal index={1} staggerMs={45} className="min-w-[80%] sm:min-w-[48%] md:min-w-0 snap-start shrink-0">
           <SpotlightCard className="surface-glass p-5 rounded-[26px] flex flex-col justify-between gap-3 h-full relative overflow-hidden">
             <div aria-hidden="true" className="geo-card-pattern geo-pattern-waves opacity-50" />
-            <span className={`relative z-10 ${labelClass}`}>{lang === 'bn' ? 'মাসিক আদায়' : 'Monthly Collected'}</span>
+            <span className={`relative z-10 ${labelClass}`}>{lang === 'bn' ? 'মাসিক আদায়' : 'Monthly Collected'}</span>
             <div className="relative z-10">
               <div className="text-2xl sm:text-3xl font-display font-light text-ledger-green tabular-nums flex items-baseline gap-1">
                 {lang === 'bn' && (
@@ -389,7 +389,7 @@ export default function AnalyticsManager({
                 <CountUpSpan value={monthlyMetrics.payments} lang={lang} prefix={lang === 'bn' ? '' : `${currencySymbol} `} enabled={animateOnDesktop} />
               </div>
               <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block font-light">
-                {lang === 'bn' ? 'মোট নগদ আদায়' : 'Payments received'}
+                {lang === 'bn' ? 'মোট নগদ আদায়' : 'Payments received'}
               </span>
             </div>
           </SpotlightCard>
@@ -401,7 +401,7 @@ export default function AnalyticsManager({
             <div className="relative z-10 space-y-1.5 min-w-0">
               <span className={labelClass}>{t.efficiency}</span>
               <div className="text-xs font-light text-slate-500 dark:text-slate-400">
-                {lang === 'bn' ? 'বাকি আদায়ের সাফল্য' : 'Recovery rate'}
+                {lang === 'bn' ? 'বাকি আদায়ের সাফল্য' : 'Recovery rate'}
               </div>
             </div>
             <CircularGauge
@@ -431,7 +431,7 @@ export default function AnalyticsManager({
                   {t.salesVsCollections}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-light">
-                  {lang === 'bn' ? 'গত ৬ মাসের বিলকৃত বকেয়া বনাম আদায়' : 'Trailing 6 months — invoiced charges vs settlements'}
+                  {lang === 'bn' ? 'গত ৬ মাসের বিলকৃত বকেয়া বনাম আদায়' : 'Trailing 6 months — invoiced charges vs settlements'}
                 </p>
               </div>
 
@@ -443,7 +443,7 @@ export default function AnalyticsManager({
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-ledger-green-solid shrink-0" />
-                    <span className="text-slate-600 dark:text-slate-300">{lang === 'bn' ? 'আদায়' : 'Cash'}</span>
+                    <span className="text-slate-600 dark:text-slate-300">{lang === 'bn' ? 'আদায়' : 'Cash'}</span>
                   </div>
                 </div>
 
@@ -485,7 +485,7 @@ export default function AnalyticsManager({
               <div className="relative z-10 h-52 flex flex-col items-center justify-center gap-2.5 text-slate-400 dark:text-slate-500">
                 <SolarIcon icon={Chart2Icon} size={30} className="opacity-50" />
                 <p className="text-xs font-light text-center">
-                  {lang === 'bn' ? 'গত ৬ মাসে কোনো লেনদেন পাওয়া যায়নি' : 'No transactions found in the last 6 months'}
+                  {lang === 'bn' ? 'গত ৬ মাসে কোনো লেনদেন পাওয়া যায়নি' : 'No transactions found in the last 6 months'}
                 </p>
               </div>
             ) : chartMode === 'trend' ? (
@@ -501,7 +501,7 @@ export default function AnalyticsManager({
                         {lang === 'bn' ? 'বাকি' : 'Credit'}: {currencySymbol}{compactChart(activePointData.dues, lang)}
                       </span>
                       <span className="text-ledger-green font-medium">
-                        {lang === 'bn' ? 'আদায়' : 'Cash'}: {currencySymbol}{compactChart(activePointData.payments, lang)}
+                        {lang === 'bn' ? 'আদায়' : 'Cash'}: {currencySymbol}{compactChart(activePointData.payments, lang)}
                       </span>
                       <span className={`font-medium ${activePointData.payments - activePointData.dues >= 0 ? 'text-ledger-green' : 'text-ledger-red'}`}>
                         {activePointData.payments - activePointData.dues >= 0 ? '+' : '-'}{currencySymbol}{compactChart(Math.abs(activePointData.payments - activePointData.dues), lang)}
@@ -676,7 +676,7 @@ export default function AnalyticsManager({
                         {lang === 'bn' ? 'বাকি' : 'Credit'}: {currencySymbol}{compactChart(activePointData.dues, lang)}
                       </span>
                       <span className="text-ledger-green font-medium">
-                        {lang === 'bn' ? 'আদায়' : 'Cash'}: {currencySymbol}{compactChart(activePointData.payments, lang)}
+                        {lang === 'bn' ? 'আদায়' : 'Cash'}: {currencySymbol}{compactChart(activePointData.payments, lang)}
                       </span>
                       <span className={`font-medium ${activePointData.payments - activePointData.dues >= 0 ? 'text-ledger-green' : 'text-ledger-red'}`}>
                         {activePointData.payments - activePointData.dues >= 0 ? '+' : '-'}{currencySymbol}{compactChart(Math.abs(activePointData.payments - activePointData.dues), lang)}
@@ -850,7 +850,7 @@ export default function AnalyticsManager({
                   {lang === 'bn' ? 'নিট প্রবাহ:' : 'Net:'} {netMonthBalance >= 0 ? '+' : '-'}{currencySymbol}{compactChart(Math.abs(netMonthBalance), lang)}
                 </span>
                 <span className="text-ledger-green font-mono tabular-nums">
-                  {lang === 'bn' ? 'আদায়' : 'Cash'} {formatNumber(cashSharePct, lang)}%
+                  {lang === 'bn' ? 'আদায়' : 'Cash'} {formatNumber(cashSharePct, lang)}%
                 </span>
               </div>
               <div className="h-[5px] w-full rounded-full bg-slate-900/[0.06] dark:bg-white/[0.08] flex items-center gap-[2px] overflow-hidden">
@@ -882,7 +882,7 @@ export default function AnalyticsManager({
               </h3>
               {topDebtors.length === 0 ? (
                 <p className="relative z-10 text-xs text-slate-500 dark:text-slate-400 py-3 font-light">
-                  {lang === 'bn' ? 'কোনো বকেয়া বাকি অ্যাকাউন্ট নেই!' : 'No unpaid customer accounts.'}
+                  {lang === 'bn' ? 'কোনো বকেয়া বাকি অ্যাকাউন্ট নেই!' : 'No unpaid customer accounts.'}
                 </p>
               ) : (
                 <div className="relative z-10 space-y-3">
@@ -930,7 +930,7 @@ export default function AnalyticsManager({
               </h3>
               {topPayers.length === 0 ? (
                 <p className="text-xs text-slate-500 dark:text-slate-400 py-3">
-                  {lang === 'bn' ? 'এই মাসে কোনো আদায় নেই!' : 'No payments received this month.'}
+                  {lang === 'bn' ? 'এই মাসে কোনো আদায় নেই!' : 'No payments received this month.'}
                 </p>
               ) : (
                 <div className="space-y-3">
