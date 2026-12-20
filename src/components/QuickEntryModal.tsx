@@ -6,6 +6,7 @@ import {
   AltArrowLeftIcon, AltArrowDownIcon, DangerTriangleIcon, BackspaceIcon, UserRoundedIcon, CardIcon, UsersGroupRoundedIcon, CalendarIcon
  } from '@solar-icons/react/dynamic';
 import { SolarIcon  } from './SolarIcon';
+import SlidableSegmentedControl from './SlidableSegmentedControl';
 import { translations, formatNumber, formatIndianNumberString, Language  } from '../lib/translations';
 import { triggerHaptic  } from '../lib/haptics';
 import { playSound } from '../lib/sounds';
@@ -588,28 +589,9 @@ function QuickEntryModalInner({
 
           {/* Header */}
           <div className="px-5 sm:px-6 pt-3.5 sm:pt-5 pb-3.5 border-b border-slate-900/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-3 shrink-0">
-            <div className="flex items-center gap-3 min-w-0">
-              <div
-                className={`w-10 h-10 rounded-2xl border flex items-center justify-center shrink-0 transition-colors ${
-                  type === 'due'
-                    ? 'bg-rose-500/[0.09] border-rose-500/20 text-rose-600 dark:text-rose-400'
-                    : 'bg-emerald-500/[0.09] border-emerald-500/20 text-emerald-600 dark:text-emerald-400'
-                }`}
-              >
-                {isCreditCardContext && type === 'due' ? (
-                  <SolarIcon icon={CardIcon} className="w-4.5 h-4.5" />
-                ) : type === 'due' ? (
-                  <SolarIcon icon={ArrowRightUpIcon} className="w-4.5 h-4.5" />
-                ) : (
-                  <SolarIcon icon={ArrowLeftDownIcon} className="w-4.5 h-4.5" />
-                )}
-              </div>
-              <div className="min-w-0">
-                <h3 className="font-display text-lg font-medium text-slate-950 dark:text-white tracking-tight truncate leading-tight">
-                  {t.quickEntryTitle}
-                </h3>
-              </div>
-            </div>
+            <h3 className="font-display text-lg font-medium text-slate-950 dark:text-white tracking-tight truncate leading-tight">
+              {t.quickEntryTitle}
+            </h3>
             <button
               type="button"
               onClick={() => {
@@ -620,7 +602,7 @@ function QuickEntryModalInner({
               aria-label="Close"
               id="close_modal_btn"
             >
-              <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+              <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
             </button>
           </div>
 
@@ -637,6 +619,7 @@ function QuickEntryModalInner({
                   const selectType = (nextType: 'due' | 'payment', soundType: 'toggle' | 'swipe' = 'toggle') => {
                     if (type === nextType) return;
                     triggerHaptic('single');
+                    playSound('touch');
                     playSound(soundType, nextType === 'payment' ? 'on' : 'off');
                     setType(nextType);
                     setSelectedTag(null);
@@ -715,8 +698,10 @@ function QuickEntryModalInner({
                     >
                       <div
                         aria-hidden="true"
-                        className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-slate-950 dark:bg-white shadow-sm will-change-transform ${
-                          switchDragPct !== null ? '' : 'transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                        className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full sig-btn-surface sig-no-shadow border will-change-transform transition-transform ${
+                          switchDragPct !== null
+                            ? 'duration-100 ease-out'
+                            : 'duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
                         }`}
                         style={{
                           transform: `translate3d(${thumbPct}%, 0, 0)`
@@ -724,31 +709,27 @@ function QuickEntryModalInner({
                       />
                       <button
                         type="button"
-                        data-sound="toggle"
+                        data-sound="none"
                         aria-checked={visualSide === 'due'}
                         onClick={() => {
                           if (suppressSwitchClickRef.current) return;
                           selectType('due', 'toggle');
                         }}
-                        className={`relative z-10 py-2.5 px-3 rounded-full flex items-center justify-center gap-2 transition-colors duration-200 cursor-pointer ${
+                        className={`relative z-10 py-2.5 px-3 rounded-full flex items-center justify-center gap-2 transition-colors duration-300 cursor-pointer ${
                           visualSide === 'due'
-                            ? 'text-white dark:text-slate-950'
+                            ? 'text-[var(--sig-text)]'
                             : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                         }`}
                         id="tab_give_due"
                       >
-                        <span className={`inline-flex items-center justify-center shrink-0 transition-colors ${
-                          visualSide === 'due'
-                            ? 'text-rose-400 dark:text-rose-600'
-                            : 'opacity-70'
-                        }`}>
-                          {isCreditCardContext ? (
-                            <SolarIcon icon={CardIcon} className="w-3.5 h-3.5" />
-                          ) : (
-                            <SolarIcon icon={ArrowRightUpIcon} className="w-3.5 h-3.5" />
-                          )}
-                        </span>
-                        <span className="text-xs sm:text-[13px] font-medium truncate">
+                        <SolarIcon
+                          icon={isCreditCardContext ? CardIcon : ArrowRightUpIcon}
+                          weight={visualSide === 'due' ? 'Bold' : undefined}
+                          className={`w-4 h-4 shrink-0 transition-colors ${
+                            visualSide === 'due' ? 'text-[var(--sig-text)]' : 'opacity-70'
+                          }`}
+                        />
+                        <span className="text-[13px] sm:text-sm font-medium truncate">
                           {isCreditCardContext
                             ? (lang === 'bn' ? 'কার্ড বিল যোগ' : 'Add Card Bill')
                             : t.giveDue}
@@ -757,27 +738,27 @@ function QuickEntryModalInner({
 
                       <button
                         type="button"
-                        data-sound="toggle"
+                        data-sound="none"
                         aria-checked={visualSide === 'payment'}
                         onClick={() => {
                           if (suppressSwitchClickRef.current) return;
                           selectType('payment', 'toggle');
                         }}
-                        className={`relative z-10 py-2.5 px-3 rounded-full flex items-center justify-center gap-2 transition-colors duration-200 cursor-pointer ${
+                        className={`relative z-10 py-2.5 px-3 rounded-full flex items-center justify-center gap-2 transition-colors duration-300 cursor-pointer ${
                           visualSide === 'payment'
-                            ? 'text-white dark:text-slate-950'
+                            ? 'text-[var(--sig-text)]'
                             : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                         }`}
                         id="tab_get_payment"
                       >
-                        <span className={`inline-flex items-center justify-center shrink-0 transition-colors ${
-                          visualSide === 'payment'
-                            ? 'text-emerald-400 dark:text-emerald-600'
-                            : 'opacity-70'
-                        }`}>
-                          <SolarIcon icon={ArrowLeftDownIcon} className="w-3.5 h-3.5" />
-                        </span>
-                        <span className="text-xs sm:text-[13px] font-medium truncate">
+                        <SolarIcon
+                          icon={ArrowLeftDownIcon}
+                          weight={visualSide === 'payment' ? 'Bold' : undefined}
+                          className={`w-4 h-4 shrink-0 transition-colors ${
+                            visualSide === 'payment' ? 'text-[var(--sig-text)]' : 'opacity-70'
+                          }`}
+                        />
+                        <span className="text-[13px] sm:text-sm font-medium truncate">
                           {isCreditCardContext
                             ? (lang === 'bn' ? 'কার্ড বিল পরিশোধ' : 'Pay Card Bill')
                             : t.getPayment}
@@ -786,28 +767,13 @@ function QuickEntryModalInner({
                     </div>
                   );
                 })()}
-                <p className="text-[11px] text-center text-slate-500 dark:text-slate-400 font-normal">
-                  {type === 'due'
-                    ? (isCreditCardContext
-                        ? (lang === 'bn' ? 'কার্ড দিয়ে কেনাকাটা বা বিল খরচ' : 'Charge added to card cycle')
-                        : (lang === 'bn' ? 'গ্রাহকের খতিয়ানে নতুন বাকি যুক্ত হবে' : 'Recorded as receivable balance'))
-                    : (isCreditCardContext
-                        ? (lang === 'bn' ? 'কার্ডের বিল পরিশোধ করা হলো' : 'Payment deducted from card balance')
-                        : (lang === 'bn' ? 'নগদ আদায় বকেয়া থেকে বিয়োগ হবে' : 'Deducted from outstanding due'))}
-                </p>
               </div>
 
-              {/* 2. Monumental Open Editorial Amount Stage */}
-              <div className="relative overflow-hidden rounded-[24px] surface-subcard border border-slate-900/[0.07] dark:border-white/[0.08] p-4 sm:p-5 space-y-3">
-                <div
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute -top-12 -right-12 w-36 h-36 rounded-full blur-2xl opacity-60 transition-colors duration-300 ${
-                    type === 'due' ? 'bg-rose-500/12' : 'bg-emerald-500/12'
-                  }`}
-                />
+              {/* 2. Amount Input Section (Unwrapped) */}
+              <div className="space-y-3">
                 <div className="relative h-6 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className={lang === 'bn' ? 'text-[11px] font-medium tracking-normal text-slate-500 dark:text-slate-400' : 'micro-mono-label text-slate-500 dark:text-slate-400 font-medium'}>
+                    <span className={lang === 'bn' ? 'text-[11px] font-medium tracking-normal text-slate-500 dark:text-slate-400' : 'micro-mono-label font-medium'}>
                       {t.amountLabel}
                     </span>
                   </div>
@@ -832,11 +798,15 @@ function QuickEntryModalInner({
                 </div>
 
                 <div className="group relative flex items-baseline gap-2 pb-2.5">
-                  <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-slate-900/[0.06] dark:bg-white/[0.07]" />
-                  <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] bg-slate-900/40 dark:bg-white/40 origin-center scale-x-0 group-focus-within:scale-x-100 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]" />
-                  <span className={`font-display text-2xl sm:text-3xl font-light select-none shrink-0 ${
-                    type === 'due' ? 'text-rose-500/80 dark:text-rose-400/80' : 'text-emerald-600/80 dark:text-emerald-400/80'
-                  }`}>
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-slate-900/[0.12] dark:bg-white/[0.14] group-focus-within:bg-slate-900/30 dark:group-focus-within:bg-white/30 transition-colors duration-200"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] bg-slate-900/45 dark:bg-white/45 origin-center scale-x-0 group-focus-within:scale-x-100 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  />
+                  <span className="font-display text-3xl sm:text-[32px] font-light select-none shrink-0 text-slate-400 dark:text-slate-500">
                     {currencySymbol}
                   </span>
                   <input
@@ -857,7 +827,7 @@ function QuickEntryModalInner({
                       }
                       setAmountInput(formatIndianNumberString(sanitized));
                     }}
-                    className="w-full bg-transparent text-slate-950 dark:text-white font-display font-light text-3xl sm:text-4xl tracking-tight tabular-nums focus:outline-none placeholder:text-slate-300 dark:placeholder:text-white/15"
+                    className="w-full bg-transparent text-slate-950 dark:text-white font-display font-light text-4xl sm:text-[42px] leading-tight tracking-tight tabular-nums focus:outline-none placeholder:text-slate-300 dark:placeholder:text-white/15"
                     required
                   />
                 </div>
@@ -899,25 +869,18 @@ function QuickEntryModalInner({
                           }
                         }
                       }}
-                      className={`w-full flex items-center text-left gap-2.5 px-3 py-2.5 rounded-2xl border cursor-pointer transition-colors select-none ${
+                      className={`w-full flex items-center justify-between text-left gap-2.5 px-3.5 py-2.5 rounded-2xl border border-slate-900/[0.07] dark:border-white/[0.08] cursor-pointer transition-colors select-none ${
                         isChecked
-                          ? 'bg-amber-500/10 border-amber-500/40'
-                          : 'bg-slate-900/[0.02] dark:bg-white/[0.03] border-slate-900/[0.07] dark:border-white/[0.08] hover:bg-slate-900/[0.04]'
+                          ? 'bg-amber-500/[0.11] dark:bg-amber-500/[0.14]'
+                          : 'bg-slate-900/[0.02] dark:bg-white/[0.03] hover:bg-slate-900/[0.04]'
                       }`}
                     >
-                      <span
-                        aria-hidden="true"
-                        className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
-                          isChecked
-                            ? 'bg-amber-500 border-amber-500 text-white'
-                            : 'border-amber-500/60 bg-transparent'
-                        }`}
-                      >
-                        {isChecked && <SolarIcon icon={CheckCircleIcon} className="w-3 h-3" />}
-                      </span>
-                      <span className="text-xs font-medium text-amber-800 dark:text-amber-200 select-none">
+                      <span className="text-[13px] font-medium text-amber-800 dark:text-amber-200 select-none">
                         {lang === 'bn' ? 'পূর্ববর্তী মাসের বিল্ড বকেয়া পরিশোধ করুন' : "Pay billed (previous month's)"} ({currencySymbol}{formatNumber(creditCardBilledDue, lang)})
                       </span>
+                      {isChecked && (
+                        <SolarIcon icon={CheckCircleIcon} className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                      )}
                     </button>
                   );
                 })()}
@@ -945,27 +908,20 @@ function QuickEntryModalInner({
                           setAmountInput('');
                         }
                       }}
-                      className={`w-full flex items-center text-left gap-2.5 px-3 py-2.5 rounded-2xl border cursor-pointer transition-colors select-none ${
+                      className={`w-full flex items-center justify-between text-left gap-2.5 px-3.5 py-2.5 rounded-2xl border border-slate-900/[0.07] dark:border-white/[0.08] cursor-pointer transition-colors select-none ${
                         isChecked
-                          ? 'bg-emerald-500/10 border-emerald-500/40'
-                          : 'bg-slate-900/[0.02] dark:bg-white/[0.03] border-slate-900/[0.07] dark:border-white/[0.08] hover:bg-slate-900/[0.04]'
+                          ? 'bg-emerald-500/[0.11] dark:bg-emerald-500/[0.14]'
+                          : 'bg-slate-900/[0.02] dark:bg-white/[0.03] hover:bg-slate-900/[0.04]'
                       }`}
                     >
-                      <span
-                        aria-hidden="true"
-                        className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
-                          isChecked
-                            ? 'bg-emerald-600 border-emerald-600 text-white'
-                            : 'border-emerald-600/55 dark:border-emerald-400/55 bg-transparent'
-                        }`}
-                      >
-                        {isChecked && <SolarIcon icon={CheckCircleIcon} className="w-3 h-3" />}
-                      </span>
-                      <span className="text-xs font-medium text-slate-900 dark:text-white select-none">
+                      <span className="text-[13px] font-medium text-slate-900 dark:text-white select-none">
                         {(currentCustomer as any).accountType === 'credit_card'
                           ? (lang === 'bn' ? 'সম্পূর্ণ কার্ড বিল পরিশোধ করুন' : 'Pay total card balance')
                           : (lang === 'bn' ? 'সম্পূর্ণ বকেয়া পরিশোধ করুন' : 'Settle complete due')} ({currencySymbol}{formatNumber(targetDue, lang)})
                       </span>
+                      {isChecked && (
+                        <SolarIcon icon={CheckCircleIcon} className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      )}
                     </button>
                   );
                 })()}
@@ -977,7 +933,7 @@ function QuickEntryModalInner({
                       key={val}
                       type="button"
                       onClick={() => handleQuickAddAmount(val)}
-                      className="px-2.5 py-1 bg-slate-900/[0.04] hover:bg-slate-900/[0.08] dark:bg-white/[0.06] dark:hover:bg-white/[0.11] text-slate-800 dark:text-slate-200 font-medium rounded-full transition-colors text-[11px] cursor-pointer tabular-nums font-mono touch-press"
+                      className="px-3.5 py-1.5 bg-slate-900/[0.04] hover:bg-slate-900/[0.08] dark:bg-white/[0.06] dark:hover:bg-white/[0.11] text-slate-800 dark:text-slate-200 font-medium rounded-full transition-colors text-[12.5px] cursor-pointer tabular-nums font-mono touch-press"
                     >
                       +{formatNumber(val, lang)}
                     </button>
@@ -994,18 +950,18 @@ function QuickEntryModalInner({
                   <button
                     type="button"
                     onClick={() => setShowAddNewCustomer(!showAddNewCustomer)}
-                    className="text-slate-900 dark:text-white font-medium text-[11px] flex items-center gap-1.5 surface-subcard border hover:bg-slate-900/[0.06] dark:hover:bg-white/[0.08] px-3 py-1 rounded-full cursor-pointer transition-colors"
+                    className="text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition-colors flex items-center gap-1.5 cursor-pointer py-1 px-0.5"
                     id="toggle_new_cust_btn"
                   >
                     {showAddNewCustomer ? (
                       <>
-                        <SolarIcon icon={AltArrowLeftIcon} className="w-3 h-3" />
+                        <SolarIcon icon={AltArrowLeftIcon} className="w-3.5 h-3.5" />
                         <span>{lang === 'bn' ? 'তালিকায় ফিরুন' : 'Back to List'}</span>
                       </>
                     ) : (
                       <>
-                        <SolarIcon icon={UserPlusIcon} className="w-3 h-3" />
-                        <span>{lang === 'bn' ? 'নতুন গ্রাহক' : 'New Client'}</span>
+                        <SolarIcon icon={UserPlusIcon} className="w-3.5 h-3.5" />
+                        <span>{lang === 'bn' ? 'নতুন গ্রাহক' : 'New Customer'}</span>
                       </>
                     )}
                   </button>
@@ -1017,10 +973,10 @@ function QuickEntryModalInner({
                       <SolarIcon icon={MagnifierIcon} className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
                       <input
                         type="text"
-                        placeholder={lang === 'bn' ? 'গ্রাহক খুঁজুন...' : 'Search client...'}
+                        placeholder={lang === 'bn' ? 'গ্রাহক খুঁজুন...' : 'Search customer...'}
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="w-full pl-9 pr-10 py-2 rounded-full border border-slate-900/[0.08] dark:border-white/[0.08] surface-subcard text-slate-950 dark:text-white font-medium text-xs sm:text-sm focus:border-slate-900/30 dark:focus:border-white/30 focus:outline-none transition-colors"
+                        className="w-full h-[46px] pl-9 pr-10 rounded-full border border-slate-900/[0.08] dark:border-white/[0.08] surface-subcard text-slate-950 dark:text-white font-medium text-sm focus:border-slate-900/30 dark:focus:border-white/30 focus:outline-none transition-colors"
                       />
                       {searchQuery && (
                         <button
@@ -1048,9 +1004,9 @@ function QuickEntryModalInner({
                               setPaymentQuickFillIntent(null);
                               setSelectedCustomerId(selectedCustomerId === c.id ? '' : c.id);
                             }}
-                            className={`px-3 py-2.5 text-left rounded-2xl transition-colors text-xs truncate flex items-center justify-between cursor-pointer ${
+                            className={`h-[46px] px-3.5 text-left rounded-2xl transition-colors text-[13px] truncate flex items-center justify-between cursor-pointer ${
                               selectedCustomerId === c.id
-                                ? 'bg-slate-950 text-white border border-slate-950 font-medium dark:bg-white dark:text-slate-950 dark:border-white shadow-xs'
+                                ? 'sig-btn-surface sig-no-shadow border font-medium'
                                 : 'surface-subcard border border-slate-900/[0.07] dark:border-white/[0.08] hover:bg-slate-900/[0.05] dark:hover:bg-white/[0.07] text-slate-900 dark:text-white font-medium'
                             }`}
                           >
@@ -1065,17 +1021,21 @@ function QuickEntryModalInner({
                                   />
                                 </span>
                               ) : c.accountType === 'credit_card' ? (
-                                <SolarIcon icon={CardIcon} className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                                <SolarIcon
+                                  icon={CardIcon}
+                                  weight={selectedCustomerId === c.id ? 'Bold' : undefined}
+                                  className="w-3.5 h-3.5 shrink-0 opacity-75"
+                                />
                               ) : null}
                               <span className="truncate">{c.name}</span>
                             </span>
-                            {selectedCustomerId === c.id && <SolarIcon icon={CheckCircleIcon} className="w-3.5 h-3.5 shrink-0 ml-1" />}
+                            {selectedCustomerId === c.id && <SolarIcon icon={CheckCircleIcon} weight="Bold" className="w-3.5 h-3.5 shrink-0 ml-1" />}
                           </button>
                         ))}
 
                         {filteredCustomers.length === 0 && (
                           <div className="col-span-2 w-full text-center py-4 bg-slate-900/[0.02] dark:bg-white/[0.02] rounded-2xl border border-dashed border-slate-900/[0.2] dark:border-white/[0.2] text-slate-500 dark:text-slate-400 text-xs">
-                            {lang === 'bn' ? 'কোনো গ্রাহক মেলেনি। উপরে "+ নতুন গ্রাহক" চাপুন।' : 'No matching client. Tap "+ New Client" above.'}
+                            {lang === 'bn' ? 'কোনো গ্রাহক মেলেনি। উপরে "+ নতুন গ্রাহক" চাপুন।' : 'No matching customer. Tap "+ New Customer" above.'}
                           </div>
                         )}
                       </div>
@@ -1098,45 +1058,32 @@ function QuickEntryModalInner({
                   </div>
                 ) : (
                   <div className="p-4 surface-subcard rounded-[22px] border border-slate-900/[0.08] dark:border-white/[0.09] space-y-3.5">
-                    <div className="relative grid grid-cols-2 p-1 rounded-full bg-slate-900/[0.05] dark:bg-white/[0.05] border border-slate-900/[0.07] dark:border-white/[0.08]">
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-slate-950 dark:bg-white shadow-sm will-change-transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                        style={{
-                          transform: `translate3d(${newAccountType === 'credit_card' ? '100%' : '0%'}, 0, 0)`
-                        }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          triggerHaptic('tick');
-                          setNewAccountType('standard');
-                        }}
-                        className={`relative z-10 py-1.5 px-3 rounded-full text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors duration-200 ${
-                          newAccountType === 'standard'
-                            ? 'text-white dark:text-slate-950'
-                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
-                        }`}
-                      >
-                        <SolarIcon icon={UsersGroupRoundedIcon} className="w-3.5 h-3.5" />
-                        <span className="truncate">{lang === 'bn' ? 'গ্রাহক খতিয়ান' : 'Customer Ledger'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          triggerHaptic('tick');
-                          setNewAccountType('credit_card');
-                        }}
-                        className={`relative z-10 py-1.5 px-3 rounded-full text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors duration-200 ${
-                          newAccountType === 'credit_card'
-                            ? 'text-white dark:text-slate-950'
-                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
-                        }`}
-                      >
-                        <SolarIcon icon={CardIcon} className="w-3.5 h-3.5" />
-                        <span className="truncate">{lang === 'bn' ? 'ক্রেডিট কার্ড' : 'Credit Card'}</span>
-                      </button>
-                    </div>
+                    <SlidableSegmentedControl
+                      value={newAccountType}
+                      onChange={(next) => setNewAccountType(next)}
+                      className="bg-slate-900/[0.05] dark:bg-white/[0.05]"
+                      buttonClassName="py-2.5 px-3 text-xs"
+                      options={[
+                        {
+                          value: 'standard',
+                          label: (
+                            <>
+                              <SolarIcon icon={UsersGroupRoundedIcon} weight={newAccountType === 'standard' ? 'Bold' : undefined} className="w-3.5 h-3.5" />
+                              <span className="truncate">{lang === 'bn' ? 'গ্রাহক খতিয়ান' : 'Customer Ledger'}</span>
+                            </>
+                          ),
+                        },
+                        {
+                          value: 'credit_card',
+                          label: (
+                            <>
+                              <SolarIcon icon={CardIcon} weight={newAccountType === 'credit_card' ? 'Bold' : undefined} className="w-3.5 h-3.5" />
+                              <span className="truncate">{lang === 'bn' ? 'ক্রেডিট কার্ড' : 'Credit Card'}</span>
+                            </>
+                          ),
+                        },
+                      ]}
+                    />
 
                     <div className="space-y-1">
                       <label className={lang === 'bn' ? 'text-[11px] font-medium tracking-normal text-slate-500 dark:text-slate-400 block overflow-hidden' : 'micro-mono-label font-medium block overflow-hidden'}>
@@ -1229,7 +1176,7 @@ function QuickEntryModalInner({
                               }
                               setNewBillingDay(String(Math.min(31, Math.max(1, parseInt(clean, 10)))));
                             }}
-                            className="w-20 px-2.5 py-1.5 text-center border border-slate-900/[0.08] dark:border-white/[0.08] rounded-xl bg-white/60 dark:bg-white/[0.04] text-slate-950 dark:text-white font-mono font-medium text-xs focus:outline-none"
+                            className="w-20 px-2.5 py-2.5 text-center border border-slate-900/[0.08] dark:border-white/[0.08] rounded-xl bg-white/60 dark:bg-white/[0.04] text-slate-950 dark:text-white font-mono font-medium text-xs focus:outline-none"
                           />
                         </motion.div>
                       )}
@@ -1286,27 +1233,12 @@ function QuickEntryModalInner({
                 ref={submitBtnRef}
                 type="submit"
                 disabled={isSubmitting}
-                className={`group relative w-full py-3.5 px-12 rounded-full font-medium text-sm flex items-center justify-center transition-[background-color,box-shadow,transform,opacity] duration-200 cursor-pointer select-none touch-press bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-950 shadow-[0_14px_28px_-12px_rgba(15,23,42,0.45)] dark:shadow-[0_14px_28px_-12px_rgba(255,255,255,0.22)] border border-slate-950 dark:border-white ${
+                className={`group relative w-full py-3.5 px-6 rounded-full sig-btn-surface border font-medium text-sm flex items-center justify-center gap-2 transition-[background-color,box-shadow,transform,opacity] duration-200 cursor-pointer select-none touch-press ${
                   isSubmitting ? 'opacity-70 cursor-not-allowed' : ''
                 }`}
                 id="save_transaction_btn"
               >
-                <span
-                  className={`absolute left-3 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-colors ${
-                    type === 'due'
-                      ? 'bg-rose-500/22 text-rose-400 dark:bg-rose-500/15 dark:text-rose-600'
-                      : 'bg-emerald-500/22 text-emerald-400 dark:bg-emerald-500/15 dark:text-emerald-600'
-                  }`}
-                >
-                  {isSubmitting ? (
-                    <LoadingSpinner size="xs" />
-                  ) : type === 'due' ? (
-                    <SolarIcon icon={ArrowRightUpIcon} className="w-3.5 h-3.5" />
-                  ) : (
-                    <SolarIcon icon={ArrowLeftDownIcon} className="w-3.5 h-3.5" />
-                  )}
-                </span>
-
+                {isSubmitting && <LoadingSpinner size="xs" />}
                 <span className="font-display text-[13.5px] font-medium tracking-tight truncate text-center">
                   {isSubmitting
                     ? typeof navigator !== 'undefined' && navigator.onLine
@@ -1382,7 +1314,7 @@ function QuickEntryModalInner({
                     onClose();
                   }
                 }}
-                className="w-full py-3 bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-medium rounded-full cursor-pointer text-xs transition-colors touch-press"
+                className="w-full py-3 sig-btn-surface border font-medium rounded-full cursor-pointer text-xs transition-colors touch-press"
               >
                 {t.viewExistingEntry}
               </button>

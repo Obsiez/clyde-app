@@ -1,5 +1,6 @@
 import { doc, getDoc, setDoc  } from 'firebase/firestore';
 import { db, auth  } from '../firebase';
+import firebaseConfig from '../../firebase-applet-config.json';
 import {
   BankAccountEntry,
   MfsAccountEntry,
@@ -724,6 +725,108 @@ export async function savePaymentStash(profile: PaymentStashProfile): Promise<Sa
   return { cloudPublicSynced, cloudPrivateSynced, publicPermissionDenied };
 }
 
+function parseFirestoreRestValue(value: any): any {
+  if (!value || typeof value !== 'object') return undefined;
+  if ('stringValue' in value) return value.stringValue;
+  if ('integerValue' in value) return Number(value.integerValue);
+  if ('doubleValue' in value) return Number(value.doubleValue);
+  if ('booleanValue' in value) return Boolean(value.booleanValue);
+  if ('nullValue' in value) return null;
+  if ('timestampValue' in value) return value.timestampValue;
+  if ('arrayValue' in value) {
+    const values = value.arrayValue?.values;
+    return Array.isArray(values) ? values.map(parseFirestoreRestValue) : [];
+  }
+  if ('mapValue' in value) {
+    const fields = value.mapValue?.fields || {};
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(fields)) {
+      out[k] = parseFirestoreRestValue(v);
+    }
+    return out;
+  }
+  return undefined;
+}
+
+const inFlightPublicStashFetches = new Map<string, Promise<PaymentStashProfile | null>>();
+
+/**
+ * Fast-path public Firestore REST GET for payment_stashes/{ownerUid}.
+ * Avoids waiting on IndexedDB persistentLocalCache & WebChannel cold start
+ * when a non-PWA / first-time visitor scans a payment QR code.
+ */
+export function fetchPublicStashViaRest(ownerUid: string): Promise<PaymentStashProfile | null> {
+  if (!ownerUid || ownerUid === 'local-guest-session') return Promise.resolve(null);
+  const existing = inFlightPublicStashFetches.get(ownerUid);
+  if (existing) return existing;
+
+  const projectId = firebaseConfig.projectId;
+  const dbId = firebaseConfig.firestoreDatabaseId || '(default)';
+  if (!projectId) return Promise.resolve(null);
+
+  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+    projectId
+  )}/databases/${encodeURIComponent(dbId)}/documents/payment_stashes/${encodeURIComponent(ownerUid)}`;
+
+  const promise = (async () => {
+    const controller = new AbortController();
+    const timer = typeof window !== 'undefined' ? window.setTimeout(() => controller.abort(), 4500) : null;
+    try {
+      const res = await fetch(url, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        signal: controller.signal,
+      });
+      if (!res.ok) return null;
+      const docJson = await res.json();
+      const fields = docJson?.fields;
+      if (!fields || typeof fields !== 'object') return null;
+
+      const parsed: Record<string, any> = {};
+      for (const [k, v] of Object.entries(fields)) {
+        parsed[k] = parseFirestoreRestValue(v);
+      }
+
+      const profile: PaymentStashProfile = {
+        ownerUid: parsed.ownerUid || ownerUid,
+        qrId: parsed.qrId || getOwnerQrId(parsed.ownerUid || ownerUid),
+        ownerName: parsed.ownerName || 'CLYDE User',
+        ownerPhotoUrl: parsed.ownerPhotoUrl ?? null,
+        mfsAccounts: Array.isArray(parsed.mfsAccounts) ? parsed.mfsAccounts : [],
+        bankAccounts: Array.isArray(parsed.bankAccounts) ? parsed.bankAccounts : [],
+        updatedAt: parsed.updatedAt || new Date().toISOString(),
+      };
+
+      try {
+        localStorage.setItem(`${STASH_LOCAL_PREFIX}${ownerUid}`, JSON.stringify(profile));
+      } catch {}
+
+      return profile;
+    } catch {
+      return null;
+    } finally {
+      if (timer !== null && typeof window !== 'undefined') {
+        window.clearTimeout(timer);
+      }
+      inFlightPublicStashFetches.delete(ownerUid);
+    }
+  })();
+
+  inFlightPublicStashFetches.set(ownerUid, promise);
+  return promise;
+}
+
+export function prefetchPaymentStashFromSearch(search: string): void {
+  if (!search) return;
+  try {
+    const params = new URLSearchParams(search);
+    const ownerUid = (params.get('pay') || params.get('stash') || '').trim();
+    if (ownerUid && ownerUid !== 'local-guest-session') {
+      void fetchPublicStashViaRest(ownerUid);
+    }
+  } catch {}
+}
+
 export async function fetchPaymentStashForViewer(
   ownerUid: string,
   fallbackProfile?: PaymentStashProfile | null
@@ -732,6 +835,17 @@ export async function fetchPaymentStashForViewer(
 
   const isGuest = ownerUid === 'local-guest-session';
   if (!isGuest) {
+    // 1. Fast direct REST GET (zero Firestore SDK / IndexedDB / WebChannel wait)
+    const restData = await fetchPublicStashViaRest(ownerUid);
+    if (restData) {
+      return {
+        ...restData,
+        qrId: restData.qrId || getOwnerQrId(ownerUid),
+        ownerPhotoUrl: restData.ownerPhotoUrl || fallbackProfile?.ownerPhotoUrl || null,
+      };
+    }
+
+    // 2. Fallback to Firestore SDK (benefits from persistent local cache when offline)
     try {
       const pubSnap = await getDoc(doc(db, 'payment_stashes', ownerUid));
       if (pubSnap.exists()) {

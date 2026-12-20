@@ -1420,7 +1420,6 @@ const RAW_SOLAR_ICONS: ReadonlyArray<readonly [string, string, string]> = [
   ["SoundwaveIcon","soundwave","Soundwave"],
   ["SoundwaveCircleIcon","soundwave-circle","Soundwave Circle"],
   ["SoundwaveSquareIcon","soundwave-square","Soundwave Square"],
-  ["SparklesIcon","sparkles","Sparkles"],
   ["SpeakerIcon","speaker","Speaker"],
   ["SpeakerMinimalisticIcon","speaker-minimalistic","Speaker Minimalistic"],
   ["SpecialEffectsIcon","special-effects","Special Effects"],

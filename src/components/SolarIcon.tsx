@@ -32,11 +32,11 @@ const SolarThemeContext = createContext<SolarThemeContextValue>({
   style: 'line-duotone',
   weight: 'LineDuotone',
   combo: 'monochrome',
-  fillOpacity: 38,
+  fillOpacity: 50,
   accentHex: '#2E3035',
   primaryColorOnSurface: undefined,
   secondaryColor: '#64748B',
-  secondaryOpacity: 0.38,
+  secondaryOpacity: 0.5,
 });
 
 export function useSolarIconTheme() {
@@ -59,8 +59,12 @@ export const SolarThemeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     syncIconRootCssVariables();
 
     const onIconChanged = () => {
+      const darkNow = document.documentElement.classList.contains('dark');
+      lastDarkRef.current = darkNow;
+      setIsDark(darkNow);
+      setAccentHex(getSavedAccentColor(darkNow));
       setStyle(getSavedIconStyle());
-      setCombo(getSavedIconCombo());
+      setCombo(getSavedIconCombo(darkNow));
       setFillOpacity(getSavedIconFillOpacity());
       setCustomPrimary(getSavedIconCustomPrimary());
       setCustomSecondary(getSavedIconCustomSecondary());
@@ -77,8 +81,10 @@ export const SolarThemeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
             if (darkNow === lastDarkRef.current) return;
             lastDarkRef.current = darkNow;
             setIsDark(darkNow);
+            setCombo(getSavedIconCombo(darkNow));
+            setFillOpacity(getSavedIconFillOpacity());
             setAccentHex(getSavedAccentColor(darkNow));
-            syncIconRootCssVariables();
+            syncIconRootCssVariables(darkNow);
           })
         : null;
 

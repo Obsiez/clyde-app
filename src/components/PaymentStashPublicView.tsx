@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeftIcon,
   CheckCircleIcon,
@@ -21,6 +21,7 @@ import {
   getMfsLogoUrl,
   getMfsPresetMeta,
   getOwnerQrId,
+  preloadPaymentLogos,
 } from '../lib/paymentStash';
 import { Language  } from '../lib/translations';
 import { openExternalLink } from '../lib/externalLinks';
@@ -28,6 +29,45 @@ import { useBackLayer } from '../lib/backNavigation';
 import { ClydeWordmark  } from './ClydeLogo';
 import { SolarIcon  } from './SolarIcon';
 import ModalPortal, { useModalScrollLock } from './ModalPortal';
+
+function CopyActionButton({
+  copied,
+  onClick,
+  lang,
+}: {
+  copied: boolean;
+  onClick: () => void;
+  lang: Language;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-live="polite"
+      aria-label={copied ? (lang === 'bn' ? 'কপি হয়েছে' : 'Copied') : (lang === 'bn' ? 'কপি করুন' : 'Copy')}
+      title={copied ? (lang === 'bn' ? 'কপি হয়েছে' : 'Copied') : (lang === 'bn' ? 'কপি করুন' : 'Copy')}
+      className="w-10 h-10 -mr-1.5 inline-grid place-items-center bg-transparent border-0 p-0 cursor-pointer touch-press shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 dark:focus-visible:ring-white/25 rounded-lg"
+    >
+      <span
+        aria-hidden={copied}
+        className={`col-start-1 row-start-1 flex items-center justify-center text-slate-400 hover:text-slate-900 dark:text-slate-500 dark:hover:text-white transition-[opacity,transform,color] duration-200 ease-out ${
+          copied ? 'opacity-0 scale-75 pointer-events-none' : 'opacity-100 scale-100'
+        }`}
+      >
+        <SolarIcon icon={CopyIcon} className="w-[18px] h-[18px]" />
+      </span>
+
+      <span
+        aria-hidden={!copied}
+        className={`col-start-1 row-start-1 flex items-center justify-center text-emerald-600 dark:text-emerald-400 transition-[opacity,transform] duration-200 ease-out ${
+          copied ? 'opacity-100 scale-100' : 'opacity-0 scale-75 pointer-events-none'
+        }`}
+      >
+        <SolarIcon icon={CheckCircleIcon} className="w-[19px] h-[19px]" />
+      </span>
+    </button>
+  );
+}
 
 interface PaymentStashContentProps {
   profile: PaymentStashProfile | null;
@@ -45,21 +85,34 @@ export function PaymentStashReadOnlyContent({
   onBackToApp,
 }: PaymentStashContentProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
   const [brokenAvatar, setBrokenAvatar] = useState(false);
 
   useEffect(() => {
     setBrokenAvatar(false);
   }, [profile?.ownerPhotoUrl]);
 
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
   const handleCopy = async (text: string, key: string) => {
     if (!text) return;
     triggerHaptic('single');
     try {
       await navigator.clipboard.writeText(text);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
       setCopiedKey(key);
-      window.setTimeout(() => {
+      copyTimerRef.current = window.setTimeout(() => {
         setCopiedKey((prev) => (prev === key ? null : prev));
-      }, 1800);
+        copyTimerRef.current = null;
+      }, 1900);
     } catch {
       toast.error(lang === 'bn' ? 'কপি করা যায়নি' : 'Failed to copy');
     }
@@ -107,7 +160,7 @@ export function PaymentStashReadOnlyContent({
           <button
             type="button"
             onClick={onBackToApp}
-            className="mt-2 px-4 py-2 rounded-full bg-slate-950 text-white dark:bg-white dark:text-slate-950 text-xs font-medium cursor-pointer touch-press"
+            className="mt-2 px-4 py-2 rounded-full sig-btn-surface border text-xs font-medium cursor-pointer touch-press"
           >
             {lang === 'bn' ? 'ফিরে যান' : 'Go Back'}
           </button>
@@ -136,7 +189,7 @@ export function PaymentStashReadOnlyContent({
             className="w-13 h-13 rounded-full object-cover border border-slate-900/10 dark:border-white/15 shrink-0"
           />
         ) : (
-          <div className="w-13 h-13 rounded-full bg-slate-950 text-white dark:bg-white dark:text-slate-950 font-display font-medium text-lg flex items-center justify-center shrink-0">
+          <div className="w-13 h-13 rounded-full sig-btn-surface border font-display font-medium text-lg flex items-center justify-center shrink-0">
             {(profile.ownerName || 'C').charAt(0).toUpperCase()}
           </div>
         )}
@@ -213,18 +266,11 @@ export function PaymentStashReadOnlyContent({
                     </div>
                   </div>
 
-                  <button
-                    type="button"
+                  <CopyActionButton
+                    copied={isCopied}
                     onClick={() => handleCopy(mfs.number, `mfs-${mfs.id}`)}
-                    className={`h-8 px-3.5 rounded-full text-[11.5px] font-medium tracking-tight inline-flex items-center gap-1.5 cursor-pointer transition-all duration-200 touch-press shrink-0 border ${
-                      isCopied
-                        ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-700 dark:text-emerald-300 shadow-[0_2px_10px_-2px_rgba(16,185,129,0.25)]'
-                        : 'bg-white/90 hover:bg-white text-slate-800 border-slate-900/[0.09] shadow-[0_2px_8px_-2px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] dark:bg-white/[0.09] dark:hover:bg-white/[0.15] dark:text-slate-100 dark:border-white/[0.14] dark:shadow-[0_4px_12px_-4px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.12)]'
-                    }`}
-                  >
-                    {isCopied ? <SolarIcon icon={CheckCircleIcon} className="w-3.5 h-3.5" /> : <SolarIcon icon={CopyIcon} className="w-3.5 h-3.5 opacity-80" />}
-                    <span>{isCopied ? (lang === 'bn' ? 'কপি হয়েছে' : 'Copied') : (lang === 'bn' ? 'কপি' : 'Copy')}</span>
-                  </button>
+                    lang={lang}
+                  />
                 </div>
               );
             })}
@@ -278,18 +324,11 @@ export function PaymentStashReadOnlyContent({
                       </div>
                     </div>
 
-                    <button
-                      type="button"
+                    <CopyActionButton
+                      copied={allCopied}
                       onClick={() => handleCopyAllBank(bank)}
-                      className={`h-8 px-3.5 rounded-full text-[11.5px] font-medium tracking-tight inline-flex items-center gap-1.5 cursor-pointer transition-all duration-200 touch-press shrink-0 border ${
-                        allCopied
-                          ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-700 dark:text-emerald-300 shadow-[0_2px_10px_-2px_rgba(16,185,129,0.25)]'
-                          : 'bg-white/90 hover:bg-white text-slate-800 border-slate-900/[0.09] shadow-[0_2px_8px_-2px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] dark:bg-white/[0.09] dark:hover:bg-white/[0.15] dark:text-slate-100 dark:border-white/[0.14] dark:shadow-[0_4px_12px_-4px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.12)]'
-                      }`}
-                    >
-                      {allCopied ? <SolarIcon icon={CheckCircleIcon} className="w-3.5 h-3.5" /> : <SolarIcon icon={CopyIcon} className="w-3.5 h-3.5 opacity-80" />}
-                      <span>{allCopied ? (lang === 'bn' ? 'কপি হয়েছে' : 'Copied') : (lang === 'bn' ? 'কপি' : 'Copy')}</span>
-                    </button>
+                      lang={lang}
+                    />
                   </div>
 
                   {/* Account Number */}
@@ -339,9 +378,9 @@ export function PaymentStashReadOnlyContent({
         <button
           type="button"
           onClick={onScanAnother}
-          className="w-full py-3 px-4 rounded-full bg-slate-950 text-white dark:bg-white dark:text-slate-950 text-xs sm:text-sm font-medium flex items-center justify-center gap-2 cursor-pointer transition-colors touch-press shadow-xs"
+          className="w-full py-3 px-4 rounded-full sig-btn-surface border text-xs sm:text-sm font-medium flex items-center justify-center gap-2 cursor-pointer transition-colors touch-press shadow-xs"
         >
-          <SolarIcon icon={QrCodeIcon} className="w-4 h-4" />
+          <SolarIcon icon={QrCodeIcon} weight="Bold" className="w-4 h-4" />
           <span>{lang === 'bn' ? 'আরেকটি QR স্ক্যান করুন' : 'Scan Another QR'}</span>
         </button>
       )}
@@ -358,7 +397,7 @@ interface StandaloneStashPageProps {
   lang: Language;
   onLangChange: (lang: Language) => void;
   theme: 'light' | 'dark';
-  onThemeChange: (theme: 'light' | 'dark') => void;
+  onThemeChange: (theme: 'light' | 'dark', origin?: { x: number; y: number }) => void;
   onContinueToApp: () => void;
 }
 
@@ -389,6 +428,7 @@ export function StandalonePaymentStashPage({
   }, [ownerUid, inlineFallback]);
 
   useEffect(() => {
+    preloadPaymentLogos();
     const isStandalone =
       typeof window !== 'undefined' &&
       (window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true);
@@ -431,9 +471,14 @@ export function StandalonePaymentStashPage({
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() => {
+              onClick={(e) => {
                 triggerHaptic('single');
-                onThemeChange(theme === 'dark' ? 'light' : 'dark');
+                const iconEl = e.currentTarget.querySelector('svg');
+                const rect = (iconEl ?? e.currentTarget).getBoundingClientRect();
+                onThemeChange(theme === 'dark' ? 'light' : 'dark', {
+                  x: rect.left + rect.width / 2,
+                  y: rect.top + rect.height / 2,
+                });
               }}
               className="touch-press surface-glass-interactive w-9 h-9 border rounded-full flex items-center justify-center cursor-pointer"
               title="Toggle theme"
@@ -466,9 +511,9 @@ export function StandalonePaymentStashPage({
             <button
               type="button"
               onClick={handleOpenInstalledApp}
-              className="px-3 py-1.5 rounded-full bg-slate-950 text-white dark:bg-white dark:text-slate-950 text-xs font-medium flex items-center gap-1 cursor-pointer shrink-0"
+              className="px-3 py-1.5 rounded-full sig-btn-surface border text-xs font-medium flex items-center gap-1 cursor-pointer shrink-0"
             >
-              <SolarIcon icon={SquareShareLineIcon} className="w-3.5 h-3.5" />
+              <SolarIcon icon={SquareShareLineIcon} weight="Bold" className="w-3.5 h-3.5" />
               <span>{lang === 'bn' ? 'অ্যাপে খুলুন' : 'Open App'}</span>
             </button>
           </div>
@@ -571,7 +616,7 @@ export function PaymentStashViewerModal({
                   className="w-8 h-8 rounded-full bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] text-slate-700 dark:text-white flex items-center justify-center cursor-pointer shrink-0"
                   aria-label="Close"
                 >
-                  <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+                  <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
                 </button>
               </div>
 
@@ -592,9 +637,9 @@ export function PaymentStashViewerModal({
                       triggerHaptic('single');
                       onScanAnother();
                     }}
-                    className="w-full py-3 px-4 rounded-full bg-slate-950 text-white dark:bg-white dark:text-slate-950 text-xs sm:text-sm font-medium flex items-center justify-center gap-2 cursor-pointer touch-press shadow-xs"
+                    className="w-full py-3 px-4 rounded-full sig-btn-surface border text-xs sm:text-sm font-medium flex items-center justify-center gap-2 cursor-pointer touch-press shadow-xs"
                   >
-                    <SolarIcon icon={QrCodeIcon} className="w-4 h-4" />
+                    <SolarIcon icon={QrCodeIcon} weight="Bold" className="w-4 h-4" />
                     <span>{lang === 'bn' ? 'আরেকটি QR স্ক্যান করুন' : 'Scan Another QR'}</span>
                   </button>
                 </div>

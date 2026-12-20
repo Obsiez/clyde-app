@@ -299,7 +299,7 @@ export function NativeDatePicker({
                       onClick={() => setIsOpen(false)}
                       className="w-8 h-8 rounded-full bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] text-slate-700 dark:text-white flex items-center justify-center cursor-pointer ml-1 transition-colors"
                     >
-                      <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+                      <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
@@ -344,7 +344,7 @@ export function NativeDatePicker({
                                   isDisabled
                                     ? 'opacity-25 text-slate-400 dark:text-slate-600 cursor-not-allowed'
                                     : isSelected
-                                    ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 shadow-sm cursor-pointer touch-press'
+                                    ? 'sig-btn-surface sig-no-shadow border cursor-pointer touch-press'
                                     : isToday
                                     ? 'surface-subcard border-2 text-slate-950 dark:text-white cursor-pointer touch-press'
                                     : 'text-slate-800 dark:text-slate-200 hover:bg-slate-900/[0.06] dark:hover:bg-white/[0.08] cursor-pointer touch-press'
@@ -406,7 +406,7 @@ export function NativeDatePicker({
                                   isFutureMonth
                                     ? 'surface-subcard border text-slate-400 dark:text-slate-600 opacity-30 cursor-not-allowed'
                                     : isSelectedMonth
-                                    ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 shadow-sm cursor-pointer touch-press'
+                                    ? 'sig-btn-surface sig-no-shadow border cursor-pointer touch-press'
                                     : isCurrentMonth
                                     ? 'surface-subcard border-2 text-slate-950 dark:text-white cursor-pointer touch-press'
                                     : 'surface-subcard border text-slate-800 dark:text-slate-200 hover:bg-slate-900/[0.06] dark:hover:bg-white/[0.08] cursor-pointer touch-press'
@@ -459,7 +459,7 @@ export function NativeDatePicker({
                                   isFutureYear
                                     ? 'surface-subcard border text-slate-400 dark:text-slate-600 opacity-30 cursor-not-allowed'
                                     : isSelectedYear
-                                    ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 shadow-sm cursor-pointer touch-press'
+                                    ? 'sig-btn-surface sig-no-shadow border cursor-pointer touch-press'
                                     : isCurrentYear
                                     ? 'surface-subcard border-2 text-slate-950 dark:text-white cursor-pointer touch-press'
                                     : 'surface-subcard border text-slate-800 dark:text-slate-200 hover:bg-slate-900/[0.06] dark:hover:bg-white/[0.08] cursor-pointer touch-press'
@@ -1264,7 +1264,7 @@ export function NativeOptionPicker<T extends string | number>({
                   onClick={() => setIsOpen(false)}
                   className="w-8 h-8 rounded-full bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] text-slate-700 dark:text-white flex items-center justify-center cursor-pointer shrink-0"
                 >
-                  <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+                  <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
                 </button>
               </div>
 
@@ -1288,7 +1288,7 @@ export function NativeOptionPicker<T extends string | number>({
                             opt.disabled
                               ? 'opacity-40 cursor-not-allowed bg-slate-900/[0.03] dark:bg-white/[0.04] border border-slate-900/[0.06] dark:border-white/[0.06]'
                               : isSelected
-                              ? 'bg-slate-950 text-white border-2 border-slate-950 dark:bg-white dark:text-slate-950 dark:border-white shadow-sm'
+                              ? 'sig-btn-surface sig-no-shadow border'
                               : 'bg-slate-900/[0.045] hover:bg-slate-900/[0.09] dark:bg-white/[0.055] dark:hover:bg-white/[0.11] border border-slate-900/[0.07] dark:border-white/[0.08] text-slate-900 dark:text-white'
                           }`}
                         >
@@ -1311,7 +1311,7 @@ export function NativeOptionPicker<T extends string | number>({
                           opt.disabled
                             ? 'opacity-45 cursor-not-allowed bg-slate-900/[0.03] dark:bg-white/[0.04] border border-slate-900/[0.06] dark:border-white/[0.06]'
                             : isSelected
-                            ? 'bg-slate-950 text-white border-2 border-slate-950 dark:bg-white dark:text-slate-950 dark:border-white shadow-sm'
+                            ? 'sig-btn-surface sig-no-shadow border'
                             : 'bg-slate-900/[0.045] hover:bg-slate-900/[0.09] dark:bg-white/[0.055] dark:hover:bg-white/[0.11] border border-slate-900/[0.07] dark:border-white/[0.08] text-slate-900 dark:text-white'
                         }`}
                       >
@@ -1492,7 +1492,7 @@ export function NativeCustomerPicker({
                     className="w-8 h-8 rounded-full bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] text-slate-700 dark:text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
                     aria-label="Close"
                   >
-                    <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+                    <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
                   </button>
                 </div>
 
@@ -1534,23 +1534,23 @@ export function NativeCustomerPicker({
                       }}
                       className={`w-full p-3.5 rounded-2xl transition-all duration-150 active:scale-[0.98] cursor-pointer flex items-center justify-between gap-3 text-left ${
                         value === ''
-                          ? 'bg-slate-950 text-white border-2 border-slate-950 dark:bg-white dark:text-slate-950 dark:border-white shadow-sm'
+                          ? 'sig-btn-surface sig-no-shadow border'
                           : 'surface-subcard border hover:bg-slate-900/[0.06] dark:hover:bg-white/[0.08] text-slate-900 dark:text-white'
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
                           value === ''
-                            ? 'bg-white text-slate-950 dark:bg-slate-950 dark:text-white'
+                            ? 'sig-btn-surface sig-no-shadow border'
                             : 'bg-slate-900/[0.06] dark:bg-white/[0.08] text-slate-600 dark:text-slate-300'
                         }`}>
-                          <SolarIcon icon={UserRoundedIcon} className="w-4 h-4" />
+                          <SolarIcon icon={UserRoundedIcon} weight={value === '' ? 'Bold' : undefined} className="w-4 h-4" />
                         </div>
                         <span className="text-xs font-medium truncate">
                           {noneLabel || (lang === 'bn' ? 'কোনো গ্রাহক নয়' : 'None')}
                         </span>
                       </div>
-                      {value === '' && <SolarIcon icon={CheckCircleIcon} className="w-4 h-4 shrink-0" />}
+                      {value === '' && <SolarIcon icon={CheckCircleIcon} weight="Bold" className="w-4 h-4 shrink-0" />}
                     </button>
                   )}
 
@@ -1581,7 +1581,7 @@ export function NativeCustomerPicker({
                             isDisabled
                               ? 'opacity-45 cursor-not-allowed surface-subcard border'
                               : isSelected
-                              ? 'bg-slate-950 text-white border-2 border-slate-950 dark:bg-white dark:text-slate-950 dark:border-white shadow-sm cursor-pointer active:scale-[0.98]'
+                              ? 'sig-btn-surface sig-no-shadow border cursor-pointer active:scale-[0.98]'
                               : 'surface-subcard border hover:bg-slate-900/[0.06] dark:hover:bg-white/[0.08] text-slate-900 dark:text-white cursor-pointer active:scale-[0.98]'
                           }`}
                         >
@@ -1603,14 +1603,14 @@ export function NativeCustomerPicker({
                             ) : (
                               <div className={`w-9 h-9 rounded-full flex items-center justify-center font-display font-medium text-xs shrink-0 ${
                                 isSelected
-                                  ? 'bg-white text-slate-950 dark:bg-slate-950 dark:text-white'
+                                  ? 'sig-btn-surface sig-no-shadow border'
                                   : isDue
                                   ? 'bg-ledger-red-subtle text-ledger-red'
                                   : isOverpaid
                                   ? 'bg-ledger-green-subtle text-ledger-green'
                                   : 'bg-slate-900/[0.06] dark:bg-white/[0.08] text-slate-700 dark:text-slate-200'
                               }`}>
-                                {c.accountType === 'credit_card' ? <SolarIcon icon={CardIcon} className="w-4 h-4" /> : initial}
+                                {c.accountType === 'credit_card' ? <SolarIcon icon={CardIcon} weight={isSelected ? 'Bold' : undefined} className="w-4 h-4" /> : initial}
                               </div>
                             )}
                             <div className="min-w-0 flex-1">
@@ -1622,7 +1622,7 @@ export function NativeCustomerPicker({
                                   </span>
                                 )}
                               </div>
-                              <div className={`text-[11px] font-mono truncate mt-0.5 ${isSelected ? 'text-white/75 dark:text-slate-600' : 'text-slate-500 dark:text-slate-400'}`}>
+                              <div className={`text-[11px] font-mono truncate mt-0.5 ${isSelected ? 'opacity-75' : 'text-slate-500 dark:text-slate-400'}`}>
                                 {c.phone ? cleanBangladeshiPhone(c.phone) : (lang === 'bn' ? 'নম্বর নেই' : 'No phone')}
                               </div>
                             </div>
@@ -1631,7 +1631,7 @@ export function NativeCustomerPicker({
                           <div className="flex items-center gap-2 shrink-0">
                             <span className={`font-mono text-xs font-medium tabular-nums ${
                               isSelected
-                                ? 'text-white dark:text-slate-950'
+                                ? 'text-[var(--sig-text)]'
                                 : isDue
                                 ? 'text-ledger-red'
                                 : isOverpaid
@@ -1640,7 +1640,7 @@ export function NativeCustomerPicker({
                             }`}>
                               {currencySymbol}{formatNumber(c.outstandingDue || 0, lang)}
                             </span>
-                            {isSelected && <SolarIcon icon={CheckCircleIcon} className="w-4 h-4" />}
+                            {isSelected && <SolarIcon icon={CheckCircleIcon} weight="Bold" className="w-4 h-4" />}
                           </div>
                         </button>
                       );
@@ -1811,7 +1811,7 @@ export function NativeBankPicker({
                     className="w-8 h-8 rounded-full bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] text-slate-700 dark:text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
                     aria-label="Close"
                   >
-                    <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+                    <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
                   </button>
                 </div>
 
@@ -1884,7 +1884,7 @@ export function NativeBankPicker({
                           }}
                           className={`w-full p-3.5 rounded-2xl transition-all duration-150 flex items-center justify-between gap-3 text-left cursor-pointer active:scale-[0.98] ${
                             isSelected
-                              ? 'bg-slate-950 text-white border-2 border-slate-950 dark:bg-white dark:text-slate-950 dark:border-white shadow-sm'
+                              ? 'sig-btn-surface sig-no-shadow border'
                               : 'surface-subcard border hover:bg-slate-900/[0.06] dark:hover:bg-white/[0.08] text-slate-900 dark:text-white'
                           }`}
                         >
@@ -1900,21 +1900,21 @@ export function NativeBankPicker({
                                   draggable={false}
                                 />
                               ) : (
-                                <SolarIcon icon={BankIcon} className="w-4 h-4" />
+                                <SolarIcon icon={BankIcon} weight={bankId === 'custom' ? 'Bold' : undefined} className="w-4 h-4" />
                               )}
                             </div>
                             <div className="min-w-0 flex-1">
                               <div className="text-xs font-medium truncate">{bank.name}</div>
                               <div
                                 className={`text-[10.5px] font-mono truncate mt-0.5 ${
-                                  isSelected ? 'text-white/75 dark:text-slate-600' : 'text-slate-500 dark:text-slate-400'
+                                  isSelected ? 'opacity-75' : 'text-slate-500 dark:text-slate-400'
                                 }`}
                               >
                                 {bank.shortName}
                               </div>
                             </div>
                           </div>
-                          {isSelected && <SolarIcon icon={CheckCircleIcon} className="w-4 h-4 shrink-0" />}
+                          {isSelected && <SolarIcon icon={CheckCircleIcon} weight="Bold" className="w-4 h-4 shrink-0" />}
                         </button>
                       );
                     })
@@ -1930,7 +1930,7 @@ export function NativeBankPicker({
                     }}
                     className={`w-full p-3.5 rounded-2xl transition-all duration-150 flex items-center justify-between gap-3 text-left cursor-pointer active:scale-[0.98] ${
                       bankId === 'custom'
-                        ? 'bg-slate-950 text-white border-2 border-slate-950 dark:bg-white dark:text-slate-950 dark:border-white shadow-sm'
+                        ? 'sig-btn-surface sig-no-shadow border'
                         : 'border border-dashed border-slate-400/50 dark:border-white/20 hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.06] text-slate-900 dark:text-white'
                     }`}
                   >
@@ -1938,11 +1938,11 @@ export function NativeBankPicker({
                       <div
                         className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
                           bankId === 'custom'
-                            ? 'bg-white text-slate-950 dark:bg-slate-950 dark:text-white'
+                            ? 'sig-btn-surface sig-no-shadow border'
                             : 'bg-slate-900/[0.06] dark:bg-white/[0.08] text-slate-700 dark:text-slate-200'
                         }`}
                       >
-                        <SolarIcon icon={BankIcon} className="w-4 h-4" />
+                        <SolarIcon icon={BankIcon} weight={bankId === 'custom' ? 'Bold' : undefined} className="w-4 h-4" />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="text-xs font-medium truncate">
@@ -1950,14 +1950,14 @@ export function NativeBankPicker({
                         </div>
                         <div
                           className={`text-[10.5px] truncate mt-0.5 ${
-                            bankId === 'custom' ? 'text-white/75 dark:text-slate-600' : 'text-slate-500 dark:text-slate-400'
+                            bankId === 'custom' ? 'opacity-75' : 'text-slate-500 dark:text-slate-400'
                           }`}
                         >
                           {lang === 'bn' ? 'তালিকার বাইরে থাকা ব্যাংকের নাম লিখুন' : 'Enter another bank name'}
                         </div>
                       </div>
                     </div>
-                    {bankId === 'custom' && <SolarIcon icon={CheckCircleIcon} className="w-4 h-4 shrink-0" />}
+                    {bankId === 'custom' && <SolarIcon icon={CheckCircleIcon} weight="Bold" className="w-4 h-4 shrink-0" />}
                   </button>
                 </div>
 
@@ -2084,7 +2084,7 @@ export function NativeDayOfMonthPicker({
                     onClick={() => setIsOpen(false)}
                     className="w-8 h-8 rounded-full bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] text-slate-700 dark:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0"
                   >
-                    <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+                    <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
                   </button>
                 </div>
 
@@ -2104,7 +2104,7 @@ export function NativeDayOfMonthPicker({
                           }}
                           className={`h-10 rounded-full font-mono text-xs font-medium flex items-center justify-center transition-all duration-150 cursor-pointer touch-press ${
                             isSelected
-                              ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 shadow-sm'
+                              ? 'sig-btn-surface sig-no-shadow border'
                               : 'text-slate-800 dark:text-slate-200 hover:bg-slate-900/[0.06] dark:hover:bg-white/[0.08]'
                           }`}
                         >
@@ -2271,7 +2271,7 @@ export function NativeMonthPicker({
                       onClick={() => setIsOpen(false)}
                       className="w-8 h-8 rounded-full bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] text-slate-700 dark:text-white flex items-center justify-center cursor-pointer ml-1 transition-colors"
                     >
-                      <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+                      <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
@@ -2299,7 +2299,7 @@ export function NativeMonthPicker({
                             !isAvailable
                               ? 'surface-subcard border text-slate-400 dark:text-slate-600 opacity-30 cursor-not-allowed'
                               : isSelected
-                              ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 shadow-sm cursor-pointer touch-press'
+                              ? 'sig-btn-surface sig-no-shadow border cursor-pointer touch-press'
                               : isCurrent
                               ? 'surface-subcard border-2 text-slate-950 dark:text-white cursor-pointer touch-press'
                               : 'surface-subcard border text-slate-800 dark:text-slate-200 hover:bg-slate-900/[0.06] dark:hover:bg-white/[0.08] cursor-pointer touch-press'

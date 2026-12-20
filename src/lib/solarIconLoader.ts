@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { HashtagCircleIcon } from '@solar-icons/react/dynamic';
 import { SolarIcon, DynamicSolarComponent } from '../components/SolarIcon';
+import type { SolarIconWeightId } from './accentTheme';
 import { SOLAR_ICON_CATALOG, SOLAR_SLUG_BY_ID, SolarCatalogEntry } from './solarIconCatalog';
 
 // Lazy glob map across all 1,747 dynamic icons in @solar-icons/react/dynamic (explicitly excluding barrel index.mjs)
@@ -167,9 +168,10 @@ export function useSolarIconComponent(
 export const LazySolarIcon: React.FC<{
   iconId?: string | null;
   fallback?: DynamicSolarComponent;
+  weight?: SolarIconWeightId;
   className?: string;
   style?: React.CSSProperties;
-}> = ({ iconId, fallback = HashtagCircleIcon, className = 'w-4 h-4', style }) => {
+}> = ({ iconId, fallback = HashtagCircleIcon, weight, className = 'w-4 h-4', style }) => {
   const IconComp = useSolarIconComponent(iconId, fallback);
   if (!IconComp) {
     return React.createElement('span', {
@@ -178,7 +180,7 @@ export const LazySolarIcon: React.FC<{
       style,
     });
   }
-  return React.createElement(SolarIcon, { icon: IconComp, className, style });
+  return React.createElement(SolarIcon, { icon: IconComp, weight, className, style });
 };
 
 const STOP_WORDS = new Set([

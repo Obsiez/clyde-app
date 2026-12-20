@@ -554,15 +554,10 @@ const Dashboard = React.memo(function Dashboard({
                     triggerHaptic('single');
                     onOpenQuickEntry();
                   }}
-                  className="touch-press flex-1 sm:flex-none px-5 py-3 rounded-full font-medium text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer transition-all"
-                  style={{
-                    backgroundColor: 'var(--accent-color)',
-                    color: 'var(--accent-contrast)',
-                    boxShadow: '0 10px 24px -8px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.28)'
-                  }}
+                  className="touch-press flex-1 sm:flex-none px-5 py-3 rounded-full sig-btn-surface border font-medium text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer transition-all"
                   id="dash_quick_entry_btn"
                 >
-                  <SolarIcon icon={AddCircleIcon} size={16} weight="Linear" className="shrink-0" />
+                  <SolarIcon icon={AddCircleIcon} size={16} weight="Bold" className="shrink-0" />
                   <span className="truncate">{lang === 'bn' ? 'হিসাব লিখুন' : 'Quick Entry'}</span>
                 </button>
 

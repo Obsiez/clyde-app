@@ -32,6 +32,8 @@ import {
   PieChart2Icon,
   LayersMinimalisticIcon,
   SpeedometerMiddleIcon,
+  RadialBlurIcon,
+  SnailIcon,
   AltArrowRightIcon,
   MoneyRollIcon,
   QrCodeIcon,
@@ -41,6 +43,7 @@ import {
   TextFormatIcon,
   HashtagIcon,
   CrownStarIcon,
+  SortAlphabeticallyIcon,
 } from '@solar-icons/react/dynamic';
 import {
   CURRENCY_OPTIONS,
@@ -74,6 +77,11 @@ import {
   FontPairingId,
   getSavedFontPairing,
   applyFontPairing,
+  getSavedMonoFontDisabled,
+  applyMonoFontDisabled,
+  PopupSurfaceId,
+  getSavedPopupSurface,
+  applyPopupSurface,
   isWatermarkEnabled,
   setWatermarkEnabled,
 } from '../lib/accentTheme';
@@ -97,6 +105,8 @@ import { triggerHaptic, isIOSDevice, isHapticsEnabled  } from '../lib/haptics';
 import { showNotification  } from '../lib/notifications';
 import { isCustomKeypadEnabled, setCustomKeypadEnabledState  } from './CalculatorKeypad';
 import ScrollSafeSlider from './ScrollSafeSlider';
+import NeumorphicToggle from './NeumorphicToggle';
+import SlidableSegmentedControl from './SlidableSegmentedControl';
 import { CircularGauge, areTransitionsDisabled, setTransitionsDisabled  } from './MotionPrimitives';
 import ModalPortal, { useModalScrollLock } from './ModalPortal';
 import { DEFAULT_TAG_CONFIG, EXPENSE_TAGS, PAYMENT_TAGS, TAG_LIMITS, getTagCounts, useTagConfig } from '../lib/tagSystem';
@@ -242,7 +252,7 @@ const SoundEffectsSettingsCard = React.memo(function SoundEffectsSettingsCard({
           <span
             className={`px-2.5 py-1 rounded-full text-[11px] font-mono tabular-nums font-medium ${
               anyEnabled
-                ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950'
+                ? 'sig-btn-surface border'
                 : 'surface-subcard border border-slate-900/[0.08] dark:border-white/[0.08] text-slate-500 dark:text-slate-400'
             }`}
           >
@@ -301,7 +311,7 @@ const SoundEffectsSettingsCard = React.memo(function SoundEffectsSettingsCard({
                   aria-label="Close"
                   className="w-8 h-8 rounded-full bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] text-slate-700 dark:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0"
                 >
-                  <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+                  <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
                 </button>
               </div>
 
@@ -328,7 +338,7 @@ const SoundEffectsSettingsCard = React.memo(function SoundEffectsSettingsCard({
                           }}
                           className={`px-3 py-2.5 rounded-2xl text-left transition-colors cursor-pointer touch-press ${
                             selected
-                              ? 'border-2 border-slate-950 dark:border-white bg-slate-950/[0.06] dark:bg-white/[0.11] shadow-xs'
+                              ? 'border border-slate-900/[0.12] dark:border-white/[0.14] bg-slate-950/[0.075] dark:bg-white/[0.11] shadow-xs'
                               : 'border border-slate-900/[0.08] dark:border-white/[0.08] hover:bg-white/70 dark:hover:bg-white/[0.07] bg-white/40 dark:bg-white/[0.03]'
                           }`}
                         >
@@ -399,25 +409,12 @@ const SoundEffectsSettingsCard = React.memo(function SoundEffectsSettingsCard({
                             </p>
                           </div>
 
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={enabled}
+                          <NeumorphicToggle
+                            checked={enabled}
                             disabled={isKeypadDisabled}
-                            data-sound="none"
+                            dataSound="none"
                             onClick={() => toggleChannel(ch.id, ch.previewVariant)}
-                            className={`w-11 h-6 shrink-0 flex items-center rounded-full p-0.5 cursor-pointer transition-colors disabled:cursor-not-allowed ${
-                              enabled ? 'bg-slate-950 dark:bg-white' : 'bg-slate-900/15 dark:bg-white/15'
-                            }`}
-                          >
-                            <div
-                              className={`w-5 h-5 rounded-full shadow-xs transform transition-transform ${
-                                enabled
-                                  ? 'translate-x-5 bg-white dark:bg-slate-950'
-                                  : 'translate-x-0 bg-white dark:bg-slate-200'
-                              }`}
-                            />
-                          </button>
+                          />
                         </div>
 
                         {enabled && (
@@ -425,31 +422,25 @@ const SoundEffectsSettingsCard = React.memo(function SoundEffectsSettingsCard({
                             <span className={`text-slate-400 dark:text-slate-500 ${lang === 'bn' ? 'text-[10.5px]' : 'micro-mono-label'}`}>
                               {lang === 'bn' ? 'টোন নির্ধারণ' : 'Tone Pitch'}
                             </span>
-                            <div className="inline-flex items-center gap-1 p-0.5 rounded-full bg-slate-900/[0.04] dark:bg-white/[0.04] border border-slate-900/[0.06] dark:border-white/[0.07]">
-                              {CHANNEL_TONE_OPTIONS.map((tone) => {
-                                const isToneActive = activeTone === tone.id;
-                                return (
-                                  <button
-                                    key={tone.id}
-                                    type="button"
-                                    data-sound="none"
-                                    onClick={() => {
-                                      triggerHaptic('tick');
-                                      const updated = updateSoundSettings({ tones: { [ch.id]: tone.id } });
-                                      setSoundState(updated);
-                                      playSound(ch.id, ch.previewVariant || 'default', { force: true });
-                                    }}
-                                    className={`px-2.5 py-1 rounded-full text-[10.5px] font-medium transition-colors cursor-pointer ${
-                                      isToneActive
-                                        ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 shadow-2xs'
-                                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-900/[0.06] dark:hover:bg-white/[0.08]'
-                                    }`}
-                                  >
-                                    {lang === 'bn' ? tone.nameBn : tone.name}
-                                  </button>
-                                );
-                              })}
-                            </div>
+                            <SlidableSegmentedControl
+                              value={activeTone}
+                              onChange={(nextTone) => {
+                                triggerHaptic('tick');
+                                const updated = updateSoundSettings({ tones: { [ch.id]: nextTone } });
+                                setSoundState(updated);
+                                playSound(ch.id, ch.previewVariant || 'default', { force: true });
+                              }}
+                              inline
+                              compact
+                              variant="neutral"
+                              playSounds={false}
+                              className="bg-slate-900/[0.04] dark:bg-white/[0.04] border-slate-900/[0.06] dark:border-white/[0.07]"
+                              buttonClassName="px-2.5 py-1 text-[10.5px]"
+                              options={CHANNEL_TONE_OPTIONS.map((tone) => ({
+                                value: tone.id,
+                                label: lang === 'bn' ? tone.nameBn : tone.name,
+                              }))}
+                            />
                           </div>
                         )}
                       </div>
@@ -466,9 +457,9 @@ const SoundEffectsSettingsCard = React.memo(function SoundEffectsSettingsCard({
                     triggerHaptic('single');
                     closeModal();
                   }}
-                  className="w-full py-3 rounded-full bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer touch-press transition-colors"
+                  className="w-full py-3 rounded-full sig-btn-surface border text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer touch-press transition-colors"
                 >
-                  <SolarIcon icon={CheckCircleIcon} className="w-4 h-4" />
+                  <SolarIcon icon={CheckCircleIcon} weight="Bold" className="w-4 h-4" />
                   <span>{lang === 'bn' ? 'সম্পন্ন' : 'Done'}</span>
                 </button>
               </div>
@@ -765,8 +756,15 @@ const SettingsManager = React.memo(function SettingsManager({
   const [iconCustomPrimary, setIconCustomPrimary] = useState<string>(getSavedIconCustomPrimary);
   const [iconCustomSecondary, setIconCustomSecondary] = useState<string>(getSavedIconCustomSecondary);
   const [fontPairing, setFontPairing] = useState<FontPairingId>(getSavedFontPairing);
+  const [monoFontDisabled, setMonoFontDisabled] = useState<boolean>(getSavedMonoFontDisabled);
+  const [popupSurface, setPopupSurface] = useState<PopupSurfaceId>(getSavedPopupSurface);
   const [transitionsOff, setTransitionsOff] = useState<boolean>(() => areTransitionsDisabled());
   const [watermarkOn, setWatermarkOn] = useState<boolean>(() => isWatermarkEnabled());
+
+  useEffect(() => {
+    const darkNow = theme === 'dark';
+    setIconCombo(getSavedIconCombo(darkNow));
+  }, [theme]);
 
   useEffect(() => {
     const themeHandler = (e: any) => {
@@ -787,6 +785,14 @@ const SettingsManager = React.memo(function SettingsManager({
     const fontHandler = (e: any) => {
       if (e.detail?.pairing) setFontPairing(e.detail.pairing);
     };
+    const monoHandler = (e: any) => {
+      if (typeof e.detail?.disabled === 'boolean') setMonoFontDisabled(e.detail.disabled);
+    };
+    const popupSurfaceHandler = (e: any) => {
+      if (e.detail?.surface === 'transparent' || e.detail?.surface === 'opaque') {
+        setPopupSurface(e.detail.surface);
+      }
+    };
     const transitionsHandler = (e: any) => {
       if (e.detail?.disabled !== undefined) setTransitionsOff(Boolean(e.detail.disabled));
     };
@@ -797,6 +803,8 @@ const SettingsManager = React.memo(function SettingsManager({
     window.addEventListener('background-texture-changed', bgTexHandler);
     window.addEventListener('clyde-icon-theme-changed', iconHandler);
     window.addEventListener('font-pairing-changed', fontHandler);
+    window.addEventListener('mono-font-changed', monoHandler);
+    window.addEventListener('popup-surface-changed', popupSurfaceHandler);
     window.addEventListener('transitions-toggle-changed', transitionsHandler);
     window.addEventListener('clyde-watermark-changed', watermarkHandler);
     return () => {
@@ -804,6 +812,8 @@ const SettingsManager = React.memo(function SettingsManager({
       window.removeEventListener('background-texture-changed', bgTexHandler);
       window.removeEventListener('clyde-icon-theme-changed', iconHandler);
       window.removeEventListener('font-pairing-changed', fontHandler);
+      window.removeEventListener('mono-font-changed', monoHandler);
+      window.removeEventListener('popup-surface-changed', popupSurfaceHandler);
       window.removeEventListener('transitions-toggle-changed', transitionsHandler);
       window.removeEventListener('clyde-watermark-changed', watermarkHandler);
     };
@@ -1135,7 +1145,7 @@ const SettingsManager = React.memo(function SettingsManager({
                 className="relative z-10 w-14 h-14 sm:w-16 sm:h-16 rounded-full object-cover border border-slate-900/10 dark:border-white/15 shrink-0 shadow-xs"
               />
             ) : (
-              <div className="relative z-10 w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-slate-950 dark:bg-white text-white dark:text-slate-950 font-display font-normal text-lg sm:text-xl flex items-center justify-center shrink-0 shadow-xs">
+              <div className="relative z-10 w-14 h-14 sm:w-16 sm:h-16 rounded-full sig-btn-surface border font-display font-normal text-lg sm:text-xl flex items-center justify-center shrink-0 shadow-xs">
                 {effectiveDisplayName.charAt(0).toUpperCase()}
               </div>
             )}
@@ -1222,36 +1232,18 @@ const SettingsManager = React.memo(function SettingsManager({
                   <span>{t.displayLang}</span>
                 </h2>
 
-                <div className="inline-flex items-center gap-1 p-1 rounded-full bg-slate-900/[0.04] dark:bg-white/[0.04] border border-slate-900/[0.06] dark:border-white/[0.07]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic('single');
-                      onLangChange('en');
-                    }}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer touch-press ${
-                      lang === 'en'
-                        ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 border-2 border-slate-950 dark:border-white shadow-xs'
-                        : 'text-slate-600 dark:text-slate-300 border-2 border-transparent hover:bg-slate-900/[0.05] dark:hover:bg-white/[0.08]'
-                    }`}
-                  >
-                    {t.english}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic('single');
-                      onLangChange('bn');
-                    }}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer touch-press ${
-                      lang === 'bn'
-                        ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 border-2 border-slate-950 dark:border-white shadow-xs'
-                        : 'text-slate-600 dark:text-slate-300 border-2 border-transparent hover:bg-slate-900/[0.05] dark:hover:bg-white/[0.08]'
-                    }`}
-                  >
-                    {t.bangla}
-                  </button>
-                </div>
+                <SlidableSegmentedControl
+                  value={lang}
+                  onChange={(nextLang) => onLangChange(nextLang)}
+                  inline
+                  variant="neutral"
+                  className="bg-slate-900/[0.04] dark:bg-white/[0.04] border-slate-900/[0.06] dark:border-white/[0.07]"
+                  buttonClassName="px-3.5 py-1.5 text-xs"
+                  options={[
+                    { value: 'en', label: t.english },
+                    { value: 'bn', label: t.bangla },
+                  ]}
+                />
               </div>
 
               {/* Font Pairing (Compact Cards with TextFormatIcon, active in both English & Bangla) */}
@@ -1282,7 +1274,7 @@ const SettingsManager = React.memo(function SettingsManager({
                         }}
                         className={`px-3 py-2.5 rounded-2xl text-left transition-all cursor-pointer touch-press ${
                           isSelected
-                            ? 'border-2 border-slate-950 dark:border-white bg-slate-950/[0.06] dark:bg-white/[0.11] shadow-xs'
+                            ? 'border border-slate-900/[0.12] dark:border-white/[0.14] bg-slate-950/[0.075] dark:bg-white/[0.11] shadow-xs'
                             : 'border border-slate-900/[0.08] dark:border-white/[0.08] hover:bg-white/70 dark:hover:bg-white/[0.07] bg-white/40 dark:bg-white/[0.03]'
                         }`}
                       >
@@ -1327,7 +1319,7 @@ const SettingsManager = React.memo(function SettingsManager({
                       }}
                       className={`py-2 px-2.5 rounded-2xl text-center transition-all cursor-pointer touch-press ${
                         isSelected
-                          ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 border-2 border-slate-950 dark:border-white shadow-xs'
+                          ? 'bg-slate-950/[0.075] dark:bg-white/[0.12] text-slate-950 dark:text-white border border-slate-900/[0.12] dark:border-white/[0.14] shadow-xs'
                           : 'bg-white/45 dark:bg-white/[0.04] hover:bg-white/75 dark:hover:bg-white/[0.08] text-slate-900 dark:text-white border border-slate-900/[0.08] dark:border-white/[0.08]'
                       }`}
                     >
@@ -1352,30 +1344,20 @@ const SettingsManager = React.memo(function SettingsManager({
                 </h2>
               </div>
 
-              <div className="grid grid-cols-8 gap-1 p-1 rounded-2xl bg-slate-900/[0.04] dark:bg-white/[0.04] border border-slate-900/[0.06] dark:border-white/[0.06]">
-                {CURRENCY_OPTIONS.map((cur) => {
-                  const isSelected = currencyCode === cur.code;
-                  return (
-                    <button
-                      key={cur.code}
-                      type="button"
-                      title={`${cur.code} · ${lang === 'bn' ? cur.nameBn : cur.nameEn}`}
-                      aria-label={cur.code}
-                      onClick={() => {
-                        triggerHaptic('single');
-                        setSavedCurrencyCode(cur.code);
-                      }}
-                      className={`h-8 rounded-xl text-[11px] sm:text-xs font-display font-medium transition-all cursor-pointer touch-press flex items-center justify-center min-w-0 px-0.5 ${
-                        isSelected
-                          ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 border-2 border-slate-950 dark:border-white shadow-xs'
-                          : 'text-slate-600 dark:text-slate-300 border border-transparent hover:bg-slate-900/[0.06] dark:hover:bg-white/[0.08]'
-                      }`}
-                    >
-                      <span className="truncate">{cur.symbol}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <SlidableSegmentedControl
+                value={currencyCode}
+                onChange={(nextCode) => setSavedCurrencyCode(nextCode)}
+                variant="neutral"
+                className="rounded-2xl bg-slate-900/[0.04] dark:bg-white/[0.04] border-slate-900/[0.06] dark:border-white/[0.06]"
+                thumbClassName="rounded-xl bg-slate-950/[0.08] dark:bg-white/[0.13] border border-slate-900/[0.12] dark:border-white/[0.14]"
+                buttonClassName="h-8 rounded-xl text-[11px] sm:text-xs font-display px-0.5"
+                options={CURRENCY_OPTIONS.map((cur) => ({
+                  value: cur.code,
+                  title: `${cur.code} · ${lang === 'bn' ? cur.nameBn : cur.nameEn}`,
+                  ariaLabel: cur.code,
+                  label: <span className="truncate">{cur.symbol}</span>,
+                }))}
+              />
             </div>
 
             {/* 3. Visibility Mode & 4. Surface Atmosphere */}
@@ -1386,41 +1368,35 @@ const SettingsManager = React.memo(function SettingsManager({
                   <span>{t.themeMode}</span>
                 </h2>
 
-                <div className="inline-flex items-center gap-1 p-1 rounded-full bg-slate-900/[0.04] dark:bg-white/[0.04] border border-slate-900/[0.06] dark:border-white/[0.07]">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      triggerHaptic('single');
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      updateTheme('light', { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
-                    }}
-                    className={`py-1.5 px-3 rounded-full flex items-center justify-center gap-1.5 cursor-pointer transition-all touch-press text-xs font-medium ${
-                      activeTheme === 'light'
-                        ? 'bg-slate-950 text-white border-2 border-slate-950 dark:bg-white dark:text-slate-950 dark:border-white shadow-xs'
-                        : 'text-slate-700 dark:text-slate-300 border-2 border-transparent hover:bg-slate-900/[0.05] dark:hover:bg-white/[0.08]'
-                    }`}
-                  >
-                    <SolarIcon icon={Sun2Icon} className="w-3.5 h-3.5" />
-                    <span>{lang === 'bn' ? 'লাইট' : 'Light'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      triggerHaptic('single');
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      updateTheme('dark', { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
-                    }}
-                    className={`py-1.5 px-3 rounded-full flex items-center justify-center gap-1.5 cursor-pointer transition-all touch-press text-xs font-medium ${
-                      activeTheme === 'dark'
-                        ? 'bg-slate-950 text-white border-2 border-slate-950 dark:bg-white dark:text-slate-950 dark:border-white shadow-xs'
-                        : 'text-slate-700 dark:text-slate-300 border-2 border-transparent hover:bg-slate-900/[0.05] dark:hover:bg-white/[0.08]'
-                    }`}
-                  >
-                    <SolarIcon icon={MoonIcon} className="w-3.5 h-3.5" />
-                    <span>{lang === 'bn' ? 'ডার্ক' : 'Dark'}</span>
-                  </button>
-                </div>
+                <SlidableSegmentedControl
+                  value={activeTheme}
+                  onChange={(nextTheme, meta) => updateTheme(nextTheme, meta.origin)}
+                  inline
+                  variant="neutral"
+                  className="bg-slate-900/[0.04] dark:bg-white/[0.04] border-slate-900/[0.06] dark:border-white/[0.07]"
+                  buttonClassName="py-1.5 px-3 text-xs"
+                  inactiveTextClassName="text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white"
+                  options={[
+                    {
+                      value: 'light',
+                      label: (
+                        <>
+                          <SolarIcon icon={Sun2Icon} className="w-3.5 h-3.5" />
+                          <span>{lang === 'bn' ? 'লাইট' : 'Light'}</span>
+                        </>
+                      ),
+                    },
+                    {
+                      value: 'dark',
+                      label: (
+                        <>
+                          <SolarIcon icon={MoonIcon} className="w-3.5 h-3.5" />
+                          <span>{lang === 'bn' ? 'ডার্ক' : 'Dark'}</span>
+                        </>
+                      ),
+                    },
+                  ]}
+                />
               </div>
 
               {/* Surface Atmosphere Palettes + Shade Slider */}
@@ -1442,7 +1418,7 @@ const SettingsManager = React.memo(function SettingsManager({
                         }}
                         className={`px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2 text-left transition-all cursor-pointer touch-press ${
                           isSelected
-                            ? 'border-2 border-slate-950 dark:border-white bg-slate-950/[0.06] dark:bg-white/[0.11] shadow-xs'
+                            ? 'border border-slate-900/[0.12] dark:border-white/[0.14] bg-slate-950/[0.075] dark:bg-white/[0.11] shadow-xs'
                             : 'border border-slate-900/[0.08] dark:border-white/[0.08] hover:bg-white/70 dark:hover:bg-white/[0.07] bg-white/40 dark:bg-white/[0.03]'
                         }`}
                       >
@@ -1519,7 +1495,7 @@ const SettingsManager = React.memo(function SettingsManager({
                       }}
                       className={`p-3 rounded-2xl flex items-center gap-2.5 text-left transition-all cursor-pointer touch-press ${
                         isSelected
-                          ? 'border-2 border-slate-950 dark:border-white bg-slate-950/[0.06] dark:bg-white/[0.11] shadow-xs'
+                          ? 'border border-slate-900/[0.12] dark:border-white/[0.14] bg-slate-950/[0.075] dark:bg-white/[0.11] shadow-xs'
                           : 'border border-slate-900/[0.08] dark:border-white/[0.08] hover:bg-white/70 dark:hover:bg-white/[0.07] bg-white/40 dark:bg-white/[0.03]'
                       }`}
                     >
@@ -1539,88 +1515,90 @@ const SettingsManager = React.memo(function SettingsManager({
                 })}
               </div>
 
-              {/* Icon Color Combos */}
-              <div className="space-y-2 pt-1">
-                <span className={`block text-slate-500 dark:text-slate-400 font-medium ${lang === 'bn' ? 'text-[11px] tracking-normal' : 'micro-mono-label'}`}>
-                  {lang === 'bn' ? 'কালার পেয়ারিং' : 'Icon Color Combos'}
-                </span>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {ICON_COLOR_COMBOS.map((cb) => {
-                    const isSelected = iconCombo === cb.id;
-                    const dotSecondary =
-                      cb.id === 'custom'
-                        ? iconCustomSecondary
-                        : cb.secondaryHex;
-                    const dotPrimary =
-                      cb.id === 'custom'
-                        ? iconCustomPrimary
-                        : activeTheme === 'dark'
-                        ? cb.primaryDark
-                        : cb.primaryLight;
-                    return (
-                      <button
-                        key={cb.id}
-                        type="button"
-                        onClick={() => {
-                          triggerHaptic('single');
-                          setIconCombo(cb.id);
-                          applyIconTheme({ combo: cb.id });
-                        }}
-                        className={`px-3 py-2.5 rounded-2xl text-left transition-all cursor-pointer touch-press ${
-                          isSelected
-                            ? 'border-2 border-slate-950 dark:border-white bg-slate-950/[0.06] dark:bg-white/[0.11] shadow-xs'
-                            : 'border border-slate-900/[0.08] dark:border-white/[0.08] hover:bg-white/70 dark:hover:bg-white/[0.07] bg-white/40 dark:bg-white/[0.03]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-medium block truncate text-slate-900 dark:text-white">
-                            {lang === 'bn' ? cb.nameBn : cb.name}
+              {/* Icon Color Combos (hidden while using theme presets; retained in codebase) */}
+              {false && (
+                <div className="space-y-2 pt-1">
+                  <span className={`block text-slate-500 dark:text-slate-400 font-medium ${lang === 'bn' ? 'text-[11px] tracking-normal' : 'micro-mono-label'}`}>
+                    {lang === 'bn' ? 'কালার পেয়ারিং' : 'Icon Color Combos'}
+                  </span>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {ICON_COLOR_COMBOS.map((cb) => {
+                      const isSelected = iconCombo === cb.id;
+                      const dotSecondary =
+                        cb.id === 'custom'
+                          ? iconCustomSecondary
+                          : cb.secondaryHex;
+                      const dotPrimary =
+                        cb.id === 'custom'
+                          ? iconCustomPrimary
+                          : activeTheme === 'dark'
+                          ? cb.primaryDark
+                          : cb.primaryLight;
+                      return (
+                        <button
+                          key={cb.id}
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic('single');
+                            setIconCombo(cb.id);
+                            applyIconTheme({ combo: cb.id });
+                          }}
+                          className={`px-3 py-2.5 rounded-2xl text-left transition-all cursor-pointer touch-press ${
+                            isSelected
+                              ? 'border border-slate-900/[0.12] dark:border-white/[0.14] bg-slate-950/[0.075] dark:bg-white/[0.11] shadow-xs'
+                              : 'border border-slate-900/[0.08] dark:border-white/[0.08] hover:bg-white/70 dark:hover:bg-white/[0.07] bg-white/40 dark:bg-white/[0.03]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-medium block truncate text-slate-900 dark:text-white">
+                              {lang === 'bn' ? cb.nameBn : cb.name}
+                            </span>
+                            <span className="flex items-center -space-x-1 shrink-0">
+                              <span
+                                className="w-3 h-3 rounded-full border border-white/60 dark:border-black/40"
+                                style={{ backgroundColor: dotPrimary }}
+                              />
+                              <span
+                                className="w-3 h-3 rounded-full border border-white/60 dark:border-black/40"
+                                style={{ backgroundColor: dotSecondary }}
+                              />
+                            </span>
+                          </div>
+                          <span className="text-[10px] font-light text-slate-500 dark:text-slate-400 block truncate mt-0.5">
+                            {lang === 'bn' ? cb.descBn : cb.desc}
                           </span>
-                          <span className="flex items-center -space-x-1 shrink-0">
-                            <span
-                              className="w-3 h-3 rounded-full border border-white/60 dark:border-black/40"
-                              style={{ backgroundColor: dotPrimary }}
-                            />
-                            <span
-                              className="w-3 h-3 rounded-full border border-white/60 dark:border-black/40"
-                              style={{ backgroundColor: dotSecondary }}
-                            />
-                          </span>
-                        </div>
-                        <span className="text-[10px] font-light text-slate-500 dark:text-slate-400 block truncate mt-0.5">
-                          {lang === 'bn' ? cb.descBn : cb.desc}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {iconCombo === 'custom' && (
-                  <div className="grid grid-cols-2 gap-2.5 pt-1">
-                    <NativeColorPicker
-                      value={iconCustomPrimary}
-                      onChange={(hex) => {
-                        setIconCustomPrimary(hex);
-                        applyIconTheme({ combo: 'custom', customPrimary: hex });
-                      }}
-                      lang={lang}
-                      label={lang === 'bn' ? 'প্রাইমারি টোন' : 'Primary Ink'}
-                      subtitle={lang === 'bn' ? 'আইকন স্ট্রোক ও প্রধান রেখার রঙ' : 'Primary icon stroke color'}
-                    />
-
-                    <NativeColorPicker
-                      value={iconCustomSecondary}
-                      onChange={(hex) => {
-                        setIconCustomSecondary(hex);
-                        applyIconTheme({ combo: 'custom', customSecondary: hex });
-                      }}
-                      lang={lang}
-                      label={lang === 'bn' ? 'সেকেন্ডারি ফিল' : 'Secondary Fill'}
-                      subtitle={lang === 'bn' ? 'ডুওটোন ভেতরের ফিলের রঙ' : 'Duotone interior fill color'}
-                    />
+                        </button>
+                      );
+                    })}
                   </div>
-                )}
-              </div>
+
+                  {iconCombo === 'custom' && (
+                    <div className="grid grid-cols-2 gap-2.5 pt-1">
+                      <NativeColorPicker
+                        value={iconCustomPrimary}
+                        onChange={(hex) => {
+                          setIconCustomPrimary(hex);
+                          applyIconTheme({ combo: 'custom', customPrimary: hex });
+                        }}
+                        lang={lang}
+                        label={lang === 'bn' ? 'প্রাইমারি টোন' : 'Primary Ink'}
+                        subtitle={lang === 'bn' ? 'আইকন স্ট্রোক ও প্রধান রেখার রঙ' : 'Primary icon stroke color'}
+                      />
+
+                      <NativeColorPicker
+                        value={iconCustomSecondary}
+                        onChange={(hex) => {
+                          setIconCustomSecondary(hex);
+                          applyIconTheme({ combo: 'custom', customSecondary: hex });
+                        }}
+                        lang={lang}
+                        label={lang === 'bn' ? 'সেকেন্ডারি ফিল' : 'Secondary Fill'}
+                        subtitle={lang === 'bn' ? 'ডুওটোন ভেতরের ফিলের রঙ' : 'Duotone interior fill color'}
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Duotone Fill Opacity Slider (10-85, step 5) */}
               {isDuotoneActive && (
@@ -1648,7 +1626,7 @@ const SettingsManager = React.memo(function SettingsManager({
             </div>
 
             {/* 6. Grain Texture */}
-            <div className="p-4 sm:p-5 space-y-3.5 rounded-b-[28px]">
+            <div className="p-4 sm:p-5 space-y-3.5">
               <div className="flex items-center justify-between gap-4">
                 <div className="space-y-0.5">
                   <h2 className="font-display text-sm font-medium text-slate-950 dark:text-white flex items-center gap-2">
@@ -1661,27 +1639,16 @@ const SettingsManager = React.memo(function SettingsManager({
                       : 'Subtle film-grain surface finish and depth intensity'}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={bgTexture !== 'none'}
-                  aria-label={lang === 'bn' ? 'গ্রেন টেক্সচার টগল' : 'Toggle Grain Texture'}
+                <NeumorphicToggle
+                  checked={bgTexture !== 'none'}
+                  ariaLabel={lang === 'bn' ? 'গ্রেন টেক্সচার টগল' : 'Toggle Grain Texture'}
                   onClick={() => {
                     triggerHaptic('single');
                     const nextTex: BackgroundTextureId = bgTexture === 'none' ? 'grain' : 'none';
                     setBgTexture(nextTex);
                     applyBackgroundTexture(nextTex, bgTextureIntensity);
                   }}
-                  className={`w-12 h-6 shrink-0 flex items-center rounded-full p-0.5 cursor-pointer transition-colors ${
-                    bgTexture !== 'none' ? 'bg-slate-950 dark:bg-white' : 'bg-slate-900/15 dark:bg-white/15'
-                  }`}
-                >
-                  <div className={`w-5 h-5 rounded-full shadow-xs transform transition-transform ${
-                    bgTexture !== 'none'
-                      ? 'translate-x-6 bg-white dark:bg-slate-950'
-                      : 'translate-x-0 bg-white dark:bg-slate-200'
-                  }`} />
-                </button>
+                />
               </div>
 
               {bgTexture !== 'none' && (
@@ -1708,6 +1675,37 @@ const SettingsManager = React.memo(function SettingsManager({
               )}
             </div>
 
+            {/* Popup Surface Mode (Transparent / Opaque) */}
+            <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
+              <div className="space-y-0.5 min-w-0">
+                <h2 className="font-display text-sm font-medium text-slate-950 dark:text-white flex items-center gap-2">
+                  <SolarIcon icon={RadialBlurIcon} allowAccentPrimary className="w-4 h-4 shrink-0" />
+                  <span>{lang === 'bn' ? 'পপআপ ব্যাকগ্রাউন্ড' : 'Popup Surface'}</span>
+                </h2>
+                <p className="text-xs font-light text-slate-500 dark:text-slate-400">
+                  {lang === 'bn'
+                    ? 'স্বচ্ছ (ব্লারসহ) অথবা অপেক্ষাকৃত গাঢ় পপআপ ব্যাকগ্রাউন্ড বেছে নিন'
+                    : 'Choose translucent blur or a calmer opaque backdrop for popups'}
+                </p>
+              </div>
+              <SlidableSegmentedControl
+                value={popupSurface}
+                onChange={(mode) => {
+                  setPopupSurface(mode);
+                  applyPopupSurface(mode);
+                }}
+                inline
+                variant="neutral"
+                className="bg-slate-900/[0.04] dark:bg-white/[0.04] border-slate-900/[0.06] dark:border-white/[0.07] shrink-0"
+                buttonClassName="py-1.5 px-3 text-xs"
+                inactiveTextClassName="text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white"
+                options={[
+                  { value: 'transparent', label: lang === 'bn' ? 'স্বচ্ছ' : 'Transparent' },
+                  { value: 'opaque', label: lang === 'bn' ? 'ওপেক' : 'Opaque' },
+                ]}
+              />
+            </div>
+
             {/* CLYDE Corner Watermark Toggle */}
             <div className="p-5 flex items-center justify-between gap-4">
               <div>
@@ -1721,28 +1719,15 @@ const SettingsManager = React.memo(function SettingsManager({
                     : 'Show subtle CLYDE corner mark on canvas & login screen'}
                 </p>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={watermarkOn}
+              <NeumorphicToggle
+                checked={watermarkOn}
                 onClick={() => {
                   triggerHaptic('single');
                   const next = !watermarkOn;
                   setWatermarkOn(next);
                   setWatermarkEnabled(next);
                 }}
-                className={`w-12 h-6 shrink-0 flex items-center rounded-full p-0.5 cursor-pointer transition-colors ${
-                  watermarkOn ? 'bg-slate-950 dark:bg-white' : 'bg-slate-900/15 dark:bg-white/15'
-                }`}
-              >
-                <span
-                  className={`w-5 h-5 rounded-full transition-transform shadow-sm ${
-                    watermarkOn
-                      ? 'translate-x-6 bg-white dark:bg-slate-950'
-                      : 'translate-x-0 bg-white dark:bg-slate-200'
-                  }`}
-                />
-              </button>
+              />
             </div>
 
           </div>
@@ -1759,6 +1744,30 @@ const SettingsManager = React.memo(function SettingsManager({
 
         <div>
           <div className="surface-settings-card geo-card-pattern geo-pattern-orbits border rounded-[28px] divide-y divide-slate-900/[0.06] dark:divide-white/[0.06] overflow-hidden">
+            {/* Disable Monospace Font Toggle (hidden in Bangla mode) */}
+            {lang !== 'bn' && (
+              <div className="p-5 flex items-center justify-between gap-4">
+                <div>
+                  <h2 className="font-display text-sm font-medium text-slate-950 dark:text-white flex items-center gap-2">
+                    <SolarIcon icon={SortAlphabeticallyIcon} allowAccentPrimary className="w-4 h-4" />
+                    <span>Disable Monospace Font</span>
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Use your primary display typeface across figures and labels
+                  </p>
+                </div>
+                <NeumorphicToggle
+                  checked={monoFontDisabled}
+                  onClick={() => {
+                    triggerHaptic('single');
+                    const next = !monoFontDisabled;
+                    setMonoFontDisabled(next);
+                    applyMonoFontDisabled(next);
+                  }}
+                />
+              </div>
+            )}
+
             {/* Dashboard Upcoming Reminders Toggle */}
             <div className="p-5 flex items-center justify-between gap-4">
               <div>
@@ -1772,24 +1781,13 @@ const SettingsManager = React.memo(function SettingsManager({
                     : 'Show upcoming reminders inside the dashboard greet section'}
                 </p>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={showDashboardReminders}
+              <NeumorphicToggle
+                checked={showDashboardReminders}
                 onClick={() => {
                   triggerHaptic('single');
                   onToggleDashboardReminders?.(!showDashboardReminders);
                 }}
-                className={`w-12 h-6 shrink-0 flex items-center rounded-full p-0.5 cursor-pointer transition-colors ${
-                  showDashboardReminders ? 'bg-slate-950 dark:bg-white' : 'bg-slate-900/15 dark:bg-white/15'
-                }`}
-              >
-                <div className={`w-5 h-5 rounded-full shadow-xs transform transition-transform ${
-                  showDashboardReminders
-                    ? 'translate-x-6 bg-white dark:bg-slate-950'
-                    : 'translate-x-0 bg-white dark:bg-slate-200'
-                }`} />
-              </button>
+              />
             </div>
 
             {/* Dashboard Tag Intelligence Chart Toggle */}
@@ -1805,24 +1803,13 @@ const SettingsManager = React.memo(function SettingsManager({
                     : 'Show tag distribution donut and breakdown on the dashboard'}
                 </p>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={showTagChart}
+              <NeumorphicToggle
+                checked={showTagChart}
                 onClick={() => {
                   triggerHaptic('single');
                   onToggleTagChart?.(!showTagChart);
                 }}
-                className={`w-12 h-6 shrink-0 flex items-center rounded-full p-0.5 cursor-pointer transition-colors ${
-                  showTagChart ? 'bg-slate-950 dark:bg-white' : 'bg-slate-900/15 dark:bg-white/15'
-                }`}
-              >
-                <div className={`w-5 h-5 rounded-full shadow-xs transform transition-transform ${
-                  showTagChart
-                    ? 'translate-x-6 bg-white dark:bg-slate-950'
-                    : 'translate-x-0 bg-white dark:bg-slate-200'
-                }`} />
-              </button>
+              />
             </div>
 
             {/* Manage Tags */}
@@ -1869,19 +1856,10 @@ const SettingsManager = React.memo(function SettingsManager({
                     {lang === 'bn' ? 'বাটনে চাপ দিলে হালকা ভাইব্রেশন হবে' : 'Vibrate on button press'}
                   </p>
                 </div>
-                <button
-                  type="button"
+                <NeumorphicToggle
+                  checked={hapticsOn}
                   onClick={toggleHaptics}
-                  className={`w-12 h-6 shrink-0 flex items-center rounded-full p-0.5 cursor-pointer transition-colors ${
-                    hapticsOn ? 'bg-slate-950 dark:bg-white' : 'bg-slate-900/15 dark:bg-white/15'
-                  }`}
-                >
-                  <div className={`w-5 h-5 rounded-full shadow-xs transform transition-transform ${
-                    hapticsOn
-                      ? 'translate-x-6 bg-white dark:bg-slate-950'
-                      : 'translate-x-0 bg-white dark:bg-slate-200'
-                  }`} />
-                </button>
+                />
               </div>
 
               {hapticsOn && !isIOSDevice() && (
@@ -1933,26 +1911,17 @@ const SettingsManager = React.memo(function SettingsManager({
                   {lang === 'bn' ? 'টেনে রিমাইন্ডার পাঠানো বা ডিলিট করা' : 'Swipe to remind or delete customers'}
                 </p>
               </div>
-              <button
-                type="button"
+              <NeumorphicToggle
+                checked={swipeGesturesEnabled}
                 onClick={() => onSwipeGesturesToggle(!swipeGesturesEnabled)}
-                className={`w-12 h-6 shrink-0 flex items-center rounded-full p-0.5 cursor-pointer transition-colors ${
-                  swipeGesturesEnabled ? 'bg-slate-950 dark:bg-white' : 'bg-slate-900/15 dark:bg-white/15'
-                }`}
-              >
-                <div className={`w-5 h-5 rounded-full shadow-xs transform transition-transform ${
-                  swipeGesturesEnabled
-                    ? 'translate-x-6 bg-white dark:bg-slate-950'
-                    : 'translate-x-0 bg-white dark:bg-slate-200'
-                }`} />
-              </button>
+              />
             </div>
 
             {/* Disable All Transitions */}
             <div className="p-5 flex items-center justify-between gap-4">
               <div className="space-y-0.5">
                 <h2 className="font-display text-sm font-medium text-slate-950 dark:text-white flex items-center gap-2">
-                  <SolarIcon icon={SpeedometerMiddleIcon} allowAccentPrimary className="w-4 h-4" />
+                  <SolarIcon icon={SnailIcon} allowAccentPrimary className="w-4 h-4" />
                   <span>{lang === 'bn' ? 'সব ট্রানজিশন বন্ধ করুন' : 'Turn Off All Transitions'}</span>
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
@@ -1961,26 +1930,15 @@ const SettingsManager = React.memo(function SettingsManager({
                     : 'Disable all animations and visual transitions for faster performance on lower-end devices'}
                 </p>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={transitionsOff}
+              <NeumorphicToggle
+                checked={transitionsOff}
                 onClick={() => {
                   triggerHaptic('single');
                   const next = !transitionsOff;
                   setTransitionsOff(next);
                   setTransitionsDisabled(next);
                 }}
-                className={`w-12 h-6 shrink-0 flex items-center rounded-full p-0.5 cursor-pointer transition-colors ${
-                  transitionsOff ? 'bg-slate-950 dark:bg-white' : 'bg-slate-900/15 dark:bg-white/15'
-                }`}
-              >
-                <div className={`w-5 h-5 rounded-full shadow-xs transform transition-transform ${
-                  transitionsOff
-                    ? 'translate-x-6 bg-white dark:bg-slate-950'
-                    : 'translate-x-0 bg-white dark:bg-slate-200'
-                }`} />
-              </button>
+              />
             </div>
 
             {/* Custom Keypad Toggle */}
@@ -1996,10 +1954,8 @@ const SettingsManager = React.memo(function SettingsManager({
                     : 'Use custom numeric keypad for number input fields on mobile'}
                 </p>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={customKeypadOn}
+              <NeumorphicToggle
+                checked={customKeypadOn}
                 onClick={() => {
                   triggerHaptic('single');
                   const nextVal = !customKeypadOn;
@@ -2009,18 +1965,7 @@ const SettingsManager = React.memo(function SettingsManager({
                     updateSoundSettings({ channels: { keypad: false } });
                   }
                 }}
-                className={`w-12 h-6 shrink-0 flex items-center rounded-full p-0.5 cursor-pointer transition-colors ${
-                  customKeypadOn ? 'bg-slate-950 dark:bg-white' : 'bg-slate-900/15 dark:bg-white/15'
-                }`}
-              >
-                <div
-                  className={`w-5 h-5 rounded-full shadow-xs transform transition-transform ${
-                    customKeypadOn
-                      ? 'translate-x-6 bg-white dark:bg-slate-950'
-                      : 'translate-x-0 bg-white dark:bg-slate-200'
-                  }`}
-                />
-              </button>
+              />
             </div>
 
             {/* Sound Effects & Acoustics (Click, Touch, Toggle Slide, Swipe, Keypad) */}
@@ -2039,21 +1984,10 @@ const SettingsManager = React.memo(function SettingsManager({
                     : 'Find Bengali names when typing in English letters (e.g. typing "rahim" finds "রহিম"). Turn off for exact English matching.'}
                 </p>
               </div>
-              <button
-                type="button"
+              <NeumorphicToggle
+                checked={searchBanglaInEnglish}
                 onClick={toggleSearchBanglaInEnglish}
-                className={`w-12 h-6 shrink-0 flex items-center rounded-full p-0.5 cursor-pointer transition-colors ${
-                  searchBanglaInEnglish ? 'bg-slate-950 dark:bg-white' : 'bg-slate-900/15 dark:bg-white/15'
-                }`}
-              >
-                <div
-                  className={`w-5 h-5 rounded-full shadow-xs transform transition-transform ${
-                    searchBanglaInEnglish
-                      ? 'translate-x-6 bg-white dark:bg-slate-950'
-                      : 'translate-x-0 bg-white dark:bg-slate-200'
-                  }`}
-                />
-              </button>
+              />
             </div>
 
             {/* Biometric Lock */}
@@ -2071,20 +2005,12 @@ const SettingsManager = React.memo(function SettingsManager({
                   </p>
                 </div>
 
-                <button
-                  type="button"
+                <NeumorphicToggle
+                  checked={biometricOn}
+                  tone="emerald"
                   disabled={biometricBusy}
                   onClick={handleToggleBiometric}
-                  className={`w-12 h-6 shrink-0 flex items-center rounded-full p-0.5 cursor-pointer transition-colors ${
-                    biometricOn ? 'bg-emerald-600' : 'bg-slate-900/15 dark:bg-white/15'
-                  }`}
-                >
-                  <div
-                    className={`w-5 h-5 rounded-full bg-white shadow-xs transform transition-transform ${
-                      biometricOn ? 'translate-x-6' : 'translate-x-0'
-                    }`}
-                  />
-                </button>
+                />
               </div>
 
               {biometricOn && (
@@ -2145,8 +2071,9 @@ const SettingsManager = React.memo(function SettingsManager({
                   </p>
                 </div>
 
-                <button
-                  type="button"
+                <NeumorphicToggle
+                  checked={Boolean(settings?.autoMergeStatements)}
+                  tone="emerald"
                   disabled={archivingBusy}
                   onClick={async () => {
                     triggerHaptic('single');
@@ -2160,16 +2087,7 @@ const SettingsManager = React.memo(function SettingsManager({
                       setShowAutoMergeWarning(true);
                     }
                   }}
-                  className={`w-12 h-6 shrink-0 flex items-center rounded-full p-0.5 cursor-pointer transition-colors ${
-                    settings?.autoMergeStatements ? 'bg-emerald-600' : 'bg-slate-900/15 dark:bg-white/15'
-                  }`}
-                >
-                  <div
-                    className={`w-5 h-5 rounded-full bg-white shadow-xs transform transition-transform ${
-                      settings?.autoMergeStatements ? 'translate-x-6' : 'translate-x-0'
-                    }`}
-                  />
-                </button>
+                />
               </div>
 
               {settings?.autoMergeStatements && (
@@ -2250,7 +2168,7 @@ const SettingsManager = React.memo(function SettingsManager({
                           setArchiveProgress(null);
                         }
                       }}
-                      className="px-4 py-2 bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-medium text-xs rounded-full cursor-pointer transition-colors shadow-xs"
+                      className="px-4 py-2 sig-btn-surface border font-medium text-xs rounded-full cursor-pointer transition-colors shadow-xs"
                     >
                       {archivingBusy ? (lang === 'bn' ? 'আপডেট হচ্ছে...' : 'Applying...') : (lang === 'bn' ? 'প্রয়োগ করুন' : 'Apply')}
                     </button>
@@ -2287,9 +2205,9 @@ const SettingsManager = React.memo(function SettingsManager({
                     type="button"
                     disabled={exportingArchive || archivedStatements.length === 0}
                     onClick={() => handleDownloadArchivedRecords('json')}
-                    className="px-3.5 py-2 bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 rounded-full text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed touch-press"
+                    className="px-3.5 py-2 sig-btn-surface border rounded-full text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed touch-press"
                   >
-                    <SolarIcon icon={DownloadMinimalisticIcon} className="w-3.5 h-3.5" />
+                    <SolarIcon icon={DownloadMinimalisticIcon} weight="Bold" className="w-3.5 h-3.5" />
                     <span>{lang === 'bn' ? 'আর্কাইভ (.json)' : 'Archive (.json)'}</span>
                   </button>
                 </div>
@@ -2345,9 +2263,9 @@ const SettingsManager = React.memo(function SettingsManager({
                     type="button"
                     disabled={exporting}
                     onClick={handleBackupExport}
-                    className="px-4 py-2.5 bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 font-medium text-white dark:text-slate-950 rounded-full text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors disabled:opacity-60 touch-press"
+                    className="px-4 py-2.5 sig-btn-surface border font-medium rounded-full text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors disabled:opacity-60 touch-press"
                   >
-                    <SolarIcon icon={DownloadMinimalisticIcon} className="w-3.5 h-3.5" />
+                    <SolarIcon icon={DownloadMinimalisticIcon} weight="Bold" className="w-3.5 h-3.5" />
                     {exporting ? (lang === 'bn' ? 'প্রস্তুত হচ্ছে...' : 'Preparing...') : (lang === 'bn' ? 'ব্যাকআপ ফাইল সংরক্ষণ' : 'Download Backup')}
                   </button>
 
@@ -2392,7 +2310,7 @@ const SettingsManager = React.memo(function SettingsManager({
                 className="absolute top-3.5 right-3.5 w-7 h-7 rounded-full hover:bg-slate-900/10 dark:hover:bg-white/10 flex items-center justify-center cursor-pointer transition-colors sm:hidden text-slate-500"
                 title={lang === 'bn' ? 'বন্ধ করুন' : 'Dismiss'}
               >
-                <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+                <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
               </button>
               <div>
                 <div className={`text-slate-500 dark:text-slate-400 ${lang === 'bn' ? 'text-[11px] font-medium tracking-normal' : 'micro-mono-label'}`}>
@@ -2423,9 +2341,9 @@ const SettingsManager = React.memo(function SettingsManager({
                   type="button"
                   disabled={isInstallingApp}
                   onClick={handleInstallAppClick}
-                  className="flex-1 sm:flex-none px-5 py-2.5 bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-medium rounded-full text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors shrink-0 touch-press disabled:opacity-60"
+                  className="flex-1 sm:flex-none px-5 py-2.5 sig-btn-surface border font-medium rounded-full text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors shrink-0 touch-press disabled:opacity-60"
                 >
-                  <SolarIcon icon={DownloadMinimalisticIcon} className="w-3.5 h-3.5" />
+                  <SolarIcon icon={DownloadMinimalisticIcon} weight="Bold" className="w-3.5 h-3.5" />
                   {isInstallingApp
                     ? (lang === 'bn' ? 'ইনস্টল হচ্ছে...' : 'Installing...')
                     : (lang === 'bn' ? 'ইনস্টল' : 'Install')}
@@ -2657,7 +2575,7 @@ const SettingsManager = React.memo(function SettingsManager({
                 }}
                 className={`w-full py-3 font-medium rounded-full cursor-pointer text-xs transition-all shadow-md active:scale-[0.98] ${
                   confirmAction.type === 'restore'
-                    ? 'bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950'
+                    ? 'sig-btn-surface border'
                     : 'bg-rose-600 hover:bg-rose-700 text-white'
                 }`}
               >
@@ -2719,7 +2637,7 @@ const SettingsManager = React.memo(function SettingsManager({
                     }}
                     className="w-9 h-9 rounded-full bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] border border-slate-900/[0.08] dark:border-white/[0.08] flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer transition-colors shrink-0"
                   >
-                    <SolarIcon icon={CloseCircleIcon} size={15} />
+                    <SolarIcon icon={CloseCircleIcon} weight="Bold" size={15} />
                   </button>
                 )}
               </div>
@@ -2841,7 +2759,7 @@ const SettingsManager = React.memo(function SettingsManager({
                       onClick={() => setImportState(prev => ({ ...prev, choice: 'merge' }))}
                       className={`w-full text-left p-3.5 rounded-2xl border-2 transition-colors duration-150 cursor-pointer flex gap-3 ${
                         importState.choice === 'merge'
-                          ? 'border-slate-950 dark:border-white bg-slate-950/[0.06] dark:bg-white/[0.1]'
+                          ? 'border-[var(--sig-border)] bg-slate-950/[0.06] dark:bg-white/[0.1]'
                           : 'border-slate-900/[0.08] dark:border-white/[0.08] bg-white/40 dark:bg-white/[0.03] hover:bg-white/70 dark:hover:bg-white/[0.06]'
                       }`}
                     >
@@ -2875,7 +2793,7 @@ const SettingsManager = React.memo(function SettingsManager({
                       onClick={() => setImportState(prev => ({ ...prev, choice: 'skip' }))}
                       className={`w-full text-left p-3.5 rounded-2xl border-2 transition-colors duration-150 cursor-pointer flex gap-3 ${
                         importState.choice === 'skip'
-                          ? 'border-slate-950 dark:border-white bg-slate-950/[0.06] dark:bg-white/[0.1]'
+                          ? 'border-[var(--sig-border)] bg-slate-950/[0.06] dark:bg-white/[0.1]'
                           : 'border-slate-900/[0.08] dark:border-white/[0.08] bg-white/40 dark:bg-white/[0.03] hover:bg-white/70 dark:hover:bg-white/[0.06]'
                       }`}
                     >
@@ -2992,7 +2910,7 @@ const SettingsManager = React.memo(function SettingsManager({
                     className={`w-full py-3 text-white font-medium rounded-full text-xs flex items-center justify-center gap-2 cursor-pointer transition-all shadow-md ${
                       importState.choice === 'clear'
                         ? 'bg-rose-600 hover:bg-rose-700 disabled:opacity-40'
-                        : 'bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 dark:text-slate-950 disabled:opacity-40'
+                        : 'sig-btn-surface border disabled:opacity-40'
                     }`}
                   >
                     {lang === 'bn' ? 'ইম্পোর্ট শুরু করুন' : 'Confirm Import'}
@@ -3051,7 +2969,7 @@ const SettingsManager = React.memo(function SettingsManager({
                     }}
                     className="w-9 h-9 rounded-full bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] border border-slate-900/[0.08] dark:border-white/[0.08] flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer transition-colors shrink-0"
                   >
-                    <SolarIcon icon={CloseCircleIcon} size={15} />
+                    <SolarIcon icon={CloseCircleIcon} weight="Bold" size={15} />
                   </button>
                 )}
               </div>
@@ -3278,7 +3196,7 @@ const SettingsManager = React.memo(function SettingsManager({
                   className="w-8 h-8 rounded-full hover:bg-slate-900/10 dark:hover:bg-white/10 flex items-center justify-center text-slate-500 dark:text-slate-400 cursor-pointer transition-colors shrink-0"
                   aria-label={lang === 'bn' ? 'বন্ধ করুন' : 'Close'}
                 >
-                  <SolarIcon icon={CloseCircleIcon} size={15} />
+                  <SolarIcon icon={CloseCircleIcon} weight="Bold" size={15} />
                 </button>
               </div>
 
@@ -3316,7 +3234,7 @@ const SettingsManager = React.memo(function SettingsManager({
                   <button
                     type="submit"
                     disabled={savingDisplayName || !editNameInput.trim()}
-                    className="flex-1 py-3 px-4 rounded-full bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-medium text-xs cursor-pointer transition-colors shadow-md disabled:opacity-50 disabled:cursor-not-allowed touch-press"
+                    className="flex-1 py-3 px-4 rounded-full sig-btn-surface border font-medium text-xs cursor-pointer transition-colors shadow-md disabled:opacity-50 disabled:cursor-not-allowed touch-press"
                   >
                     {savingDisplayName
                       ? (lang === 'bn' ? 'সংরক্ষণ হচ্ছে...' : 'Saving...')

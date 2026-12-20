@@ -247,7 +247,7 @@ export default function WeatherLocationModal({
                   className="w-9 h-9 rounded-full bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] text-slate-800 dark:text-white border border-slate-900/[0.08] dark:border-white/[0.08] flex items-center justify-center transition-colors cursor-pointer shrink-0 touch-press"
                   aria-label={lang === 'bn' ? 'বন্ধ করুন' : 'Close'}
                 >
-                  <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+                  <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
                 </button>
               </div>
 
@@ -325,12 +325,12 @@ export default function WeatherLocationModal({
                   type="button"
                   onClick={handleUseCurrentLocation}
                   disabled={isLocating}
-                  className="w-full py-3 px-4 rounded-2xl bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-medium text-sm flex items-center justify-center gap-2.5 transition-all cursor-pointer touch-press disabled:opacity-60"
+                  className="w-full py-3 px-4 rounded-2xl sig-btn-surface border font-medium text-sm flex items-center justify-center gap-2.5 transition-all cursor-pointer touch-press disabled:opacity-60"
                 >
                   {isLocating ? (
                     <LoadingSpinner size="sm" />
                   ) : (
-                    <SolarIcon icon={StreetsNavigationIcon} className="w-4 h-4" />
+                    <SolarIcon icon={StreetsNavigationIcon} weight="Bold" className="w-4 h-4" />
                   )}
                   <span>
                     {isLocating
@@ -355,7 +355,7 @@ export default function WeatherLocationModal({
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder={lang === 'bn' ? 'শহর বা এলাকার নাম লিখুন (যেমন: ঢাকা, চট্টগ্রাম)' : 'Search city or area (e.g. Dhaka, Chattogram, London)'}
+                      placeholder={lang === 'bn' ? 'আপনার শহরের আবহাওয়া খুঁজুন...' : 'Find weather in your city...'}
                       className="w-full pl-10 pr-9 py-2.5 bg-white/55 dark:bg-white/[0.05] border border-slate-900/[0.08] dark:border-white/[0.1] rounded-xl text-sm text-slate-950 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-slate-900/40 dark:focus:border-white/40 outline-none transition-colors"
                     />
                     {isSearching && (

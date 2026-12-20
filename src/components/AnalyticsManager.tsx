@@ -13,6 +13,7 @@ import { StaggerReveal, SpotlightCard, CircularGauge, CountUpSpan  } from './Mot
 import { triggerHaptic  } from '../lib/haptics';
 import { NativeMonthPicker  } from './NativePickers';
 import { SolarIcon  } from './SolarIcon';
+import SlidableSegmentedControl from './SlidableSegmentedControl';
 
 function compactChart(val: number, lang: Language): string {
   const bengaliDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
@@ -438,46 +439,28 @@ export default function AnalyticsManager({
               <div className="flex items-center justify-between sm:justify-end gap-3">
                 <div className="flex items-center gap-3 text-[11px] font-medium">
                   <div className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-ledger-red-solid shrink-0" />
+                    <span className="w-3 h-[3px] bg-ledger-red-solid shrink-0" />
                     <span className="text-slate-600 dark:text-slate-300">{lang === 'bn' ? 'বাকি' : 'Credit'}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-ledger-green-solid shrink-0" />
+                    <span className="w-3 h-[3px] bg-ledger-green-solid shrink-0" />
                     <span className="text-slate-600 dark:text-slate-300">{lang === 'bn' ? 'আদায়' : 'Cash'}</span>
                   </div>
                 </div>
 
                 {/* Trend vs Bars Mode Switch */}
-                <div className="surface-subcard p-0.5 rounded-full inline-flex items-center gap-0.5 select-none">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic('tick');
-                      setChartMode('trend');
-                    }}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all cursor-pointer ${
-                      chartMode === 'trend'
-                        ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 border-2 border-slate-950 dark:border-white'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border-2 border-transparent'
-                    }`}
-                  >
-                    {lang === 'bn' ? 'ট্রেন্ড' : 'Trend'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic('tick');
-                      setChartMode('bars');
-                    }}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all cursor-pointer ${
-                      chartMode === 'bars'
-                        ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 border-2 border-slate-950 dark:border-white'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border-2 border-transparent'
-                    }`}
-                  >
-                    {lang === 'bn' ? 'বার' : 'Bars'}
-                  </button>
-                </div>
+                <SlidableSegmentedControl
+                  value={chartMode}
+                  onChange={(next) => setChartMode(next)}
+                  inline
+                  compact
+                  buttonClassName="px-2.5 py-1 text-[11px]"
+                  inactiveTextClassName="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  options={[
+                    { value: 'trend', label: lang === 'bn' ? 'ট্রেন্ড' : 'Trend' },
+                    { value: 'bars', label: lang === 'bn' ? 'বার' : 'Bars' },
+                  ]}
+                />
               </div>
             </div>
 

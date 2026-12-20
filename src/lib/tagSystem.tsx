@@ -1180,6 +1180,7 @@ interface TagPickerBarProps {
   transactions?: Transaction[];
   lang: Language;
   className?: string;
+  softTone?: boolean;
 }
 
 export const TagPickerBar: React.FC<TagPickerBarProps> = ({
@@ -1191,7 +1192,8 @@ export const TagPickerBar: React.FC<TagPickerBarProps> = ({
   description = '',
   transactions = [],
   lang,
-  className = ''
+  className = '',
+  softTone = false,
 }) => {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const tagConfig = useTagConfig();
@@ -1385,10 +1387,16 @@ export const TagPickerBar: React.FC<TagPickerBarProps> = ({
               key={`pinned-icon-${pinnedCustomIconOption.id}`}
               type="button"
               onClick={() => onSelectCustomIcon(null)}
-              className="touch-press shrink-0 px-3.5 py-1.5 rounded-full text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer bg-slate-950 text-white dark:bg-white dark:text-slate-950 shadow-xs ring-1 ring-slate-950 dark:ring-white transition-all duration-150"
+              className={`touch-press shrink-0 px-3.5 py-1.5 ${
+                softTone ? 'rounded-xl' : 'rounded-full'
+              } text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-150 ${
+                softTone
+                  ? 'bg-[var(--accent-subtle)] text-slate-950 dark:text-white border border-[var(--accent-subtle-border)]'
+                  : 'sig-btn-surface sig-no-shadow border'
+              }`}
               title={pinnedCustomIconOption.label}
             >
-              <LazySolarIcon iconId={pinnedCustomIconOption.id} className="w-3.5 h-3.5 shrink-0" />
+              <LazySolarIcon iconId={pinnedCustomIconOption.id} weight="Bold" className="w-3.5 h-3.5 shrink-0" />
               <span className="whitespace-nowrap">{pinnedCustomIconOption.label}</span>
             </button>
           )}
@@ -1411,9 +1419,15 @@ export const TagPickerBar: React.FC<TagPickerBarProps> = ({
                     onSelectCustomIcon(null);
                   }
                 }}
-                className={`touch-press shrink-0 ${isImageOnly ? 'px-3 py-1.5' : 'px-3.5 py-1.5'} rounded-full text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-150 ${
+                className={`touch-press shrink-0 ${isImageOnly ? 'px-3 py-1.5' : 'px-3.5 py-1.5'} ${
+                  softTone ? 'rounded-xl' : 'rounded-full'
+                } text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-150 ${
                   isSelected
-                    ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 shadow-xs ring-1 ring-slate-950 dark:ring-white font-medium'
+                    ? softTone
+                      ? 'bg-[var(--accent-subtle)] text-slate-950 dark:text-white border border-[var(--accent-subtle-border)] font-medium'
+                      : 'sig-btn-surface sig-no-shadow border font-medium'
+                    : softTone
+                    ? 'bg-slate-900/[0.028] dark:bg-white/[0.04] border border-slate-900/[0.07] dark:border-white/[0.08] text-slate-700 dark:text-slate-300 hover:bg-slate-900/[0.055] dark:hover:bg-white/[0.07]'
                     : 'surface-subcard border text-slate-700 dark:text-slate-300 hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.06]'
                 }`}
               >
@@ -1432,8 +1446,9 @@ export const TagPickerBar: React.FC<TagPickerBarProps> = ({
                   <LazySolarIcon
                     iconId={tagItem.iconName}
                     fallback={tagItem.icon}
+                    weight={isSelected ? 'Bold' : undefined}
                     className="w-3.5 h-3.5 shrink-0"
-                    style={{ color: isSelected ? undefined : tagItem.color }}
+                    style={{ color: isSelected && !softTone ? undefined : tagItem.color }}
                   />
                 )}
                 {!isImageOnly && (
@@ -1460,13 +1475,19 @@ export const TagPickerBar: React.FC<TagPickerBarProps> = ({
                     onSelectCustomIcon(iconEntry.id);
                   }
                 }}
-                className={`touch-press shrink-0 px-3 py-1.5 rounded-full text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-150 ${
+                className={`touch-press shrink-0 px-3 py-1.5 ${
+                  softTone ? 'rounded-xl' : 'rounded-full'
+                } text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-150 ${
                   isIconSelected
-                    ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 shadow-xs ring-1 ring-slate-950 dark:ring-white font-medium'
+                    ? softTone
+                      ? 'bg-[var(--accent-subtle)] text-slate-950 dark:text-white border border-[var(--accent-subtle-border)] font-medium'
+                      : 'sig-btn-surface sig-no-shadow border font-medium'
+                    : softTone
+                    ? 'bg-slate-900/[0.028] dark:bg-white/[0.04] border border-slate-900/[0.07] dark:border-white/[0.08] text-slate-700 dark:text-slate-300 hover:bg-slate-900/[0.055] dark:hover:bg-white/[0.07]'
                     : 'surface-subcard border text-slate-700 dark:text-slate-300 hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.06]'
                 }`}
               >
-                <LazySolarIcon iconId={iconEntry.id} className="w-3.5 h-3.5 shrink-0" />
+                <LazySolarIcon iconId={iconEntry.id} weight={isIconSelected ? 'Bold' : undefined} className="w-3.5 h-3.5 shrink-0" />
                 <span className="whitespace-nowrap">{iconEntry.label}</span>
               </button>
             );

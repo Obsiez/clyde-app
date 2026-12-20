@@ -365,18 +365,20 @@ export default function ScrollSafeSlider({
       <div className="w-full h-1.5 bg-slate-900/12 dark:bg-white/15 rounded-full overflow-hidden relative pointer-events-none">
         <div
           ref={fillRef}
-          className="h-full bg-slate-950 dark:bg-white rounded-full"
-          style={{ width: `${percent}%` }}
+          className="h-full rounded-full"
+          style={{ width: `${percent}%`, backgroundColor: 'var(--sig-slider-fill)' }}
         />
       </div>
 
       {/* Thumb */}
       <div
         ref={thumbRef}
-        className="w-4.5 h-4.5 rounded-full bg-slate-950 dark:bg-white border-2 border-white dark:border-slate-900 shadow-md absolute top-1/2 pointer-events-none transition-transform duration-150 ease-out"
+        className="w-4.5 h-4.5 rounded-full border-2 shadow-md absolute top-1/2 pointer-events-none transition-transform duration-150 ease-out"
         style={{
           left: `${percent}%`,
           transform: 'translate3d(-50%, -50%, 0) scale(1)',
+          backgroundColor: 'var(--sig-slider-thumb)',
+          borderColor: 'var(--sig-slider-ring)',
         }}
       />
     </div>

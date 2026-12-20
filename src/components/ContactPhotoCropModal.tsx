@@ -334,13 +334,13 @@ export const ContactPhotoCropModal: React.FC<ContactPhotoCropModalProps> = ({
             type="button"
             disabled={!naturalSize || preparing || saving}
             onClick={handleConfirm}
-            className="h-9 px-4 rounded-full bg-white hover:bg-slate-100 text-slate-950 text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50 shadow-sm touch-press"
+            className="h-9 px-4 rounded-full sig-btn-surface border text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50 shadow-sm touch-press"
           >
             {saving ? (
               <LoadingSpinner size="xs" />
             ) : (
               <>
-                <SolarIcon icon={CheckCircleIcon} className="w-3.5 h-3.5" />
+                <SolarIcon icon={CheckCircleIcon} weight="Bold" className="w-3.5 h-3.5" />
                 <span>{isBn ? 'পছন্দ করুন' : 'Choose'}</span>
               </>
             )}

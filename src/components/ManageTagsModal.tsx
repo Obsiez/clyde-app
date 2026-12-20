@@ -18,6 +18,7 @@ import {
   LinkMinimalistic2Icon,
 } from '@solar-icons/react/dynamic';
 import { SolarIcon } from './SolarIcon';
+import SlidableSegmentedControl from './SlidableSegmentedControl';
 import {
   LazySolarIcon,
   prefetchNativeSolarIcons,
@@ -26,6 +27,7 @@ import {
 import { toast } from 'sonner';
 import ModalPortal from './ModalPortal';
 import NativeColorPicker from './NativeColorPicker';
+import NeumorphicToggle, { NeumorphicToggleVisual } from './NeumorphicToggle';
 import { useBackLayer } from '../lib/backNavigation';
 import { triggerHaptic } from '../lib/haptics';
 import { Language, formatNumber } from '../lib/translations';
@@ -618,50 +620,24 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
               className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-slate-600 dark:text-slate-300 flex items-center justify-center transition-colors cursor-pointer shrink-0 touch-press"
               aria-label="Close"
             >
-              <SolarIcon icon={CloseCircleIcon} className="w-4.5 h-4.5 sm:w-4 sm:h-4" />
+              <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4.5 h-4.5 sm:w-4 sm:h-4" />
             </button>
           </div>
 
           {/* Clean Streamlined Switcher + Search/Action Row */}
           {!draft && (
             <div className="px-5 py-3.5 sm:py-3 border-b border-slate-900/[0.06] dark:border-white/[0.06] space-y-3 sm:space-y-2.5 shrink-0">
-              <div className="relative grid grid-cols-2 p-0.5 rounded-full bg-slate-900/[0.05] dark:bg-white/[0.05] border border-slate-900/[0.07] dark:border-white/[0.08]">
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-slate-950 dark:bg-white shadow-xs will-change-transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                  style={{
-                    transform: `translate3d(${activeTab === 'payment' ? '100%' : '0%'}, 0, 0)`,
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic('tick');
-                    setActiveTab('due');
-                  }}
-                  className={`relative z-10 py-2 sm:py-1.5 px-3 rounded-full text-[13px] sm:text-xs font-medium cursor-pointer transition-colors ${
-                    activeTab === 'due'
-                      ? 'text-white dark:text-slate-950'
-                      : 'text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  {isBn ? 'বাকি ট্যাগ (Due)' : 'Due Tags'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic('tick');
-                    setActiveTab('payment');
-                  }}
-                  className={`relative z-10 py-2 sm:py-1.5 px-3 rounded-full text-[13px] sm:text-xs font-medium cursor-pointer transition-colors ${
-                    activeTab === 'payment'
-                      ? 'text-white dark:text-slate-950'
-                      : 'text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  {isBn ? 'আদায় ট্যাগ (Payment)' : 'Payment Tags'}
-                </button>
-              </div>
+              <SlidableSegmentedControl
+                value={activeTab}
+                onChange={(next) => setActiveTab(next)}
+                compact
+                className="bg-slate-900/[0.05] dark:bg-white/[0.05]"
+                buttonClassName="py-2 sm:py-1.5 px-3 text-[13px] sm:text-xs"
+                options={[
+                  { value: 'due', label: isBn ? 'বাকি ট্যাগ (Due)' : 'Due Tags' },
+                  { value: 'payment', label: isBn ? 'আদায় ট্যাগ (Payment)' : 'Payment Tags' },
+                ]}
+              />
 
               <div className="flex items-center gap-2">
                 <div className="relative flex-1 min-w-0">
@@ -688,9 +664,9 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
                   type="button"
                   disabled={saving}
                   onClick={openCreateForm}
-                  className="h-10 sm:h-9 px-4 sm:px-3.5 rounded-full bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-[13px] sm:text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors touch-press disabled:opacity-50 shrink-0"
+                  className="h-10 sm:h-9 px-4 sm:px-3.5 rounded-full sig-btn-surface border text-[13px] sm:text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors touch-press disabled:opacity-50 shrink-0"
                 >
-                  <SolarIcon icon={AddCircleIcon} className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                  <SolarIcon icon={AddCircleIcon} weight="Bold" className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                   <span>{isBn ? 'নতুন ট্যাগ' : 'Create Tag'}</span>
                 </button>
               </div>
@@ -706,7 +682,7 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
                   <span className={isBn ? 'text-[11px] font-medium text-slate-500 dark:text-slate-400' : 'micro-mono-label font-medium'}>
                     {isBn ? 'ট্যাগ প্রিভিউ' : 'Tag Preview'}
                   </span>
-                  <div className="px-3.5 py-1.5 rounded-full bg-slate-950 text-white dark:bg-white dark:text-slate-950 text-xs font-medium flex items-center gap-1.5 shadow-xs max-w-[65%]">
+                  <div className="px-3.5 py-1.5 rounded-full sig-btn-surface border text-xs font-medium flex items-center gap-1.5 shadow-xs max-w-[65%]">
                     {draft.logoDataUrl ? (
                       <img
                         src={draft.logoDataUrl}
@@ -794,9 +770,9 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
                       )}
                       <span
                         aria-hidden="true"
-                        className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-slate-950 dark:bg-white text-white dark:text-slate-950 border border-white/80 dark:border-zinc-900 flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform"
+                        className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full sig-btn-surface border border border-white/80 dark:border-zinc-900 flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform"
                       >
-                        <SolarIcon icon={PenIcon} className="w-2.5 h-2.5" />
+                        <SolarIcon icon={PenIcon} weight="Bold" className="w-2.5 h-2.5" />
                       </span>
                     </button>
 
@@ -806,9 +782,9 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
                           type="button"
                           disabled={optimizingImg}
                           onClick={() => fileInputRef.current?.click()}
-                          className="h-9 px-3.5 rounded-full bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50 touch-press"
+                          className="h-9 px-3.5 rounded-full sig-btn-surface border text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50 touch-press"
                         >
-                          <SolarIcon icon={GalleryAddIcon} className="w-3.5 h-3.5" />
+                          <SolarIcon icon={GalleryAddIcon} weight="Bold" className="w-3.5 h-3.5" />
                           <span>
                             {optimizingImg
                               ? isBn
@@ -872,11 +848,7 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
                       triggerHaptic('single');
                       setDraft({ ...draft, imageOnly: !draft.imageOnly });
                     }}
-                    className={`w-full p-3.5 rounded-2xl border flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
-                      draft.imageOnly
-                        ? 'bg-emerald-500/10 border-emerald-500/40'
-                        : 'surface-subcard hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.06]'
-                    }`}
+                    className="w-full p-3.5 rounded-2xl border surface-subcard hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.06] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
                   >
                     <div className="min-w-0">
                       <div className="text-xs font-medium text-slate-950 dark:text-white flex items-center gap-1.5">
@@ -891,17 +863,7 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
                           : 'Name stays saved while hiding text beside logos with built-in wordmarks'}
                       </p>
                     </div>
-                    <div
-                      className={`w-11 h-6 shrink-0 flex items-center rounded-full p-0.5 transition-colors ${
-                        draft.imageOnly ? 'bg-emerald-600' : 'bg-slate-900/15 dark:bg-white/15'
-                      }`}
-                    >
-                      <div
-                        className={`w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
-                          draft.imageOnly ? 'translate-x-5' : 'translate-x-0'
-                        }`}
-                      />
-                    </div>
+                    <NeumorphicToggleVisual checked={draft.imageOnly} tone="emerald" />
                   </button>
                 )}
 
@@ -914,11 +876,7 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
                     triggerHaptic('single');
                     setDraft({ ...draft, shared: !draft.shared });
                   }}
-                  className={`w-full p-3.5 rounded-2xl border flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
-                    draft.shared
-                      ? 'bg-emerald-500/10 border-emerald-500/40'
-                      : 'surface-subcard hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.06]'
-                  }`}
+                  className="w-full p-3.5 rounded-2xl border surface-subcard hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.06] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
                 >
                   <div className="min-w-0">
                     <div className="text-xs font-medium text-slate-950 dark:text-white flex items-center gap-1.5">
@@ -933,17 +891,7 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
                         : 'Use this same tag in both Due and Payment pickers without creating it twice'}
                     </p>
                   </div>
-                  <div
-                    className={`w-11 h-6 shrink-0 flex items-center rounded-full p-0.5 transition-colors ${
-                      draft.shared ? 'bg-emerald-600' : 'bg-slate-900/15 dark:bg-white/15'
-                    }`}
-                  >
-                    <div
-                      className={`w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
-                        draft.shared ? 'translate-x-5' : 'translate-x-0'
-                      }`}
-                    />
-                  </div>
+                  <NeumorphicToggleVisual checked={draft.shared} tone="emerald" />
                 </button>
 
                 {/* Accent Color Picker (Auto-picked from image, adjustable manually) */}
@@ -1022,7 +970,7 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
                   <button
                     type="submit"
                     disabled={saving || optimizingImg || !draft.name.trim()}
-                    className="flex-1 h-11 rounded-full bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-medium cursor-pointer disabled:opacity-45 touch-press transition-colors"
+                    className="flex-1 h-11 rounded-full sig-btn-surface border text-xs font-medium cursor-pointer disabled:opacity-45 touch-press transition-colors"
                   >
                     {saving
                       ? isBn
@@ -1154,27 +1102,14 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
                               >
                                 <SolarIcon icon={TrashBinMinimalisticIcon} className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                               </button>
-                              <button
-                                type="button"
-                                role="switch"
-                                aria-checked={tag.enabled}
-                                aria-label={tag.name}
+                              <NeumorphicToggle
+                                checked={tag.enabled}
+                                size="sm"
+                                ariaLabel={tag.name}
                                 disabled={saving}
                                 onClick={() => handleToggleCustomTag(tag)}
-                                className={`w-10 h-6 sm:w-9 sm:h-5 shrink-0 flex items-center rounded-full p-0.5 cursor-pointer transition-colors ml-1 ${
-                                  tag.enabled
-                                    ? 'bg-slate-950 dark:bg-white'
-                                    : 'bg-slate-900/15 dark:bg-white/15'
-                                }`}
-                              >
-                                <div
-                                  className={`w-5 h-5 sm:w-4 sm:h-4 rounded-full shadow-xs transition-transform ${
-                                    tag.enabled
-                                      ? 'translate-x-4 bg-white dark:bg-slate-950'
-                                      : 'translate-x-0 bg-white dark:bg-slate-200'
-                                  }`}
-                                />
-                              </button>
+                                className="ml-1"
+                              />
                             </div>
                           </div>
                         );
@@ -1314,25 +1249,7 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
                                 </button>
                               )}
 
-                              <div
-                                className={`${
-                                  isSingleColDefaults ? 'w-10 h-6 sm:w-8 sm:h-[18px]' : 'w-8 h-[18px]'
-                                } shrink-0 flex items-center rounded-full p-0.5 transition-colors ${
-                                  isEnabled
-                                    ? 'bg-slate-950 dark:bg-white'
-                                    : 'bg-slate-900/15 dark:bg-white/15'
-                                }`}
-                              >
-                                <div
-                                  className={`${
-                                    isSingleColDefaults ? 'w-5 h-5 sm:w-3.5 sm:h-3.5' : 'w-3.5 h-3.5'
-                                  } rounded-full shadow-xs transition-transform ${
-                                    isEnabled
-                                      ? `${isSingleColDefaults ? 'translate-x-4 sm:translate-x-3.5' : 'translate-x-3.5'} bg-white dark:bg-slate-950`
-                                      : 'translate-x-0 bg-white dark:bg-slate-200'
-                                  }`}
-                                />
-                              </div>
+                              <NeumorphicToggleVisual checked={isEnabled} size="sm" />
                             </div>
                           </div>
                         );
@@ -1519,11 +1436,11 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
                             aria-label={`Select ${label} icon`}
                             className={`h-12 rounded-2xl flex items-center justify-center border transition-all cursor-pointer touch-press ${
                               isSelected
-                                ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 border-slate-950 dark:border-white shadow-sm'
+                                ? 'sig-btn-surface sig-no-shadow border'
                                 : 'surface-subcard hover:bg-slate-900/[0.05] dark:hover:bg-white/[0.08] text-slate-950 dark:text-white'
                             }`}
                           >
-                            <LazySolarIcon iconId={iconId} fallback={IconItem} className="w-5 h-5" />
+                            <LazySolarIcon iconId={iconId} fallback={IconItem} weight={isSelected ? 'Bold' : undefined} className="w-5 h-5" />
                           </button>
                         );
                       })}

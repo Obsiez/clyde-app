@@ -47,6 +47,7 @@ import {
 } from './lib/biometrics';
 import {
   syncIconRootCssVariables,
+  emitIconThemeChange,
   getSavedThemePalette,
   applyThemePalette,
   isWatermarkEnabled,
@@ -74,7 +75,7 @@ import {
 import { AppShellSkeleton, DashboardSkeleton  } from './components/AppSkeletonLoader';
 import { ViewTransition, usePrefersReducedMotion  } from './components/MotionPrimitives';
 import { TagIcon  } from './lib/tagSystem';
-import { useCurrency, useNumberFormat  } from './lib/currency';
+import { CurrencyCode, getCurrencyInformalName, useCurrency, useNumberFormat } from './lib/currency';
 import { showNotification  } from './lib/notifications';
 import { motion, AnimatePresence, MotionConfig  } from 'motion/react';
 import { Toaster, toast  } from 'sonner';
@@ -99,35 +100,41 @@ const getLocalDateString = (date: Date): string => {
   return `${y}-${m}-${d}`;
 };
 
-const LOGIN_SPEECHES_EN: string[] = [
-  'Quiet precision for every credit, client, and settlement.',
-  'Track every due and payment without losing a single taka.',
-  'Built to balance daily accounts with calm architectural clarity.',
-  'Keep every client relationship clear, fair, and effortlessly organized.',
-  'Log sales offline anywhere, and sync seamlessly the moment you reconnect.',
-  'Turn scattered paper ledgers into verifiable statements in seconds.',
-  'Know who owes what today with instant, unmistakable focus.',
-  'Designed for disciplined cashflow, gentle reminders, and faster collections.',
-  'Organize installments and savings reserves alongside every active ledger.',
-  'Share itemized PNG receipts and card statements with zero friction.',
-  'Your business memory—accurate, private, and ready whenever a client settles.',
-  'Every number recorded cleanly, every settlement closed with confidence.',
-];
+function getLoginSpeechesEn(currencyCode: CurrencyCode): string[] {
+  const unit = getCurrencyInformalName(currencyCode, 'en');
+  return [
+    'Quiet precision for every credit, client, and settlement.',
+    `Track every due and payment without losing a single ${unit}.`,
+    'Built to balance daily accounts with calm architectural clarity.',
+    'Keep every client relationship clear, fair, and effortlessly organized.',
+    'Log sales offline anywhere, and sync seamlessly the moment you reconnect.',
+    'Turn scattered paper ledgers into verifiable statements in seconds.',
+    'Know who owes what today with instant, unmistakable focus.',
+    'Designed for disciplined cashflow, gentle reminders, and faster collections.',
+    'Organize installments and savings reserves alongside every active ledger.',
+    'Share itemized PNG receipts and card statements with zero friction.',
+    'Your business memory—accurate, private, and ready whenever a client settles.',
+    'Every number recorded cleanly, every settlement closed with confidence.',
+  ];
+}
 
-const LOGIN_SPEECHES_BN: string[] = [
-  'পরিচ্ছন্ন, সহজ ও নির্ভুল ব্যবসার খতিয়ান।',
-  'প্রতিটি বাকি ও আদায়ের হিসাব রাখুন একদম নির্ভুলভাবে।',
-  'কাগজের খাতার ঝামেলা ছেড়ে পান গোছানো ডিজিটাল হিসাব।',
-  'ইন্টারনেট ছাড়াই লেনদেন লিখুন, সংযোগ পেলেই নিরাপদে ক্লাউডে সিঙ্ক।',
-  'প্রতিটি গ্রাহকের পাওনা ও পরিশোধের স্পষ্ট চিত্র এক নজরে।',
-  'সময়মতো তাগাদা আর কিস্তির রিমাইন্ডারে আদায় হোক আরও সহজ।',
-  'কয়েক সেকেন্ডেই তৈরি করুন পরিচ্ছন্ন রসিদ ও মাসিক স্টেটমেন্ট।',
-  'ব্যবসায়িক সম্পর্ক থাকুক স্বচ্ছ, বিশ্বস্ত ও হিসাবি ছন্দে।',
-  'বকেয়ার পাশাপাশি রিজার্ভ ও সঞ্চয়ের পরিকল্পনাও সাজিয়ে রাখুন।',
-  'প্রতিদিনের নগদ প্রবাহ বুঝে নিন শান্ত ও সুশৃঙ্খল উপস্থাপনায়।',
-  'আপনার ব্যবসার প্রতিটি হিসাব থাকুক ব্যক্তিগত ও সম্পূর্ণ সুরক্ষিত।',
-  'প্রতিটি টাকা সঠিক খাতায়, প্রতিটি নিষ্পত্তি নিশ্চিন্ত আস্থায়।',
-];
+function getLoginSpeechesBn(currencyCode: CurrencyCode): string[] {
+  const unit = getCurrencyInformalName(currencyCode, 'bn');
+  return [
+    'পরিচ্ছন্ন, সহজ ও নির্ভুল ব্যবসার খতিয়ান।',
+    'প্রতিটি বাকি ও আদায়ের হিসাব রাখুন একদম নির্ভুলভাবে।',
+    'কাগজের খাতার ঝামেলা ছেড়ে পান গোছানো ডিজিটাল হিসাব।',
+    'ইন্টারনেট ছাড়াই লেনদেন লিখুন, সংযোগ পেলেই নিরাপদে ক্লাউডে সিঙ্ক।',
+    'প্রতিটি গ্রাহকের পাওনা ও পরিশোধের স্পষ্ট চিত্র এক নজরে।',
+    'সময়মতো তাগাদা আর কিস্তির রিমাইন্ডারে আদায় হোক আরও সহজ।',
+    'কয়েক সেকেন্ডেই তৈরি করুন পরিচ্ছন্ন রসিদ ও মাসিক স্টেটমেন্ট।',
+    'ব্যবসায়িক সম্পর্ক থাকুক স্বচ্ছ, বিশ্বস্ত ও হিসাবি ছন্দে।',
+    'বকেয়ার পাশাপাশি রিজার্ভ ও সঞ্চয়ের পরিকল্পনাও সাজিয়ে রাখুন।',
+    'প্রতিদিনের নগদ প্রবাহ বুঝে নিন শান্ত ও সুশৃঙ্খল উপস্থাপনায়।',
+    'আপনার ব্যবসার প্রতিটি হিসাব থাকুক ব্যক্তিগত ও সম্পূর্ণ সুরক্ষিত।',
+    `প্রতিটি ${unit} সঠিক খাতায়, প্রতিটি নিষ্পত্তি নিশ্চিন্ত আস্থায়।`,
+  ];
+}
 
 function LoginHeroSpeech({
   lang,
@@ -136,7 +143,11 @@ function LoginHeroSpeech({
   lang: Language;
   reducedMotion: boolean;
 }) {
-  const speeches = lang === 'bn' ? LOGIN_SPEECHES_BN : LOGIN_SPEECHES_EN;
+  const { code: currencyCode } = useCurrency();
+  const speeches = useMemo(
+    () => (lang === 'bn' ? getLoginSpeechesBn(currencyCode) : getLoginSpeechesEn(currencyCode)),
+    [lang, currencyCode]
+  );
   const [speechIndex, setSpeechIndex] = useState(0);
   const [visibleWords, setVisibleWords] = useState(1);
   const [isLeaving, setIsLeaving] = useState(false);
@@ -146,9 +157,9 @@ function LoginHeroSpeech({
 
   useEffect(() => {
     setSpeechIndex(0);
-    setVisibleWords(reducedMotion ? LOGIN_SPEECHES_EN[0].split(/\s+/).length : 1);
+    setVisibleWords(reducedMotion ? speeches[0].split(/\s+/).length : 1);
     setIsLeaving(false);
-  }, [lang, reducedMotion]);
+  }, [lang, reducedMotion, speeches]);
 
   useEffect(() => {
     if (reducedMotion) {
@@ -194,7 +205,7 @@ function LoginHeroSpeech({
 
   return (
     <h1
-      className="text-3xl sm:text-4xl lg:text-[44px] font-display font-light tracking-[-0.03em] text-slate-950 dark:text-white leading-[1.15] max-w-lg min-h-[4.85em] sm:min-h-[3.65em]"
+      className="text-[27px] sm:text-4xl lg:text-[44px] font-display font-light tracking-[-0.03em] text-slate-950 dark:text-white leading-[1.18] md:leading-[1.14] max-w-lg text-left"
       aria-live="polite"
     >
       <span
@@ -253,6 +264,7 @@ const MobileBottomDock = React.memo(({
   const dockRef = React.useRef<HTMLDivElement>(null);
   const trackRef = React.useRef<HTMLDivElement>(null);
   const pillRef = React.useRef<HTMLDivElement>(null);
+  const labelBubbleRef = React.useRef<HTMLDivElement>(null);
   const trackLeftRef = React.useRef<number | null>(null);
   const dragRafRef = React.useRef<number | null>(null);
   const [dockWidth, setDockWidth] = useState<number>(() => {
@@ -298,6 +310,7 @@ const MobileBottomDock = React.memo(({
   }));
 
   const [hoveredDragTab, setHoveredDragTab] = useState<AppTab | null>(null);
+  const [gestureLabelTab, setGestureLabelTab] = useState<AppTab | null>(null);
 
   const gestureRef = React.useRef<{
     pointerId: number;
@@ -308,6 +321,7 @@ const MobileBottomDock = React.memo(({
     isSliding: boolean;
     holdExpired: boolean;
     hoveredIdx: number;
+    labelTimer: number | null;
     holdTimer: number | null;
   } | null>(null);
 
@@ -364,6 +378,9 @@ const MobileBottomDock = React.memo(({
 
   useEffect(() => {
     return () => {
+      if (gestureRef.current?.labelTimer) {
+        window.clearTimeout(gestureRef.current.labelTimer);
+      }
       if (gestureRef.current?.holdTimer) {
         window.clearTimeout(gestureRef.current.holdTimer);
       }
@@ -426,7 +443,15 @@ const MobileBottomDock = React.memo(({
     return { idx, pillCenterX: clampedCenterX, relX };
   };
 
+  const lastGestureLabelTabRef = React.useRef<AppTab>(activeTab);
+  if (gestureLabelTab) {
+    lastGestureLabelTabRef.current = gestureLabelTab;
+  }
+
   const clearGesture = () => {
+    if (gestureRef.current?.labelTimer) {
+      window.clearTimeout(gestureRef.current.labelTimer);
+    }
     if (gestureRef.current?.holdTimer) {
       window.clearTimeout(gestureRef.current.holdTimer);
     }
@@ -434,8 +459,31 @@ const MobileBottomDock = React.memo(({
       window.cancelAnimationFrame(dragRafRef.current);
       dragRafRef.current = null;
     }
+    if (labelBubbleRef.current) {
+      labelBubbleRef.current.style.transition = '';
+    }
     gestureRef.current = null;
     setHoveredDragTab(null);
+    setGestureLabelTab(null);
+  };
+
+  const getTabLabelText = (tab: AppTab) => {
+    switch (tab) {
+      case 'customers':
+        return labels.clients;
+      case 'goals':
+        return labels.goals;
+      case 'settings':
+        return labels.settings;
+      default:
+        return labels.dashboard;
+    }
+  };
+
+  const getClampedLabelCenterX = (rawCenterX: number) => {
+    const edgePad = 42;
+    const maxW = Math.max(edgePad * 2 + 10, activeTrackWidth);
+    return Math.max(edgePad, Math.min(maxW - edgePad, rawCenterX));
   };
 
   const handleNavPointerDown = (e: React.PointerEvent<HTMLElement>) => {
@@ -447,9 +495,19 @@ const MobileBottomDock = React.memo(({
     if (showQuickEntryFab && relX > shrunkTrackWidth + 5) return;
     const startTab = DOCK_TABS[idx];
 
+    if (gestureRef.current?.labelTimer) {
+      window.clearTimeout(gestureRef.current.labelTimer);
+    }
     if (gestureRef.current?.holdTimer) {
       window.clearTimeout(gestureRef.current.holdTimer);
     }
+
+    const labelTimer = window.setTimeout(() => {
+      if (gestureRef.current) {
+        triggerHaptic('tick');
+        setGestureLabelTab(DOCK_TABS[gestureRef.current.hoveredIdx]);
+      }
+    }, 170);
 
     const holdTimer = window.setTimeout(() => {
       if (gestureRef.current && !gestureRef.current.isSliding) {
@@ -466,6 +524,7 @@ const MobileBottomDock = React.memo(({
       isSliding: false,
       holdExpired: false,
       hoveredIdx: idx,
+      labelTimer,
       holdTimer,
     };
 
@@ -485,12 +544,18 @@ const MobileBottomDock = React.memo(({
       if (Math.abs(dx) > 10 && Math.abs(dx) >= Math.abs(dy) * 0.75) {
         g.isSliding = true;
         g.holdExpired = false;
+        if (g.labelTimer) {
+          window.clearTimeout(g.labelTimer);
+          g.labelTimer = null;
+        }
         if (g.holdTimer) {
           window.clearTimeout(g.holdTimer);
           g.holdTimer = null;
         }
         playSound('swipe');
-        setHoveredDragTab(DOCK_TABS[g.hoveredIdx]);
+        const nextTab = DOCK_TABS[g.hoveredIdx];
+        setHoveredDragTab(nextTab);
+        setGestureLabelTab(nextTab);
       } else {
         return;
       }
@@ -501,11 +566,14 @@ const MobileBottomDock = React.memo(({
       g.hoveredIdx = idx;
       triggerHaptic('single');
       playSound('swipe');
-      setHoveredDragTab(DOCK_TABS[idx]);
+      const nextTab = DOCK_TABS[idx];
+      setHoveredDragTab(nextTab);
+      setGestureLabelTab(nextTab);
     }
 
-    // Mutate pill transform directly on next rAF for zero-re-render 60/120fps finger scrub
+    // Mutate pill & floating label transforms directly on next rAF for zero-re-render 60/120fps finger scrub
     const nextTranslateX = pillCenterX - fullColWidth / 2;
+    const nextLabelCenterX = getClampedLabelCenterX(pillCenterX);
     if (dragRafRef.current !== null) {
       window.cancelAnimationFrame(dragRafRef.current);
     }
@@ -515,6 +583,11 @@ const MobileBottomDock = React.memo(({
       if (pillEl && gestureRef.current?.isSliding) {
         pillEl.style.transition = 'none';
         pillEl.style.transform = `translate3d(${nextTranslateX.toFixed(2)}px, 0, 0) scale(1.015)`;
+      }
+      const labelEl = labelBubbleRef.current;
+      if (labelEl && gestureRef.current?.isSliding) {
+        labelEl.style.transition = 'opacity 140ms ease-out';
+        labelEl.style.transform = `translate3d(${nextLabelCenterX.toFixed(2)}px, 0, 0) translateX(-50%) scale(1)`;
       }
     });
   };
@@ -600,6 +673,39 @@ const MobileBottomDock = React.memo(({
       style={{ transform: 'translate3d(0, 0, 0)', isolation: 'isolate', contain: 'layout style' }}
     >
       <div ref={dockRef} className="relative w-full max-w-[420px] h-[56px] flex items-center">
+        {/* Hold/Scrub Gesture Floating Label Above Targeted Nav Icon */}
+        {(() => {
+          const isVisible = Boolean(gestureLabelTab);
+          const displayLabelTab = gestureLabelTab ?? lastGestureLabelTabRef.current;
+          const activeLabelIdx = DOCK_TABS.indexOf(displayLabelTab);
+          const restingLabelX = getClampedLabelCenterX(((activeLabelIdx >= 0 ? activeLabelIdx : activeNavIndex) + 0.5) * activeColWidth);
+          const labelText = getTabLabelText(displayLabelTab);
+          return (
+            <div
+              ref={labelBubbleRef}
+              aria-hidden={!isVisible}
+              className={`pointer-events-none absolute left-[5px] bottom-[68px] z-30 rounded-full px-3.5 py-1.5 text-[11.5px] font-medium whitespace-nowrap tracking-tight bg-slate-950/92 text-white dark:bg-white/95 dark:text-slate-950 border border-white/10 dark:border-slate-950/10 shadow-[0_10px_24px_-6px_rgba(15,23,42,0.34)] dark:shadow-[0_12px_28px_-6px_rgba(0,0,0,0.58)] ${
+                isVisible ? 'opacity-100' : 'opacity-0'
+              }`}
+              style={{
+                transformOrigin: 'center bottom',
+                transform: isVisible
+                  ? `translate3d(${restingLabelX.toFixed(2)}px, 0px, 0) translateX(-50%) scale(1)`
+                  : `translate3d(${restingLabelX.toFixed(2)}px, 12px, 0) translateX(-50%) scale(0.84)`,
+                transition: reducedMotion
+                  ? 'none'
+                  : isVisible
+                  ? 'opacity 150ms ease-out, transform 210ms cubic-bezier(0.22, 1, 0.36, 1)'
+                  : 'opacity 240ms cubic-bezier(0.4, 0, 0.2, 1), transform 280ms cubic-bezier(0.4, 0, 0.2, 1)',
+                backfaceVisibility: 'hidden',
+                WebkitBackfaceVisibility: 'hidden',
+              }}
+            >
+              {labelText}
+            </div>
+          );
+        })()}
+
         {/* Composited Outer Elevation Shadow (centered under capsule so circular ends never clip or bleed into the FAB gap) */}
         <div
           aria-hidden="true"
@@ -735,6 +841,9 @@ const MobileBottomDock = React.memo(({
 
               return tabItems.map(({ id, tab, isActive, label, Icon }, idx) => {
                 const tabTranslateX = (idx + 0.5) * activeColWidth - shrunkColWidth / 2;
+                const isNoOpTap =
+                  tab === navState.tab &&
+                  !(tab === 'customers' && navState.customerId !== null);
                 return (
                   <button
                     key={tab}
@@ -742,6 +851,7 @@ const MobileBottomDock = React.memo(({
                     type="button"
                     aria-label={label}
                     title={label}
+                    data-sound-noop={isNoOpTap ? 'true' : undefined}
                     onClick={(e) => handleKeyboardClick(e, tab)}
                     className={`absolute inset-y-0 left-0 z-10 rounded-full cursor-pointer transition-colors duration-150 will-change-transform ${
                       isActive
@@ -842,6 +952,8 @@ export default function App() {
 }
 
 function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
+  const { style: activeIconStyle } = useSolarIconTheme();
+  const sidebarInactiveWeight = activeIconStyle === 'linear' || activeIconStyle === 'bold' ? 'Linear' : 'LineDuotone';
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [currentTab, setCurrentTab] = useState<AppTab>('home');
@@ -1228,6 +1340,8 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
    } else {
      root.classList.remove('dark');
    }
+   syncIconRootCssVariables(wantDark);
+   emitIconThemeChange(wantDark);
  }
  try {
    localStorage.setItem('theme', theme);
@@ -1626,12 +1740,19 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
       themeSwitchTimerRef.current = null;
     }
 
+    const isMobileViewport = Boolean(
+      window.matchMedia?.('(max-width: 767px), (pointer: coarse)')?.matches
+    );
+
     const clearTransitionState = () => {
       root.classList.remove('theme-switching');
       root.removeAttribute('data-theme-transition');
+      root.removeAttribute('data-mobile-vt');
       root.style.removeProperty('--theme-clip-x');
       root.style.removeProperty('--theme-clip-y');
       root.style.removeProperty('--theme-clip-r');
+      root.style.removeProperty('--theme-vt-duration');
+      root.style.removeProperty('--theme-vt-easing');
     };
 
     const systemReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
@@ -1641,23 +1762,32 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
       const cx = origin ? Math.round(origin.x) : Math.round(window.innerWidth / 2);
       const cy = origin ? Math.round(origin.y) : Math.round(window.innerHeight / 2);
       const maxRadius = Math.ceil(
-        Math.hypot(
-          Math.max(cx, window.innerWidth - cx),
-          Math.max(cy, window.innerHeight - cy)
-        )
-      ) + 4;
+        Math.hypot(Math.max(cx, window.innerWidth - cx), Math.max(cy, window.innerHeight - cy))
+      ) + 12;
 
+      const durationMs = isMobileViewport ? 380 : 460;
+      const easing = nextIsDark
+        ? (isMobileViewport ? 'cubic-bezier(0.28, 0.34, 0.24, 1)' : 'cubic-bezier(0.38, 0.38, 0.30, 1)')
+        : (isMobileViewport ? 'cubic-bezier(0.76, 0, 0.72, 0.66)' : 'cubic-bezier(0.70, 0, 0.62, 0.62)');
+
+      // Set CSS custom properties & attributes BEFORE calling startViewTransition
       root.style.setProperty('--theme-clip-x', `${cx}px`);
       root.style.setProperty('--theme-clip-y', `${cy}px`);
       root.style.setProperty('--theme-clip-r', `${maxRadius}px`);
+      root.style.setProperty('--theme-vt-duration', `${durationMs}ms`);
+      root.style.setProperty('--theme-vt-easing', easing);
       root.setAttribute('data-theme-transition', nextIsDark ? 'expand' : 'collapse');
+      if (isMobileViewport) {
+        root.setAttribute('data-mobile-vt', 'true');
+      }
       root.classList.add('theme-switching');
 
       try {
         const vt = startViewTransition(() => {
           flushSync(() => {
             root.classList.toggle('dark', nextIsDark);
-            syncIconRootCssVariables();
+            syncIconRootCssVariables(nextIsDark);
+            emitIconThemeChange(nextIsDark);
             setTheme(newTheme);
           });
           try {
@@ -1674,51 +1804,7 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
             clearTransitionState();
           }
           themeSwitchTimerRef.current = null;
-        }, 860);
-
-        vt.ready
-          .then(() => {
-            if (activeViewTransitionRef.current !== vt) return;
-            if (nextIsDark) {
-              // Symmetric matched circular expansion (linear initial velocity out of icon, smooth deceleration)
-              root.animate(
-                {
-                  clipPath: [
-                    `circle(0px at ${cx}px ${cy}px)`,
-                    `circle(${maxRadius}px at ${cx}px ${cy}px)`,
-                  ],
-                },
-                {
-                  duration: 480,
-                  easing: 'cubic-bezier(0.38, 0.38, 0.30, 1)',
-                  fill: 'both',
-                  pseudoElement: '::view-transition-new(root)',
-                }
-              );
-            } else {
-              // Exact time-reversed mirror curve shrinking cleanly back into the toggle origin
-              root.animate(
-                {
-                  clipPath: [
-                    `circle(${maxRadius}px at ${cx}px ${cy}px)`,
-                    `circle(0px at ${cx}px ${cy}px)`,
-                  ],
-                },
-                {
-                  duration: 480,
-                  easing: 'cubic-bezier(0.70, 0, 0.62, 0.62)',
-                  fill: 'both',
-                  pseudoElement: '::view-transition-old(root)',
-                }
-              );
-            }
-          })
-          .catch(() => {
-            if (activeViewTransitionRef.current === vt) {
-              activeViewTransitionRef.current = null;
-              clearTransitionState();
-            }
-          });
+        }, durationMs + 360);
 
         vt.finished.finally(() => {
           if (activeViewTransitionRef.current === vt) {
@@ -1739,7 +1825,8 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
     root.classList.add('theme-switching');
     flushSync(() => {
       root.classList.toggle('dark', nextIsDark);
-      syncIconRootCssVariables();
+      syncIconRootCssVariables(nextIsDark);
+      emitIconThemeChange(nextIsDark);
       setTheme(newTheme);
     });
     try {
@@ -1947,7 +2034,7 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
           lang={lang}
           onLangChange={handleLangChange}
           theme={theme}
-          onThemeChange={(nextTheme) => handleThemeChange(nextTheme)}
+          onThemeChange={(nextTheme, origin) => handleThemeChange(nextTheme, origin)}
           onContinueToApp={() => {
             setBypassPublicStashForAuth(true);
             setPendingStashTarget(null);
@@ -1966,7 +2053,7 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
       <div
         key="auth-view"
         id="auth_view"
-        className="shell-fade-enter relative min-h-[100dvh] app-canvas-bg text-slate-900 dark:text-slate-100 flex flex-col justify-between px-5 py-6 sm:px-8 sm:py-8 no-select transition-colors overflow-hidden"
+        className="shell-fade-enter relative min-h-[100dvh] app-canvas-bg text-slate-900 dark:text-slate-100 flex flex-col justify-between px-0 pt-5 pb-0 md:px-8 md:py-8 no-select transition-colors overflow-hidden"
       >
         <div aria-hidden="true" className="app-ambient-backdrop">
           <div className="app-ambient-grid" />
@@ -2001,7 +2088,7 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
         <AppToaster theme={theme} />
 
         {/* Minimal Top Utility Bar — Wordmark Left, Compact Pill Controls Right */}
-        <header className="relative z-10 w-full max-w-5xl mx-auto flex items-center justify-between gap-3">
+        <header className="relative z-10 w-full max-w-5xl mx-auto px-5 md:px-0 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 text-slate-950 dark:text-white">
             <ClydeWordmark height={17} />
             <span className="hidden sm:inline-block h-3 w-[1px] bg-slate-900/15 dark:bg-white/15" aria-hidden="true" />
@@ -2044,16 +2131,19 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
           </div>
         </header>
 
-        {/* Main Center Stage: Clean Abstract Split with Separated Icon & Wordmark */}
-        <main className="relative z-10 w-full max-w-md md:max-w-5xl mx-auto my-auto py-8 md:py-12">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-14 lg:gap-16 items-center">
-            {/* Editorial Narrative Column */}
-            <div className="md:col-span-7 flex flex-col space-y-7 md:space-y-9">
-              <div className="space-y-4">
-                <p className={lang === 'bn' ? 'text-xs font-medium text-slate-500 dark:text-slate-400' : 'micro-mono-label text-slate-500 dark:text-slate-400'}>
+        {/* Main Center Stage: Fixed-Height Left-Aligned Speech Centered Vertically + Open Bottom Auth on Mobile, Split on Desktop */}
+        <main className="relative z-10 flex-1 w-full md:max-w-5xl mx-auto flex flex-col md:justify-center md:py-12">
+          <div className="flex-1 flex flex-col justify-end md:flex-none md:grid md:grid-cols-12 md:gap-14 lg:gap-16 md:items-center">
+            {/* Editorial Narrative Column (Dead-Center on Mobile ignoring top/bottom chrome, Split on Desktop) */}
+            <div className="fixed inset-0 z-0 px-6 flex flex-col items-start justify-center pointer-events-none md:static md:inset-auto md:z-auto md:p-0 md:pointer-events-auto md:col-span-7 md:items-stretch md:justify-start space-y-4 md:space-y-9">
+              <div className="w-full flex flex-col items-start space-y-2 md:space-y-3">
+                <p className={lang === 'bn' ? 'text-xs font-medium text-slate-500 dark:text-slate-400 text-left' : 'micro-mono-label text-slate-500 dark:text-slate-400 text-left'}>
                   {lang === 'bn' ? 'আন্তর্জাতিক ফ্রিল্যান্সার ও এসএমইদের জন্য' : 'FOR FREELANCERS & GLOBAL SMES'}
                 </p>
-                <LoginHeroSpeech lang={lang} reducedMotion={reducedMotion} />
+                {/* Fixed-height top-aligned speech slot keeps eyebrow close and prevents any vertical shift on mobile & desktop */}
+                <div className="w-full h-[148px] sm:h-[180px] md:h-[176px] lg:h-[212px] flex items-start justify-start overflow-hidden">
+                  <LoginHeroSpeech lang={lang} reducedMotion={reducedMotion} />
+                </div>
                 <p className="hidden md:block text-sm sm:text-[15px] text-slate-600 dark:text-slate-400 font-light leading-relaxed max-w-md">
                   {t.ledgerForTablet}
                 </p>
@@ -2093,10 +2183,10 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
               </div>
             </div>
 
-            {/* Auth Sheet — Open Background Canvas Layout */}
-            <div className="md:col-span-5 relative space-y-6 py-2 md:pl-4">
+            {/* Auth Section — Open Canvas Anchored at Bottom on Mobile (No Card) */}
+            <div className="w-full md:col-span-5 relative shrink-0 px-6 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] md:p-0 md:pl-4 space-y-4 md:space-y-6">
               <div>
-                <h2 className="text-2xl font-display font-light tracking-tight text-slate-950 dark:text-white leading-tight">
+                <h2 className="text-2xl font-display font-light tracking-tight text-slate-950 dark:text-white leading-tight text-left">
                   {lang === 'bn' ? 'অ্যাকাউন্টে প্রবেশ করুন' : 'Sign in to CLYDE'}
                 </h2>
               </div>
@@ -2106,12 +2196,7 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
                 <button
                   onClick={handleGoogleSignIn}
                   disabled={googleLoading}
-                  className="touch-press w-full py-3.5 rounded-full font-medium flex items-center justify-center gap-2.5 transition-all cursor-pointer text-sm disabled:opacity-75 disabled:cursor-not-allowed select-none"
-                  style={{
-                    backgroundColor: 'var(--accent-color)',
-                    color: 'var(--accent-contrast)',
-                    boxShadow: '0 12px 24px -10px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.22)'
-                  }}
+                  className="touch-press w-full py-3.5 rounded-full sig-btn-surface border font-medium flex items-center justify-center gap-2.5 transition-all cursor-pointer text-sm disabled:opacity-75 disabled:cursor-not-allowed select-none"
                   id="google_signin_btn"
                 >
                   {googleLoading ? (
@@ -2212,10 +2297,10 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
           {/* Primary Quick Entry Button */}
           <button
             onClick={openQuickEntry}
-            className="w-full py-2.5 px-3.5 bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-950 font-medium text-xs rounded-2xl flex items-center justify-center gap-2 cursor-pointer shadow-sm active:scale-[0.98] transition-all border border-slate-950 dark:border-white"
+            className="w-full py-2.5 px-3.5 sig-btn-surface border font-medium text-xs rounded-2xl flex items-center justify-center gap-2 cursor-pointer shadow-sm active:scale-[0.98] transition-all border border-[var(--sig-border)]"
             id="sidebar_quick_entry_btn"
           >
-            <AddCircleIcon weight="Linear" size={16} strokeWidth={1.7} />
+            <AddCircleIcon weight="Bold" size={16} strokeWidth={1.7} />
             <span>{lang === 'bn' ? 'হিসাব লিখুন' : 'New Entry'}</span>
           </button>
 
@@ -2237,7 +2322,7 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
                 {/* Single Container-Relative GPU Sliding Pill */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-10 bg-slate-950 dark:bg-white rounded-xl border border-slate-950 dark:border-white shadow-xs z-0 will-change-transform"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-10 sig-btn-surface sig-no-shadow border rounded-xl border border-[var(--sig-border)] z-0 will-change-transform"
                   style={{
                     transform: `translate3d(0, ${activeSidebarIndex * 46}px, 0)`,
                     transition: 'transform 340ms cubic-bezier(0.34, 1.38, 0.64, 1)',
@@ -2247,15 +2332,17 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
                 {/* Home */}
                 <button
                   onClick={() => navigateTo('home')}
+                  data-sound-noop={currentTab === 'home' ? 'true' : undefined}
                   className={`relative z-10 w-full h-10 flex items-center gap-3 px-3.5 rounded-xl text-xs transition-colors cursor-pointer active:scale-98 ${
                     currentTab === 'home' || currentTab === 'daily_transactions'
-                      ? 'text-white dark:text-slate-950 font-medium'
+                      ? 'text-[var(--sig-text)] font-medium'
                       : 'text-slate-600 hover:text-slate-950 hover:bg-slate-900/[0.04] dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/[0.05] font-normal'
                   }`}
                   id="sidebar_nav_home"
                 >
-                  <Home2Icon
-                    weight={currentTab === 'home' || currentTab === 'daily_transactions' ? 'Bold' : 'Linear'}
+                  <SolarIcon
+                    icon={Home2Icon}
+                    weight={currentTab === 'home' || currentTab === 'daily_transactions' ? 'Bold' : sidebarInactiveWeight}
                     size={17}
                     strokeWidth={1.5}
                     className="shrink-0"
@@ -2266,15 +2353,17 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
                 {/* Customers / Clients */}
                 <button
                   onClick={() => navigateTo('customers')}
+                  data-sound-noop={currentTab === 'customers' && !selectedCustomerIdForDetail ? 'true' : undefined}
                   className={`relative z-10 w-full h-10 flex items-center gap-3 px-3.5 rounded-xl text-xs transition-colors cursor-pointer active:scale-98 ${
                     currentTab === 'customers'
-                      ? 'text-white dark:text-slate-950 font-medium'
+                      ? 'text-[var(--sig-text)] font-medium'
                       : 'text-slate-600 hover:text-slate-950 hover:bg-slate-900/[0.04] dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/[0.05] font-normal'
                   }`}
                   id="sidebar_nav_customers"
                 >
-                  <UsersGroupRoundedIcon
-                    weight={currentTab === 'customers' ? 'Bold' : 'Linear'}
+                  <SolarIcon
+                    icon={UsersGroupRoundedIcon}
+                    weight={currentTab === 'customers' ? 'Bold' : sidebarInactiveWeight}
                     size={17}
                     strokeWidth={1.5}
                     className="shrink-0"
@@ -2285,15 +2374,17 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
                 {/* Goals */}
                 <button
                   onClick={() => navigateTo('goals')}
+                  data-sound-noop={currentTab === 'goals' ? 'true' : undefined}
                   className={`relative z-10 w-full h-10 flex items-center gap-3 px-3.5 rounded-xl text-xs transition-colors cursor-pointer active:scale-98 ${
                     currentTab === 'goals'
-                      ? 'text-white dark:text-slate-950 font-medium'
+                      ? 'text-[var(--sig-text)] font-medium'
                       : 'text-slate-600 hover:text-slate-950 hover:bg-slate-900/[0.04] dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/[0.05] font-normal'
                   }`}
                   id="sidebar_nav_goals"
                 >
-                  <TargetIcon
-                    weight={currentTab === 'goals' ? 'Bold' : 'Linear'}
+                  <SolarIcon
+                    icon={TargetIcon}
+                    weight={currentTab === 'goals' ? 'Bold' : sidebarInactiveWeight}
                     size={17}
                     strokeWidth={1.5}
                     className="shrink-0"
@@ -2304,23 +2395,26 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
                 {/* Reminders */}
                 <button
                   onClick={() => { triggerHaptic('single'); navigateTo('reminders'); }}
+                  data-sound-noop={currentTab === 'reminders' ? 'true' : undefined}
                   className={`relative z-10 w-full h-10 flex items-center gap-3 px-3.5 rounded-xl text-xs transition-colors cursor-pointer active:scale-98 ${
                     currentTab === 'reminders'
-                      ? 'text-white dark:text-slate-950 font-medium'
+                      ? 'text-[var(--sig-text)] font-medium'
                       : 'text-slate-600 hover:text-slate-950 hover:bg-slate-900/[0.04] dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/[0.05] font-normal'
                   }`}
                   id="sidebar_nav_reminders"
                 >
                   {activeRemindersCount > 0 ? (
-                    <BellRingIcon
-                      weight={currentTab === 'reminders' ? 'Bold' : 'Linear'}
+                    <SolarIcon
+                      icon={BellRingIcon}
+                      weight={currentTab === 'reminders' ? 'Bold' : sidebarInactiveWeight}
                       size={17}
                       strokeWidth={1.5}
                       className="shrink-0 text-amber-500"
                     />
                   ) : (
-                    <BellIcon
-                      weight={currentTab === 'reminders' ? 'Bold' : 'Linear'}
+                    <SolarIcon
+                      icon={BellIcon}
+                      weight={currentTab === 'reminders' ? 'Bold' : sidebarInactiveWeight}
                       size={17}
                       strokeWidth={1.5}
                       className="shrink-0"
@@ -2337,15 +2431,17 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
                 {/* Settings */}
                 <button
                   onClick={() => navigateTo('settings')}
+                  data-sound-noop={currentTab === 'settings' ? 'true' : undefined}
                   className={`relative z-10 w-full h-10 flex items-center gap-3 px-3.5 rounded-xl text-xs transition-colors cursor-pointer active:scale-98 ${
                     currentTab === 'settings'
-                      ? 'text-white dark:text-slate-950 font-medium'
+                      ? 'text-[var(--sig-text)] font-medium'
                       : 'text-slate-600 hover:text-slate-950 hover:bg-slate-900/[0.04] dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/[0.05] font-normal'
                   }`}
                   id="sidebar_nav_settings"
                 >
-                  <SettingsMinimalisticIcon
-                    weight={currentTab === 'settings' ? 'Bold' : 'Linear'}
+                  <SolarIcon
+                    icon={SettingsMinimalisticIcon}
+                    weight={currentTab === 'settings' ? 'Bold' : sidebarInactiveWeight}
                     size={17}
                     strokeWidth={1.5}
                     className="shrink-0"
@@ -2460,13 +2556,17 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
                 onClick={() => { triggerHaptic('single'); navigateTo('reminders'); }}
                 className={`touch-press relative w-9 h-9 rounded-full flex items-center justify-center border transition-colors cursor-pointer ${
                   currentTab === 'reminders'
-                    ? 'bg-slate-950 text-white border-slate-950 dark:bg-white dark:text-slate-950 dark:border-white shadow-xs'
+                    ? 'sig-btn-surface border shadow-xs'
                     : 'bg-slate-900/[0.045] dark:bg-white/[0.06] border-slate-900/[0.05] dark:border-white/[0.08] text-slate-800 dark:text-white hover:bg-white/75 dark:hover:bg-white/[0.1]'
                 }`}
                 title={t.reminders}
                 id="header_reminders_btn"
               >
-                <SolarIcon icon={activeRemindersCount > 0 ? BellRingIcon : BellIcon} size={16} />
+                <SolarIcon
+                  icon={activeRemindersCount > 0 ? BellRingIcon : BellIcon}
+                  weight={currentTab === 'reminders' ? 'Bold' : undefined}
+                  size={16}
+                />
               </button>
 
               <button
@@ -2904,7 +3004,7 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
             <button
               type="button"
               onClick={appDialog.onConfirm}
-              className="touch-press flex-1 py-3 bg-slate-950 dark:bg-white text-white dark:text-slate-950 font-medium rounded-full text-xs transition-colors cursor-pointer"
+              className="touch-press flex-1 py-3 sig-btn-surface border font-medium rounded-full text-xs transition-colors cursor-pointer"
             >
               {lang === 'bn' ? 'ঠিক আছে' : 'OK'}
             </button>

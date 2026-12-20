@@ -26,6 +26,7 @@ import {
   SproutIcon,
 } from '@solar-icons/react/dynamic';
 import { SolarIcon  } from './SolarIcon';
+import SlidableSegmentedControl from './SlidableSegmentedControl';
 import { triggerHaptic  } from '../lib/haptics';
 import { playSound } from '../lib/sounds';
 import { translations, Language, formatNumber, formatIndianNumberString  } from '../lib/translations';
@@ -33,6 +34,7 @@ import { useCurrency, useNumberFormat  } from '../lib/currency';
 import { toast  } from 'sonner';
 import { StaggerReveal, SpotlightCard, CircularGauge  } from './MotionPrimitives';
 import ModalPortal, { useModalScrollLock } from './ModalPortal';
+import { NeumorphicToggleVisual } from './NeumorphicToggle';
 import LoadingSpinner from './LoadingSpinner';
 import { useNumpadInputMode  } from './CalculatorKeypad';
 import {
@@ -120,6 +122,15 @@ export default function GoalsManager({
 }: GoalsManagerProps) {
   const t = translations[lang];
   const { symbol: currencySymbol } = useCurrency();
+  const takaSymbol = lang === 'bn' ? <span className="font-normal">{currencySymbol}</span> : currencySymbol;
+  const detailTakaSymbol =
+    lang === 'bn' ? (
+      <span className="inline-block text-[0.94em] leading-none font-normal align-baseline relative top-[0.06em] mr-[0.04em]">
+        {currencySymbol}
+      </span>
+    ) : (
+      currencySymbol
+    );
   useNumberFormat();
   const numpadDecimalMode = useNumpadInputMode('decimal');
   const numpadNumericMode = useNumpadInputMode('numeric');
@@ -904,50 +915,38 @@ export default function GoalsManager({
 
         <button
           onClick={openCreateGoalModal}
-          className="px-4 py-2.5 bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-medium rounded-full flex items-center justify-center gap-1.5 transition-colors cursor-pointer text-xs shrink-0 touch-press shadow-sm"
+          className="px-4 py-2.5 sig-btn-surface border font-medium rounded-full flex items-center justify-center gap-1.5 transition-colors cursor-pointer text-xs shrink-0 touch-press shadow-sm"
           id="create_goal_btn"
         >
-          <SolarIcon icon={AddCircleIcon} className="w-3.5 h-3.5" />
+          <SolarIcon icon={AddCircleIcon} weight="Bold" className="w-3.5 h-3.5" />
           <span>{t.createGoal}</span>
         </button>
       </section>
 
-      {/* Sliding Segmented Pill Tabs (Pure GPU translate3d — zero layout projection overhead) */}
-      <div className="surface-subcard relative grid grid-cols-2 p-1 rounded-full border border-slate-900/[0.06] dark:border-white/[0.08]">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-full bg-slate-950 dark:bg-white border-2 border-slate-950 dark:border-white shadow-xs will-change-transform"
-          style={{
-            width: 'calc((100% - 8px) / 2)',
-            transform: filterTab === 'active' ? 'translate3d(0%, 0, 0)' : 'translate3d(100%, 0, 0)',
-            transition: 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)',
-          }}
-        />
-        <button
-          onClick={() => { triggerHaptic('single'); setFilterTab('active'); }}
-          className={`relative z-10 py-2 text-center text-xs font-medium rounded-full transition-colors cursor-pointer ${
-            filterTab === 'active'
-              ? 'text-white dark:text-slate-950'
-              : 'text-slate-500 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white'
-          }`}
-        >
-          <span>
-            {lang === 'bn' ? 'চলমান পরিকল্পনা' : 'Active'} ({formatNumber(activeGoals.length, lang)})
-          </span>
-        </button>
-        <button
-          onClick={() => { triggerHaptic('single'); setFilterTab('history'); }}
-          className={`relative z-10 py-2 text-center text-xs font-medium rounded-full transition-colors cursor-pointer ${
-            filterTab === 'history'
-              ? 'text-white dark:text-slate-950'
-              : 'text-slate-500 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white'
-          }`}
-        >
-          <span>
-            {lang === 'bn' ? 'আর্কাইভ খতিয়ান' : 'History'} ({formatNumber(historyGoals.length, lang)})
-          </span>
-        </button>
-      </div>
+      {/* Sliding Segmented Pill Tabs (Tap & Horizontal Slide) */}
+      <SlidableSegmentedControl
+        value={filterTab}
+        onChange={(next) => setFilterTab(next)}
+        buttonClassName="py-2 px-3 text-xs"
+        options={[
+          {
+            value: 'active',
+            label: (
+              <span>
+                {lang === 'bn' ? 'চলমান পরিকল্পনা' : 'Active'} ({formatNumber(activeGoals.length, lang)})
+              </span>
+            ),
+          },
+          {
+            value: 'history',
+            label: (
+              <span>
+                {lang === 'bn' ? 'আর্কাইভ খতিয়ান' : 'History'} ({formatNumber(historyGoals.length, lang)})
+              </span>
+            ),
+          },
+        ]}
+      />
 
       {/* Goals Bento Grid */}
       {visibleGoals.length === 0 ? (
@@ -970,6 +969,14 @@ export default function GoalsManager({
             const percent = Math.min(100, Math.round(((goal.savedAmount || 0) / (goal.targetAmount || 1)) * 100));
             const isSavings = goal.type === 'savings';
             const isFlexible = goal.isOpenEnded && (!goal.targetAmount || goal.targetAmount === 0);
+            const activeCardTakaSymbol =
+              lang === 'bn' && goal.status === 'active' ? (
+                <span className="inline-block text-[0.82em] leading-none font-normal align-baseline mr-[0.04em]">
+                  {currencySymbol}
+                </span>
+              ) : (
+                takaSymbol
+              );
             const ringColor = goal.status === 'completed'
               ? '#059669'
               : isSavings
@@ -1027,7 +1034,7 @@ export default function GoalsManager({
                             : (isSavings ? t.savings : t.deposit)}
                           {' · '}
                           <span className="text-slate-500 dark:text-slate-400">
-                            {goal.installmentAmount ? `${currencySymbol}${formatNumber(goal.installmentAmount, lang)} ` : ''}
+                            {goal.installmentAmount ? <>{activeCardTakaSymbol}{formatNumber(goal.installmentAmount, lang)} </> : null}
                             {goal.frequency === 'daily' && t.daily}
                             {goal.frequency === 'weekly' && t.weekly}
                             {goal.frequency === 'monthly' && t.monthly}
@@ -1053,7 +1060,7 @@ export default function GoalsManager({
                         }}
                         className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
                           reminders.some(r => r.goalId === goal.id && r.active)
-                            ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950'
+                            ? 'sig-btn-surface sig-no-shadow border'
                             : 'bg-slate-900/[0.04] dark:bg-white/[0.06] text-slate-500 hover:text-slate-950 dark:hover:text-white'
                         }`}
                         title={
@@ -1063,7 +1070,7 @@ export default function GoalsManager({
                         }
                       >
                         {reminders.some(r => r.goalId === goal.id && r.active) ? (
-                          <SolarIcon icon={BellRingIcon} className="w-3.5 h-3.5" />
+                          <SolarIcon icon={BellRingIcon} weight="Bold" className="w-3.5 h-3.5" />
                         ) : (
                           <SolarIcon icon={BellIcon} className="w-3.5 h-3.5" />
                         )}
@@ -1076,7 +1083,7 @@ export default function GoalsManager({
                     {isFlexible ? (
                       <>
                         <span className="font-display text-xl font-medium text-slate-950 dark:text-white tabular-nums tracking-tight">
-                          {currencySymbol}{formatNumber(goal.savedAmount || 0, lang)}
+                          {activeCardTakaSymbol}{formatNumber(goal.savedAmount || 0, lang)}
                         </span>
                         <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
                           {formatNumber(goal.contributions?.length || 0, lang)} {lang === 'bn' ? 'টি লেনদেন' : 'entries'}
@@ -1085,7 +1092,7 @@ export default function GoalsManager({
                     ) : (
                       <>
                         <span className="font-display text-xl font-medium text-slate-950 dark:text-white tabular-nums tracking-tight">
-                          {currencySymbol}{formatNumber(goal.savedAmount || 0, lang)}
+                          {activeCardTakaSymbol}{formatNumber(goal.savedAmount || 0, lang)}
                         </span>
                         <span className="text-xs font-mono text-slate-500 dark:text-slate-400 tabular-nums">
                           / {currencySymbol}{formatNumber(goal.targetAmount, lang)}
@@ -1139,28 +1146,9 @@ export default function GoalsManager({
               </div>
 
               <div className="px-5 sm:px-6 pt-3.5 sm:pt-5 pb-3.5 border-b border-slate-900/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-3 shrink-0">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div
-                    className={`w-10 h-10 rounded-2xl border flex items-center justify-center shrink-0 transition-colors ${
-                      goalType === 'deposit'
-                        ? 'bg-rose-500/[0.09] border-rose-500/20 text-rose-600 dark:text-rose-400'
-                        : 'bg-emerald-500/[0.09] border-emerald-500/20 text-emerald-600 dark:text-emerald-400'
-                    }`}
-                  >
-                    {goalType === 'deposit' ? (
-                      <SolarIcon icon={CalendarMarkIcon} className="w-4.5 h-4.5" />
-                    ) : isOpenEndedSavings ? (
-                      <SolarIcon icon={SproutIcon} className="w-4.5 h-4.5" />
-                    ) : (
-                      <SolarIcon icon={TargetIcon} className="w-4.5 h-4.5" />
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="font-display text-lg font-medium text-slate-950 dark:text-white tracking-tight truncate leading-tight">
-                      {t.createGoal}
-                    </h3>
-                  </div>
-                </div>
+                <h3 className="font-display text-lg font-medium text-slate-950 dark:text-white tracking-tight truncate leading-tight">
+                  {t.createGoal}
+                </h3>
                 <button
                   type="button"
                   onClick={() => {
@@ -1171,7 +1159,7 @@ export default function GoalsManager({
                   aria-label="Close"
                   id="close_goal_modal_btn"
                 >
-                  <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+                  <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
                 </button>
               </div>
 
@@ -1188,6 +1176,7 @@ export default function GoalsManager({
                       const selectGoalSide = (nextSide: 'deposit' | 'savings', soundType: 'toggle' | 'swipe' = 'toggle') => {
                         if (goalType === nextSide) return;
                         triggerHaptic('single');
+                        playSound('touch');
                         playSound(soundType, nextSide === 'savings' ? 'on' : 'off');
                         setGoalType(nextSide);
                         setFrequency(nextSide === 'savings' ? (isOpenEndedSavings ? 'flexible' : 'monthly') : 'monthly');
@@ -1264,8 +1253,10 @@ export default function GoalsManager({
                         >
                           <div
                             aria-hidden="true"
-                            className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-slate-950 dark:bg-white shadow-sm will-change-transform ${
-                              goalSwitchDragPct !== null ? '' : 'transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                            className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full sig-btn-surface sig-no-shadow border will-change-transform transition-transform ${
+                              goalSwitchDragPct !== null
+                                ? 'duration-100 ease-out'
+                                : 'duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
                             }`}
                             style={{
                               transform: `translate3d(${thumbPct}%, 0, 0)`
@@ -1273,60 +1264,54 @@ export default function GoalsManager({
                           />
                           <button
                             type="button"
-                            data-sound="toggle"
+                            data-sound="none"
                             aria-checked={visualGoalSide === 'deposit'}
                             onClick={() => {
                               if (suppressGoalSwitchClickRef.current) return;
                               selectGoalSide('deposit', 'toggle');
                             }}
-                            className={`relative z-10 py-2.5 px-3 rounded-full flex items-center justify-center gap-2 transition-colors duration-200 cursor-pointer ${
+                            className={`relative z-10 py-2.5 px-3 rounded-full flex items-center justify-center gap-2 transition-colors duration-300 cursor-pointer ${
                               visualGoalSide === 'deposit'
-                                ? 'text-white dark:text-slate-950'
+                                ? 'text-[var(--sig-text)]'
                                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                             }`}
                           >
-                            <span className={`inline-flex items-center justify-center shrink-0 transition-colors ${
-                              visualGoalSide === 'deposit'
-                                ? 'text-rose-400 dark:text-rose-600'
-                                : 'opacity-70'
-                            }`}>
-                              <SolarIcon icon={CalendarMarkIcon} className="w-3.5 h-3.5" />
-                            </span>
-                            <span className="text-xs sm:text-[13px] font-medium truncate">{t.deposit}</span>
+                            <SolarIcon
+                              icon={CalendarMarkIcon}
+                              weight={visualGoalSide === 'deposit' ? 'Bold' : undefined}
+                              className={`w-4 h-4 shrink-0 transition-colors ${
+                                visualGoalSide === 'deposit' ? 'text-[var(--sig-text)]' : 'opacity-70'
+                              }`}
+                            />
+                            <span className="text-[13px] sm:text-sm font-medium truncate">{t.deposit}</span>
                           </button>
 
                           <button
                             type="button"
-                            data-sound="toggle"
+                            data-sound="none"
                             aria-checked={visualGoalSide === 'savings'}
                             onClick={() => {
                               if (suppressGoalSwitchClickRef.current) return;
                               selectGoalSide('savings', 'toggle');
                             }}
-                            className={`relative z-10 py-2.5 px-3 rounded-full flex items-center justify-center gap-2 transition-colors duration-200 cursor-pointer ${
+                            className={`relative z-10 py-2.5 px-3 rounded-full flex items-center justify-center gap-2 transition-colors duration-300 cursor-pointer ${
                               visualGoalSide === 'savings'
-                                ? 'text-white dark:text-slate-950'
+                                ? 'text-[var(--sig-text)]'
                                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                             }`}
                           >
-                            <span className={`inline-flex items-center justify-center shrink-0 transition-colors ${
-                              visualGoalSide === 'savings'
-                                ? 'text-emerald-400 dark:text-emerald-600'
-                                : 'opacity-70'
-                            }`}>
-                              <SolarIcon icon={TargetIcon} className="w-3.5 h-3.5" />
-                            </span>
-                            <span className="text-xs sm:text-[13px] font-medium truncate">{t.savings}</span>
+                            <SolarIcon
+                              icon={isOpenEndedSavings ? SproutIcon : TargetIcon}
+                              weight={visualGoalSide === 'savings' ? 'Bold' : undefined}
+                              className={`w-4 h-4 shrink-0 transition-colors ${
+                                visualGoalSide === 'savings' ? 'text-[var(--sig-text)]' : 'opacity-70'
+                              }`}
+                            />
+                            <span className="text-[13px] sm:text-sm font-medium truncate">{t.savings}</span>
                           </button>
                         </div>
                       );
                     })()}
-
-                    <p className="text-[11px] text-center text-slate-500 dark:text-slate-400 font-normal">
-                      {goalType === 'deposit'
-                        ? (lang === 'bn' ? 'লোন বা পণ্যের কিস্তি পরিশোধ পরিকল্পনা' : 'Structured loan or purchase installments')
-                        : (lang === 'bn' ? 'ভবিষ্যতের জন্য লক্ষ্যমাত্রা বা উন্মুক্ত সঞ্চয়' : 'Dedicated savings fund with target or open balance')}
-                    </p>
 
                     {goalType === 'savings' && (
                       <button
@@ -1350,10 +1335,10 @@ export default function GoalsManager({
                             return next;
                           });
                         }}
-                        className={`w-full px-4 py-3 rounded-2xl border flex items-center justify-between gap-3 text-left transition-colors cursor-pointer select-none ${
+                        className={`w-full px-4 py-3 rounded-2xl border border-slate-900/[0.07] dark:border-white/[0.08] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer select-none ${
                           isOpenEndedSavings
-                            ? 'bg-emerald-500/[0.08] border-emerald-500/35'
-                            : 'surface-subcard border-slate-900/[0.07] dark:border-white/[0.08]'
+                            ? 'bg-emerald-500/[0.10] dark:bg-emerald-500/[0.13]'
+                            : 'surface-subcard'
                         }`}
                       >
                         <div className="min-w-0">
@@ -1365,36 +1350,18 @@ export default function GoalsManager({
                           </div>
                         </div>
 
-                        <div
-                          className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 flex items-center ${
-                            isOpenEndedSavings
-                              ? 'bg-emerald-600 justify-end'
-                              : 'bg-slate-900/15 dark:bg-white/15 justify-start'
-                          }`}
-                        >
-                          <div className="w-5 h-5 rounded-full bg-white shadow-xs transition-transform" />
-                        </div>
+                        <NeumorphicToggleVisual checked={isOpenEndedSavings} tone="emerald" />
                       </button>
                     )}
                   </div>
 
-                  {/* 2. Monumental Open Amount Stage (Target / Financed Principal) */}
-                  <div className={`relative overflow-hidden rounded-[24px] surface-subcard border border-slate-900/[0.07] dark:border-white/[0.08] p-4 sm:p-5 space-y-3 transition-opacity ${
+                  {/* 2. Amount Input Section (Target / Financed Principal — Unwrapped) */}
+                  <div className={`space-y-3 transition-opacity ${
                     goalType === 'savings' && isOpenEndedSavings ? 'opacity-50' : ''
                   }`}>
-                    <div
-                      aria-hidden="true"
-                      className={`pointer-events-none absolute -top-12 -right-12 w-36 h-36 rounded-full blur-2xl opacity-60 transition-colors duration-300 ${
-                        goalType === 'savings' && isOpenEndedSavings
-                          ? 'bg-slate-500/5'
-                          : goalType === 'deposit'
-                          ? 'bg-rose-500/12'
-                          : 'bg-emerald-500/12'
-                      }`}
-                    />
                     <div className="relative h-6 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className={lang === 'bn' ? 'text-[11px] font-medium tracking-normal text-slate-500 dark:text-slate-400' : 'micro-mono-label text-slate-500 dark:text-slate-400 font-medium'}>
+                        <span className={`${glassLabelCls} !mb-0`}>
                           {goalType === 'deposit'
                             ? (lang === 'bn' ? 'মোট অর্থায়নের পরিমাণ *' : 'Financed Amount *')
                             : goalType === 'savings' && isOpenEndedSavings
@@ -1422,14 +1389,18 @@ export default function GoalsManager({
                     </div>
 
                     <div className="group relative flex items-baseline gap-2 pb-2.5">
-                      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-slate-900/[0.06] dark:bg-white/[0.07]" />
-                      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] bg-slate-900/40 dark:bg-white/40 origin-center scale-x-0 group-focus-within:scale-x-100 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]" />
-                      <span className={`font-display text-2xl sm:text-3xl font-light select-none shrink-0 ${
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-slate-900/[0.12] dark:bg-white/[0.14] group-focus-within:bg-slate-900/30 dark:group-focus-within:bg-white/30 transition-colors duration-200"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] bg-slate-900/45 dark:bg-white/45 origin-center scale-x-0 group-focus-within:scale-x-100 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                      />
+                      <span className={`font-display text-3xl sm:text-[32px] font-light select-none shrink-0 ${
                         goalType === 'savings' && isOpenEndedSavings
                           ? 'text-slate-300 dark:text-slate-700'
-                          : goalType === 'deposit'
-                          ? 'text-rose-500/80 dark:text-rose-400/80'
-                          : 'text-emerald-600/80 dark:text-emerald-400/80'
+                          : 'text-slate-400 dark:text-slate-500'
                       }`}>
                         {currencySymbol}
                       </span>
@@ -1443,7 +1414,7 @@ export default function GoalsManager({
                         placeholder={goalType === 'savings' && isOpenEndedSavings ? (lang === 'bn' ? 'উন্মুক্ত' : 'Open') : '0'}
                         value={goalType === 'savings' && isOpenEndedSavings ? '' : targetAmount}
                         onChange={(e) => handleAmountChange(e.target.value, setTargetAmount)}
-                        className="w-full bg-transparent text-slate-950 dark:text-white font-display font-light text-3xl sm:text-4xl tracking-tight tabular-nums focus:outline-none placeholder:text-slate-300 dark:placeholder:text-white/15 disabled:cursor-not-allowed"
+                        className="w-full bg-transparent text-slate-950 dark:text-white font-display font-light text-4xl sm:text-[42px] leading-tight tracking-tight tabular-nums focus:outline-none placeholder:text-slate-300 dark:placeholder:text-white/15 disabled:cursor-not-allowed"
                       />
                     </div>
 
@@ -1460,7 +1431,7 @@ export default function GoalsManager({
                             const cur = parseAmount(targetAmount);
                             setTargetAmount(formatIndianNumberString(String(cur + val)));
                           }}
-                          className="px-2.5 py-1 bg-slate-900/[0.04] hover:bg-slate-900/[0.08] dark:bg-white/[0.06] dark:hover:bg-white/[0.11] text-slate-800 dark:text-slate-200 font-medium rounded-full transition-colors text-[11px] cursor-pointer tabular-nums font-mono disabled:cursor-not-allowed touch-press"
+                          className="px-3.5 py-1.5 bg-slate-900/[0.04] hover:bg-slate-900/[0.08] dark:bg-white/[0.06] dark:hover:bg-white/[0.11] text-slate-800 dark:text-slate-200 font-medium rounded-full transition-colors text-[12.5px] cursor-pointer tabular-nums font-mono disabled:cursor-not-allowed touch-press"
                         >
                           +{formatNumber(val, lang)}
                         </button>
@@ -1556,7 +1527,7 @@ export default function GoalsManager({
                                 onClick={() => { triggerHaptic('single'); setTenure(String(n)); }}
                                 className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer font-mono border ${
                                   tenure === String(n)
-                                    ? 'bg-slate-950 text-white border-slate-950 dark:bg-white dark:text-slate-950 dark:border-white'
+                                    ? 'sig-btn-surface sig-no-shadow border'
                                     : 'bg-transparent border-slate-900/[0.08] dark:border-white/[0.1] text-slate-700 dark:text-slate-300'
                                 }`}
                               >
@@ -1570,7 +1541,7 @@ export default function GoalsManager({
                                 onClick={() => { triggerHaptic('single'); setTenure(String(n)); }}
                                 className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer font-mono border ${
                                   tenure === String(n)
-                                    ? 'bg-slate-950 text-white border-slate-950 dark:bg-white dark:text-slate-950 dark:border-white'
+                                    ? 'sig-btn-surface sig-no-shadow border'
                                     : 'bg-transparent border-slate-900/[0.08] dark:border-white/[0.1] text-slate-700 dark:text-slate-300'
                                 }`}
                               >
@@ -1584,7 +1555,7 @@ export default function GoalsManager({
                                 onClick={() => { triggerHaptic('single'); setTenure(String(n)); }}
                                 className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer font-mono border ${
                                   tenure === String(n)
-                                    ? 'bg-slate-950 text-white border-slate-950 dark:bg-white dark:text-slate-950 dark:border-white'
+                                    ? 'sig-btn-surface sig-no-shadow border'
                                     : 'bg-transparent border-slate-900/[0.08] dark:border-white/[0.1] text-slate-700 dark:text-slate-300'
                                 }`}
                               >
@@ -1642,7 +1613,7 @@ export default function GoalsManager({
                                     onClick={() => { triggerHaptic('single'); setInterestRate(String(r)); }}
                                     className={`px-2.5 py-1 rounded-full text-xs font-mono font-medium transition-colors cursor-pointer border ${
                                       interestRate === String(r)
-                                        ? 'bg-slate-950 text-white border-slate-950 dark:bg-white dark:text-slate-950 dark:border-white'
+                                        ? 'sig-btn-surface sig-no-shadow border'
                                         : 'bg-transparent border-slate-900/[0.08] dark:border-white/[0.1] text-slate-700 dark:text-slate-300'
                                     }`}
                                   >
@@ -1761,28 +1732,11 @@ export default function GoalsManager({
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className={`group relative w-full py-3.5 px-12 rounded-full font-medium text-sm flex items-center justify-center transition-[background-color,box-shadow,transform,opacity] duration-200 cursor-pointer select-none touch-press bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-950 shadow-[0_14px_28px_-12px_rgba(15,23,42,0.45)] dark:shadow-[0_14px_28px_-12px_rgba(255,255,255,0.22)] border border-slate-950 dark:border-white ${
+                    className={`group relative w-full py-3.5 px-6 rounded-full sig-btn-surface border font-medium text-sm flex items-center justify-center gap-2 transition-[background-color,box-shadow,transform,opacity] duration-200 cursor-pointer select-none touch-press ${
                       isSubmitting ? 'opacity-70 cursor-not-allowed' : ''
                     }`}
                   >
-                    <span
-                      className={`absolute left-3 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-colors ${
-                        goalType === 'deposit'
-                          ? 'bg-rose-500/22 text-rose-400 dark:bg-rose-500/15 dark:text-rose-600'
-                          : 'bg-emerald-500/22 text-emerald-400 dark:bg-emerald-500/15 dark:text-emerald-600'
-                      }`}
-                    >
-                      {isSubmitting ? (
-                        <LoadingSpinner size="xs" />
-                      ) : goalType === 'deposit' ? (
-                        <SolarIcon icon={CalendarMarkIcon} className="w-3.5 h-3.5" />
-                      ) : isOpenEndedSavings ? (
-                        <SolarIcon icon={SproutIcon} className="w-3.5 h-3.5" />
-                      ) : (
-                        <SolarIcon icon={TargetIcon} className="w-3.5 h-3.5" />
-                      )}
-                    </span>
-
+                    {isSubmitting && <LoadingSpinner size="xs" />}
                     <span className="font-display text-[13.5px] font-medium tracking-tight truncate text-center">
                       {isSubmitting
                         ? t.saving
@@ -1841,13 +1795,13 @@ export default function GoalsManager({
                       onClick={() => openEmiReminderModal(selectedGoal)}
                       className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                         reminders.some(r => r.goalId === selectedGoal.id && r.active)
-                          ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950'
+                          ? 'sig-btn-surface border'
                           : 'bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-slate-600 dark:text-slate-300'
                       }`}
                       title={lang === 'bn' ? 'কিস্তির নোটিফিকেশন রিমাইন্ডার' : 'EMI Notification Reminder'}
                     >
                       {reminders.some(r => r.goalId === selectedGoal.id && r.active) ? (
-                        <SolarIcon icon={BellRingIcon} className="w-4 h-4" />
+                        <SolarIcon icon={BellRingIcon} weight="Bold" className="w-4 h-4" />
                       ) : (
                         <SolarIcon icon={BellIcon} className="w-4 h-4" />
                       )}
@@ -1868,7 +1822,7 @@ export default function GoalsManager({
                     className="w-9 h-9 bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] rounded-full text-slate-600 dark:text-slate-300 flex items-center justify-center transition-colors cursor-pointer"
                     aria-label="Close"
                   >
-                    <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+                    <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
                   </button>
                 </div>
               </div>
@@ -1886,7 +1840,7 @@ export default function GoalsManager({
                           {lang === 'bn' ? 'ব্যালেন্স' : 'Balance'}
                         </span>
                         <span className="text-sm sm:text-base font-medium font-mono text-emerald-600 dark:text-emerald-400 mt-0.5 block truncate">
-                          {currencySymbol}{formatNumber(selectedGoal.savedAmount || 0, lang)}
+                          {detailTakaSymbol}{formatNumber(selectedGoal.savedAmount || 0, lang)}
                         </span>
                       </div>
                       <div className="px-2">
@@ -1894,7 +1848,7 @@ export default function GoalsManager({
                           {lang === 'bn' ? 'মোট জমা' : 'Total In'}
                         </span>
                         <span className="text-sm sm:text-base font-medium font-mono text-emerald-600 dark:text-emerald-400 mt-0.5 block truncate">
-                          +{currencySymbol}{formatNumber((selectedGoal.contributions || []).filter(c => c.type !== 'withdrawal').reduce((sum, c) => sum + (c.amount || 0), 0), lang)}
+                          +{detailTakaSymbol}{formatNumber((selectedGoal.contributions || []).filter(c => c.type !== 'withdrawal').reduce((sum, c) => sum + (c.amount || 0), 0), lang)}
                         </span>
                       </div>
                       <div className="px-2">
@@ -1902,7 +1856,7 @@ export default function GoalsManager({
                           {lang === 'bn' ? 'মোট উত্তোলন' : 'Total Out'}
                         </span>
                         <span className="text-sm sm:text-base font-medium font-mono text-rose-600 dark:text-rose-400 mt-0.5 block truncate">
-                          -{currencySymbol}{formatNumber((selectedGoal.contributions || []).filter(c => c.type === 'withdrawal').reduce((sum, c) => sum + (c.amount || 0), 0), lang)}
+                          -{detailTakaSymbol}{formatNumber((selectedGoal.contributions || []).filter(c => c.type === 'withdrawal').reduce((sum, c) => sum + (c.amount || 0), 0), lang)}
                         </span>
                       </div>
                     </div>
@@ -1923,17 +1877,17 @@ export default function GoalsManager({
                         <span className={lang === 'bn' ? 'text-[10px] font-medium tracking-normal text-slate-500 dark:text-slate-400 block' : 'micro-mono-label font-medium block'}>
                           {lang === 'bn' ? 'টার্গেট' : 'Target'}
                         </span>
-                        <span className="text-sm sm:text-base font-medium font-mono text-slate-950 dark:text-white mt-0.5 block truncate">{currencySymbol}{formatNumber(selectedGoal.targetAmount, lang)}</span>
+                        <span className="text-sm sm:text-base font-medium font-mono text-slate-950 dark:text-white mt-0.5 block truncate">{detailTakaSymbol}{formatNumber(selectedGoal.targetAmount, lang)}</span>
                       </div>
                       <div className="px-2">
                         <span className={lang === 'bn' ? 'text-[10px] font-medium tracking-normal text-slate-500 dark:text-slate-400 block' : 'micro-mono-label font-medium block'}>
                           {lang === 'bn' ? 'জমা' : 'Saved'}
                         </span>
-                        <span className="text-sm sm:text-base font-medium font-mono text-emerald-600 dark:text-emerald-400 mt-0.5 block truncate">{currencySymbol}{formatNumber(selectedGoal.savedAmount || 0, lang)}</span>
+                        <span className="text-sm sm:text-base font-medium font-mono text-emerald-600 dark:text-emerald-400 mt-0.5 block truncate">{detailTakaSymbol}{formatNumber(selectedGoal.savedAmount || 0, lang)}</span>
                       </div>
                       <div className="px-2">
                         <span className={lang === 'bn' ? 'text-[10px] font-medium tracking-normal text-slate-500 dark:text-slate-400 block' : 'micro-mono-label font-medium block'}>{t.remaining}</span>
-                        <span className="text-sm sm:text-base font-medium font-mono text-rose-600 dark:text-rose-400 mt-0.5 block truncate">{currencySymbol}{formatNumber(Math.max(0, selectedGoal.targetAmount - (selectedGoal.savedAmount || 0)), lang)}</span>
+                        <span className="text-sm sm:text-base font-medium font-mono text-rose-600 dark:text-rose-400 mt-0.5 block truncate">{detailTakaSymbol}{formatNumber(Math.max(0, selectedGoal.targetAmount - (selectedGoal.savedAmount || 0)), lang)}</span>
                       </div>
                     </div>
 
@@ -1949,7 +1903,7 @@ export default function GoalsManager({
                         </span>
                         {selectedGoal.installmentAmount && selectedGoal.installmentAmount > 0 && (
                           <span className="text-slate-600 dark:text-slate-300 text-[11px] font-medium font-mono">
-                            {currencySymbol}{formatNumber(selectedGoal.installmentAmount, lang)} / {selectedGoal.frequency === 'daily' ? t.daily : selectedGoal.frequency === 'weekly' ? t.weekly : selectedGoal.frequency === 'monthly' ? t.monthly : t.flexible}
+                            {detailTakaSymbol}{formatNumber(selectedGoal.installmentAmount, lang)} / {selectedGoal.frequency === 'daily' ? t.daily : selectedGoal.frequency === 'weekly' ? t.weekly : selectedGoal.frequency === 'monthly' ? t.monthly : t.flexible}
                           </span>
                         )}
                       </div>
@@ -2090,7 +2044,7 @@ export default function GoalsManager({
                     </div>
                     <div className="flex items-center gap-2 shrink-0 ml-2">
                       <span className="text-xs font-medium font-mono text-slate-600 dark:text-slate-300">
-                        {currencySymbol}{formatNumber(selectedGoalEmiDetails.principal, lang)}
+                        {detailTakaSymbol}{formatNumber(selectedGoalEmiDetails.principal, lang)}
                       </span>
                       <SolarIcon
                         icon={AltArrowDownIcon}
@@ -2109,7 +2063,7 @@ export default function GoalsManager({
                             {lang === 'bn' ? 'মূল পরিমাণ' : 'Principal Amount'}
                           </span>
                           <span className="text-xs font-medium font-mono text-slate-900 dark:text-white mt-0.5 block">
-                            {currencySymbol}{formatNumber(selectedGoalEmiDetails.principal, lang)}
+                            {detailTakaSymbol}{formatNumber(selectedGoalEmiDetails.principal, lang)}
                           </span>
                         </div>
 
@@ -2119,7 +2073,7 @@ export default function GoalsManager({
                           </span>
                           <span className="text-xs font-medium font-mono text-rose-600 dark:text-rose-400 mt-0.5 block">
                             {selectedGoalEmiDetails.interestAmount > 0
-                              ? `+${currencySymbol}${formatNumber(selectedGoalEmiDetails.interestAmount, lang)}${selectedGoalEmiDetails.interestRate ? ` (${selectedGoalEmiDetails.interestRate}%)` : ''}`
+                              ? <>+{detailTakaSymbol}{formatNumber(selectedGoalEmiDetails.interestAmount, lang)}{selectedGoalEmiDetails.interestRate ? ` (${selectedGoalEmiDetails.interestRate}%)` : ''}</>
                               : (lang === 'bn' ? '০% (ফি প্রযোজ্য নয়)' : '0% (No Fee)')}
                           </span>
                         </div>
@@ -2129,7 +2083,7 @@ export default function GoalsManager({
                             {lang === 'bn' ? 'প্রতি কিস্তি' : 'Installment Rate'}
                           </span>
                           <span className="text-xs font-medium font-mono text-emerald-600 dark:text-emerald-400 mt-0.5 block">
-                            {currencySymbol}{formatNumber(selectedGoal.installmentAmount || Math.ceil(selectedGoal.targetAmount / (selectedGoalEmiDetails.tenure || 1)), lang)}
+                            {detailTakaSymbol}{formatNumber(selectedGoal.installmentAmount || Math.ceil(selectedGoal.targetAmount / (selectedGoalEmiDetails.tenure || 1)), lang)}
                           </span>
                         </div>
 
@@ -2138,7 +2092,7 @@ export default function GoalsManager({
                             {lang === 'bn' ? 'মোট প্রদেয়' : 'Total Payable'}
                           </span>
                           <span className="text-xs font-medium font-mono text-slate-900 dark:text-white mt-0.5 block">
-                            {currencySymbol}{formatNumber(selectedGoal.targetAmount, lang)}
+                            {detailTakaSymbol}{formatNumber(selectedGoal.targetAmount, lang)}
                           </span>
                         </div>
                       </div>
@@ -2186,9 +2140,9 @@ export default function GoalsManager({
                           setContributionActionType('deposit');
                           setShowInstallmentForm(true);
                         }}
-                        className="w-full py-3.5 px-4 bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-medium rounded-full transition-colors flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm touch-press shadow-sm"
+                        className="w-full py-3.5 px-4 sig-btn-surface border font-medium rounded-full transition-colors flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm touch-press shadow-sm"
                       >
-                        <SolarIcon icon={AddCircleIcon} className="w-4 h-4" />
+                        <SolarIcon icon={AddCircleIcon} weight="Bold" className="w-4 h-4" />
                         <span>{t.addInstallment}</span>
                       </button>
                     )
@@ -2213,7 +2167,7 @@ export default function GoalsManager({
                           onClick={() => setShowInstallmentForm(false)}
                           className="w-7 h-7 rounded-full bg-slate-900/[0.05] dark:bg-white/[0.08] text-slate-500 hover:text-slate-950 dark:hover:text-white flex items-center justify-center cursor-pointer transition-colors"
                         >
-                          <SolarIcon icon={CloseCircleIcon} className="w-3.5 h-3.5" />
+                          <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-3.5 h-3.5" />
                         </button>
                       </div>
 
@@ -2225,7 +2179,7 @@ export default function GoalsManager({
                         </label>
                         <div className="relative">
                           <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-lg font-display font-light text-slate-400 select-none pointer-events-none">
-                            {currencySymbol}
+                            {detailTakaSymbol}
                           </span>
                           <input
                             ref={installmentInputRef}
@@ -2251,7 +2205,7 @@ export default function GoalsManager({
                             className="text-xs font-medium text-rose-600 dark:text-rose-400 hover:underline flex items-center gap-1 pt-1 cursor-pointer"
                           >
                             <span>
-                              {lang === 'bn' ? 'সর্বোচ্চ ব্যালেন্স তুলুন' : 'Withdraw Full Balance'} ({currencySymbol}{formatNumber(selectedGoal.savedAmount || 0, lang)})
+                              {lang === 'bn' ? 'সর্বোচ্চ ব্যালেন্স তুলুন' : 'Withdraw Full Balance'} ({detailTakaSymbol}{formatNumber(selectedGoal.savedAmount || 0, lang)})
                             </span>
                           </button>
                         ) : selectedGoal.installmentAmount && selectedGoal.installmentAmount > 0 ? (
@@ -2261,7 +2215,11 @@ export default function GoalsManager({
                             return (
                               <label
                                 htmlFor="fill_regular_installment_checkbox"
-                                className="w-full flex items-center text-left gap-2.5 mt-2 p-3 rounded-2xl surface-subcard hover:bg-slate-200/50 dark:hover:bg-white/[0.06] border-[1.5px] border-slate-300/85 dark:border-white/[0.16] cursor-pointer transition-colors select-none touch-press"
+                                className={`w-full flex items-center justify-between text-left gap-2.5 mt-2 p-3 rounded-2xl border border-slate-900/[0.07] dark:border-white/[0.08] cursor-pointer transition-colors select-none touch-press ${
+                                  isRegularFilled
+                                    ? 'bg-emerald-500/[0.11] dark:bg-emerald-500/[0.14]'
+                                    : 'surface-subcard hover:bg-slate-200/50 dark:hover:bg-white/[0.06]'
+                                }`}
                               >
                                 <input
                                   id="fill_regular_installment_checkbox"
@@ -2277,19 +2235,12 @@ export default function GoalsManager({
                                   }}
                                   className="sr-only"
                                 />
-                                <span
-                                  aria-hidden="true"
-                                  className={`w-4 h-4 rounded-md border-[1.5px] flex items-center justify-center shrink-0 transition-colors ${
-                                    isRegularFilled
-                                      ? 'bg-emerald-600 border-emerald-600 text-white'
-                                      : 'border-emerald-600/65 dark:border-emerald-400/65 bg-white/70 dark:bg-white/[0.05]'
-                                  }`}
-                                >
-                                  {isRegularFilled && <SolarIcon icon={CheckCircleIcon} className="w-3 h-3" />}
-                                </span>
                                 <span className="text-xs font-medium text-slate-800 dark:text-slate-200 select-none">
-                                  {lang === 'bn' ? 'নির্ধারিত কিস্তি বসান' : 'Fill regular installment'} ({currencySymbol}{formatNumber(regularAmount, lang)})
+                                  {lang === 'bn' ? 'নির্ধারিত কিস্তি বসান' : 'Fill regular installment'} ({detailTakaSymbol}{formatNumber(regularAmount, lang)})
                                 </span>
+                                {isRegularFilled && (
+                                  <SolarIcon icon={CheckCircleIcon} className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                )}
                               </label>
                             );
                           })()
@@ -2424,7 +2375,7 @@ export default function GoalsManager({
                                   ? 'text-rose-600 dark:text-rose-400'
                                   : 'text-emerald-600 dark:text-emerald-400'
                               }`}>
-                                {isWithdrawal ? `-${currencySymbol}${formatNumber(c.amount, lang)}` : `+${currencySymbol}${formatNumber(c.amount, lang)}`}
+                                {isWithdrawal ? <>-{detailTakaSymbol}{formatNumber(c.amount, lang)}</> : <>+{detailTakaSymbol}{formatNumber(c.amount, lang)}</>}
                               </span>
                               <div className="flex items-center gap-0.5 pl-1.5 border-l border-slate-900/[0.07] dark:border-white/[0.08]">
                                 {editGoalContribution && (
@@ -2520,11 +2471,11 @@ export default function GoalsManager({
                 </div>
                 <div className="flex justify-between items-baseline">
                   <span className={glassLabelCls}>{lang === 'bn' ? 'লক্ষ্যমাত্রা' : 'Target'}</span>
-                  <span className="font-medium font-mono text-slate-900 dark:text-white">{currencySymbol} {formatNumber(selectedGoal.targetAmount, lang)}</span>
+                  <span className="font-medium font-mono text-slate-900 dark:text-white">{takaSymbol} {formatNumber(selectedGoal.targetAmount, lang)}</span>
                 </div>
                 <div className="flex justify-between items-baseline">
                   <span className={glassLabelCls}>{lang === 'bn' ? 'জমা হয়েছে' : 'Saved'}</span>
-                  <span className="font-medium font-mono text-emerald-600 dark:text-emerald-400">{currencySymbol} {formatNumber(selectedGoal.savedAmount || 0, lang)}</span>
+                  <span className="font-medium font-mono text-emerald-600 dark:text-emerald-400">{takaSymbol} {formatNumber(selectedGoal.savedAmount || 0, lang)}</span>
                 </div>
               </div>
             </div>
@@ -2539,7 +2490,7 @@ export default function GoalsManager({
                   closeReactivateGoalConfirm();
                   toast.success(lang === 'bn' ? 'রিজার্ভ সফলভাবে পুনরায় চালু হয়েছে' : 'Reserve reactivated successfully');
                 }}
-                className="w-full py-3 bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-medium rounded-full cursor-pointer transition-colors text-xs touch-press"
+                className="w-full py-3 sig-btn-surface border font-medium rounded-full cursor-pointer transition-colors text-xs touch-press"
               >
                 {lang === 'bn' ? 'হ্যাঁ, পুনরায় চালু করুন' : 'Yes, Reactivate Reserve'}
               </button>
@@ -2591,7 +2542,7 @@ export default function GoalsManager({
                 </div>
                 <div className="flex justify-between items-baseline">
                   <span className={glassLabelCls}>{lang === 'bn' ? 'লক্ষ্যমাত্রা' : 'Target'}</span>
-                  <span className="font-medium font-mono text-slate-900 dark:text-white">{currencySymbol} {formatNumber(selectedGoal.targetAmount, lang)}</span>
+                  <span className="font-medium font-mono text-slate-900 dark:text-white">{takaSymbol} {formatNumber(selectedGoal.targetAmount, lang)}</span>
                 </div>
               </div>
             </div>
@@ -2658,7 +2609,7 @@ export default function GoalsManager({
                 </div>
                 <div className="flex justify-between items-baseline">
                   <span className={glassLabelCls}>{lang === 'bn' ? 'লক্ষ্যমাত্রা' : 'Target'}</span>
-                  <span className="font-medium font-mono text-slate-900 dark:text-white">{currencySymbol} {formatNumber(selectedGoal.targetAmount, lang)}</span>
+                  <span className="font-medium font-mono text-slate-900 dark:text-white">{takaSymbol} {formatNumber(selectedGoal.targetAmount, lang)}</span>
                 </div>
               </div>
             </div>
@@ -2717,7 +2668,7 @@ export default function GoalsManager({
                   onClick={closeEmiReminderModal}
                   className="w-8 h-8 rounded-full bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-slate-500 dark:text-slate-400 flex items-center justify-center transition-colors cursor-pointer"
                 >
-                  <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+                  <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
                 </button>
               </div>
 
@@ -2737,7 +2688,7 @@ export default function GoalsManager({
                     {lang === 'bn' ? 'কিস্তির পরিমাণ' : 'Installment Amount'}
                   </span>
                   <span className="text-base font-medium font-mono text-slate-950 dark:text-white">
-                    {currencySymbol}{formatNumber(emiReminderGoal.installmentAmount || emiReminderGoal.targetAmount, lang)}
+                    {takaSymbol}{formatNumber(emiReminderGoal.installmentAmount || emiReminderGoal.targetAmount, lang)}
                   </span>
                 </div>
                 <div className="text-right">
@@ -2795,12 +2746,12 @@ export default function GoalsManager({
                 type="button"
                 disabled={isSavingEmiReminder}
                 onClick={handleSaveEmiReminder}
-                className="w-full py-3 bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-medium rounded-full text-xs cursor-pointer transition-colors flex items-center justify-center gap-2 touch-press disabled:opacity-70"
+                className="w-full py-3 sig-btn-surface border font-medium rounded-full text-xs cursor-pointer transition-colors flex items-center justify-center gap-2 touch-press disabled:opacity-70"
               >
                 {isSavingEmiReminder ? (
                   <LoadingSpinner size="sm" />
                 ) : (
-                  <SolarIcon icon={BellIcon} className="w-4 h-4" />
+                  <SolarIcon icon={BellIcon} weight="Bold" className="w-4 h-4" />
                 )}
                 {reminders.some(r => r.goalId === emiReminderGoal.id && r.active)
                   ? (lang === 'bn' ? 'রিমাইন্ডার আপডেট করুন' : 'Update EMI Reminder')
@@ -2864,14 +2815,14 @@ export default function GoalsManager({
                 onClick={closeEditContributionModal}
                 className="w-8 h-8 rounded-full bg-slate-900/[0.05] dark:bg-white/[0.08] text-slate-500 hover:text-slate-950 dark:hover:text-white flex items-center justify-center transition-colors cursor-pointer"
               >
-                <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+                <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
               </button>
             </div>
 
             <form onSubmit={handleSaveEditContribution} className="space-y-3.5">
               <div>
                 <label className={`${glassLabelCls} block mb-1.5`}>
-                  {lang === 'bn' ? `জমার পরিমাণ (${currencySymbol})` : `Deposit Amount (${currencySymbol})`} *
+                  {lang === 'bn' ? <>জমার পরিমাণ ({takaSymbol})</> : `Deposit Amount (${currencySymbol})`} *
                 </label>
                 <input
                   type="text"
@@ -2959,7 +2910,7 @@ export default function GoalsManager({
               <div className="bg-slate-900/[0.03] dark:bg-white/[0.04] border border-slate-900/[0.07] dark:border-white/[0.08] rounded-2xl p-3.5 text-left space-y-1.5 mt-3 text-xs">
                 <div className="flex justify-between items-baseline">
                   <span className={glassLabelCls}>{lang === 'bn' ? 'পরিমাণ' : 'Amount'}</span>
-                  <span className="text-sm font-medium font-mono text-rose-600 dark:text-rose-400">{currencySymbol} {formatNumber(deletingContribution.amount, lang)}</span>
+                  <span className="text-sm font-medium font-mono text-rose-600 dark:text-rose-400">{takaSymbol} {formatNumber(deletingContribution.amount, lang)}</span>
                 </div>
                 <div className="flex justify-between items-baseline">
                   <span className={glassLabelCls}>{lang === 'bn' ? 'বিবরণ' : 'Note'}</span>
@@ -3034,7 +2985,7 @@ export default function GoalsManager({
                 onClick={closeRenameGoal}
                 className="w-8 h-8 rounded-full bg-slate-900/[0.05] dark:bg-white/[0.08] text-slate-500 hover:text-slate-950 dark:hover:text-white flex items-center justify-center transition-colors cursor-pointer"
               >
-                <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+                <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
               </button>
             </div>
 
@@ -3066,7 +3017,7 @@ export default function GoalsManager({
                 <button
                   type="submit"
                   disabled={isSavingGoalTitle}
-                  className="flex-1 py-3 bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-medium rounded-full text-xs cursor-pointer transition-colors flex items-center justify-center gap-2 touch-press"
+                  className="flex-1 py-3 sig-btn-surface border font-medium rounded-full text-xs cursor-pointer transition-colors flex items-center justify-center gap-2 touch-press"
                 >
                   {isSavingGoalTitle ? (
                     <span className="flex items-center gap-2">

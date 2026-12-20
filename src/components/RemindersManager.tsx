@@ -15,6 +15,7 @@ import {
   AddCircleIcon,
 } from '@solar-icons/react/dynamic';
 import { SolarIcon  } from './SolarIcon';
+import SlidableSegmentedControl from './SlidableSegmentedControl';
 import { motion, AnimatePresence  } from 'motion/react';
 import { translations, formatNumber, Language  } from '../lib/translations';
 import { useCurrency, useNumberFormat  } from '../lib/currency';
@@ -290,7 +291,7 @@ export default function RemindersManager({
                   onClick={() => setTestAlertText(null)}
                   className="w-7 h-7 rounded-full bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer transition-colors"
                 >
-                  <SolarIcon icon={CloseCircleIcon} className="w-3.5 h-3.5" />
+                  <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-3.5 h-3.5" />
                 </button>
               </div>
               <p className="font-medium text-xs sm:text-sm leading-snug text-slate-900 dark:text-white">{testAlertText}</p>
@@ -301,7 +302,7 @@ export default function RemindersManager({
                 </span>
                 <button
                   onClick={() => setTestAlertText(null)}
-                  className="text-xs font-medium bg-slate-950 text-white dark:bg-white dark:text-slate-950 px-3.5 py-1.5 rounded-full cursor-pointer touch-press"
+                  className="text-xs font-medium sig-btn-surface border px-3.5 py-1.5 rounded-full cursor-pointer touch-press"
                 >
                   {t.clearAlert}
                 </button>
@@ -388,44 +389,40 @@ export default function RemindersManager({
                 title={lang === 'bn' ? 'বন্ধ করুন' : 'Close'}
                 aria-label={lang === 'bn' ? 'বন্ধ করুন' : 'Close'}
               >
-                <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+                <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
               </button>
             </div>
 
             {/* Category Switcher: Sliding Segmented Capsule */}
-            <div className="relative surface-subcard grid grid-cols-2 gap-1 p-1 rounded-full border border-slate-900/[0.06] dark:border-white/[0.08]">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-6px)] rounded-full bg-slate-950 dark:bg-white border-2 border-slate-950 dark:border-white shadow-xs will-change-transform transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                style={{
-                  transform: `translate3d(${reminderCategory === 'emi' ? 'calc(100% + 4px)' : '0px'}, 0, 0)`,
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => { setReminderCategory('customer'); setErrorMsg(''); }}
-                className={`relative z-10 py-2 px-3 rounded-full text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
-                  reminderCategory === 'customer'
-                    ? 'text-white dark:text-slate-950'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white'
-                }`}
-              >
-                <SolarIcon icon={UserRoundedIcon} className="w-3.5 h-3.5 relative z-10" />
-                <span className="relative z-10">{lang === 'bn' ? 'ফলো-আপ' : 'Follow-up'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => { setReminderCategory('emi'); setErrorMsg(''); }}
-                className={`relative z-10 py-2 px-3 rounded-full text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
-                  reminderCategory === 'emi'
-                    ? 'text-white dark:text-slate-950'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white'
-                }`}
-              >
-                <SolarIcon icon={CalendarMarkIcon} className="w-3.5 h-3.5 relative z-10" />
-                <span className="relative z-10">{lang === 'bn' ? 'কিস্তি' : 'Installment'}</span>
-              </button>
-            </div>
+            <SlidableSegmentedControl
+              value={reminderCategory}
+              onChange={(next) => {
+                setReminderCategory(next);
+                setErrorMsg('');
+              }}
+              buttonClassName="py-2 px-3 text-xs"
+              inactiveTextClassName="text-slate-500 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white"
+              options={[
+                {
+                  value: 'customer',
+                  label: (
+                    <>
+                      <SolarIcon icon={UserRoundedIcon} weight={reminderCategory === 'customer' ? 'Bold' : undefined} className="w-3.5 h-3.5" />
+                      <span>{lang === 'bn' ? 'ফলো-আপ' : 'Follow-up'}</span>
+                    </>
+                  ),
+                },
+                {
+                  value: 'emi',
+                  label: (
+                    <>
+                      <SolarIcon icon={CalendarMarkIcon} weight={reminderCategory === 'emi' ? 'Bold' : undefined} className="w-3.5 h-3.5" />
+                      <span>{lang === 'bn' ? 'কিস্তি' : 'Installment'}</span>
+                    </>
+                  ),
+                },
+              ]}
+            />
 
             {reminderCategory === 'customer' ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -629,7 +626,7 @@ export default function RemindersManager({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="px-5 py-2.5 bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-medium rounded-full text-xs cursor-pointer touch-press transition-colors flex items-center justify-center gap-2 disabled:opacity-70"
+                className="px-5 py-2.5 sig-btn-surface border font-medium rounded-full text-xs cursor-pointer touch-press transition-colors flex items-center justify-center gap-2 disabled:opacity-70"
               >
                 {isSubmitting && <LoadingSpinner size="xs" />}
                 {reminderCategory === 'emi'
@@ -704,12 +701,12 @@ export default function RemindersManager({
                         }}
                         className={`mt-0.5 w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-all cursor-pointer touch-press border ${
                           rem.active
-                            ? 'bg-slate-950 border-slate-950 text-white dark:bg-white dark:border-white dark:text-slate-950'
+                            ? 'sig-btn-surface sig-no-shadow border'
                             : 'border-slate-400/50 dark:border-white/25 text-transparent hover:border-slate-950 dark:hover:border-white'
                         }`}
                         aria-label="Toggle reminder"
                       >
-                        <SolarIcon icon={CheckCircleIcon} className="w-3.5 h-3.5" />
+                        <SolarIcon icon={CheckCircleIcon} weight="Bold" className="w-3.5 h-3.5" />
                       </button>
 
                       <div className="min-w-0">

@@ -44,6 +44,7 @@ import { Language, formatNumber  } from '../lib/translations';
 import ScrollSafeSlider from './ScrollSafeSlider';
 import ModalPortal from './ModalPortal';
 import NativeColorPicker from './NativeColorPicker';
+import NeumorphicToggle from './NeumorphicToggle';
 import { SolarIcon  } from './SolarIcon';
 
 interface AccentColorPickerModalProps {
@@ -118,14 +119,15 @@ export default function AccentColorPickerModal({
     setCurrentThemePalette(DEFAULT_THEME_PALETTE);
     applyThemePalette(DEFAULT_THEME_PALETTE, DEFAULT_THEME_INTENSITY);
 
+    const defaultCombo = getSavedIconCombo();
     setIconStyle(DEFAULT_ICON_STYLE);
-    setIconCombo(DEFAULT_ICON_COMBO);
+    setIconCombo(defaultCombo);
     setIconFillOpacity(DEFAULT_ICON_FILL_OPACITY);
     setIconCustomPrimary(DEFAULT_ICON_CUSTOM_PRIMARY);
     setIconCustomSecondary(DEFAULT_ICON_CUSTOM_SECONDARY);
     applyIconTheme({
       style: DEFAULT_ICON_STYLE,
-      combo: DEFAULT_ICON_COMBO,
+      combo: defaultCombo,
       fillOpacity: DEFAULT_ICON_FILL_OPACITY,
       customPrimary: DEFAULT_ICON_CUSTOM_PRIMARY,
       customSecondary: DEFAULT_ICON_CUSTOM_SECONDARY,
@@ -185,7 +187,7 @@ export default function AccentColorPickerModal({
               className="w-9 h-9 rounded-full bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] border border-slate-900/[0.08] dark:border-white/[0.08] flex items-center justify-center transition-colors cursor-pointer text-slate-700 dark:text-slate-200 shrink-0 touch-press"
               aria-label={lang === 'bn' ? 'বন্ধ করুন' : 'Close'}
             >
-              <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+              <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
             </button>
           </div>
 
@@ -206,7 +208,7 @@ export default function AccentColorPickerModal({
                       onClick={() => handleSelectThemePalette(palette.id)}
                       className={`relative p-3 rounded-2xl flex flex-col gap-2 text-left transition-all cursor-pointer touch-press ${
                         isSelected
-                          ? 'border-2 border-slate-950 dark:border-white bg-slate-950/[0.05] dark:bg-white/[0.1] shadow-sm'
+                          ? 'border border-slate-900/[0.12] dark:border-white/[0.14] bg-slate-950/[0.065] dark:bg-white/[0.11] shadow-xs'
                           : 'border border-slate-900/[0.08] dark:border-white/[0.08] bg-white/40 dark:bg-white/[0.03] hover:bg-white/70 dark:hover:bg-white/[0.07]'
                       }`}
                     >
@@ -289,7 +291,7 @@ export default function AccentColorPickerModal({
                       }}
                       className={`p-2.5 rounded-2xl flex flex-col items-center gap-1.5 text-center transition-all cursor-pointer touch-press ${
                         isSelected
-                          ? 'border-2 border-slate-950 dark:border-white bg-slate-950/[0.05] dark:bg-white/[0.1] shadow-sm'
+                          ? 'border border-slate-900/[0.12] dark:border-white/[0.14] bg-slate-950/[0.065] dark:bg-white/[0.11] shadow-xs'
                           : 'border border-slate-900/[0.08] dark:border-white/[0.08] bg-white/40 dark:bg-white/[0.03] hover:bg-white/70 dark:hover:bg-white/[0.07]'
                       }`}
                     >
@@ -302,72 +304,76 @@ export default function AccentColorPickerModal({
                 })}
               </div>
 
-              {/* Color Combo Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
-                {ICON_COLOR_COMBOS.map((combo) => {
-                  const isSelected = iconCombo === combo.id;
-                  const secondColor =
-                    combo.id === 'custom'
-                      ? iconCustomSecondary
-                      : combo.secondaryHex;
-                  const firstColor =
-                    combo.id === 'custom' ? iconCustomPrimary : combo.primaryLight;
-                  return (
-                    <button
-                      key={combo.id}
-                      type="button"
-                      onClick={() => {
-                        triggerHaptic('single');
-                        setIconCombo(combo.id);
-                        applyIconTheme({ combo: combo.id });
-                      }}
-                      className={`px-3 py-2 rounded-2xl flex items-center gap-2 text-left transition-all cursor-pointer touch-press ${
-                        isSelected
-                          ? 'border-2 border-slate-950 dark:border-white bg-slate-950/[0.05] dark:bg-white/[0.1] shadow-sm'
-                          : 'border border-slate-900/[0.08] dark:border-white/[0.08] bg-white/40 dark:bg-white/[0.03] hover:bg-white/70 dark:hover:bg-white/[0.07]'
-                      }`}
-                    >
-                      <div className="flex items-center -space-x-1 shrink-0">
-                        <span
-                          className="w-3.5 h-3.5 rounded-full border border-white/50"
-                          style={{ backgroundColor: firstColor }}
-                        />
-                        <span
-                          className="w-3.5 h-3.5 rounded-full border border-white/50"
-                          style={{ backgroundColor: secondColor }}
-                        />
-                      </div>
-                      <span className="text-[11px] font-medium truncate text-slate-900 dark:text-white">
-                        {lang === 'bn' ? combo.nameBn : combo.name}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+              {/* Color Combo Grid (hidden while using theme presets; retained in codebase) */}
+              {false && (
+                <>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
+                    {ICON_COLOR_COMBOS.map((combo) => {
+                      const isSelected = iconCombo === combo.id;
+                      const secondColor =
+                        combo.id === 'custom'
+                          ? iconCustomSecondary
+                          : combo.secondaryHex;
+                      const firstColor =
+                        combo.id === 'custom' ? iconCustomPrimary : combo.primaryLight;
+                      return (
+                        <button
+                          key={combo.id}
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic('single');
+                            setIconCombo(combo.id);
+                            applyIconTheme({ combo: combo.id });
+                          }}
+                          className={`px-3 py-2 rounded-2xl flex items-center gap-2 text-left transition-all cursor-pointer touch-press ${
+                            isSelected
+                              ? 'border border-slate-900/[0.12] dark:border-white/[0.14] bg-slate-950/[0.065] dark:bg-white/[0.11] shadow-xs'
+                              : 'border border-slate-900/[0.08] dark:border-white/[0.08] bg-white/40 dark:bg-white/[0.03] hover:bg-white/70 dark:hover:bg-white/[0.07]'
+                          }`}
+                        >
+                          <div className="flex items-center -space-x-1 shrink-0">
+                            <span
+                              className="w-3.5 h-3.5 rounded-full border border-white/50"
+                              style={{ backgroundColor: firstColor }}
+                            />
+                            <span
+                              className="w-3.5 h-3.5 rounded-full border border-white/50"
+                              style={{ backgroundColor: secondColor }}
+                            />
+                          </div>
+                          <span className="text-[11px] font-medium truncate text-slate-900 dark:text-white">
+                            {lang === 'bn' ? combo.nameBn : combo.name}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
 
-              {/* Conditional Custom Pickers */}
-              {iconCombo === 'custom' && (
-                <div className="grid grid-cols-2 gap-2.5 pt-1">
-                  <NativeColorPicker
-                    value={iconCustomPrimary}
-                    onChange={(hex) => {
-                      setIconCustomPrimary(hex);
-                      applyIconTheme({ combo: 'custom', customPrimary: hex });
-                    }}
-                    lang={lang}
-                    label={lang === 'bn' ? 'মূল রঙ' : 'Primary'}
-                  />
+                  {/* Conditional Custom Pickers */}
+                  {iconCombo === 'custom' && (
+                    <div className="grid grid-cols-2 gap-2.5 pt-1">
+                      <NativeColorPicker
+                        value={iconCustomPrimary}
+                        onChange={(hex) => {
+                          setIconCustomPrimary(hex);
+                          applyIconTheme({ combo: 'custom', customPrimary: hex });
+                        }}
+                        lang={lang}
+                        label={lang === 'bn' ? 'মূল রঙ' : 'Primary'}
+                      />
 
-                  <NativeColorPicker
-                    value={iconCustomSecondary}
-                    onChange={(hex) => {
-                      setIconCustomSecondary(hex);
-                      applyIconTheme({ combo: 'custom', customSecondary: hex });
-                    }}
-                    lang={lang}
-                    label={lang === 'bn' ? 'ফিল টোন' : 'Fill Tone'}
-                  />
-                </div>
+                      <NativeColorPicker
+                        value={iconCustomSecondary}
+                        onChange={(hex) => {
+                          setIconCustomSecondary(hex);
+                          applyIconTheme({ combo: 'custom', customSecondary: hex });
+                        }}
+                        lang={lang}
+                        label={lang === 'bn' ? 'ফিল টোন' : 'Fill Tone'}
+                      />
+                    </div>
+                  )}
+                </>
               )}
 
               {/* Conditional Duotone Fill Opacity Slider */}
@@ -408,27 +414,16 @@ export default function AccentColorPickerModal({
                     {lang === 'bn' ? 'ক্যানভাসে সূক্ষ্ম ফিল্ম-গ্রেইন ফিনিশ' : 'Subtle canvas grain finish'}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={bgTexture !== 'none'}
-                  aria-label={lang === 'bn' ? 'গ্রেন টেক্সচার টগল' : 'Toggle Grain Texture'}
+                <NeumorphicToggle
+                  checked={bgTexture !== 'none'}
+                  ariaLabel={lang === 'bn' ? 'গ্রেন টেক্সচার টগল' : 'Toggle Grain Texture'}
                   onClick={() => {
                     triggerHaptic('single');
                     const nextTex: BackgroundTextureId = bgTexture === 'none' ? 'grain' : 'none';
                     setBgTexture(nextTex);
                     applyBackgroundTexture(nextTex, bgTextureIntensity);
                   }}
-                  className={`w-12 h-6 shrink-0 flex items-center rounded-full p-0.5 cursor-pointer transition-colors ${
-                    bgTexture !== 'none' ? 'bg-slate-950 dark:bg-white' : 'bg-slate-900/15 dark:bg-white/15'
-                  }`}
-                >
-                  <div className={`w-5 h-5 rounded-full shadow-xs transform transition-transform ${
-                    bgTexture !== 'none'
-                      ? 'translate-x-6 bg-white dark:bg-slate-950'
-                      : 'translate-x-0 bg-white dark:bg-slate-200'
-                  }`} />
-                </button>
+                />
               </div>
 
               {bgTexture !== 'none' && (
@@ -475,7 +470,7 @@ export default function AccentColorPickerModal({
                 triggerHaptic('single');
                 onClose();
               }}
-              className="px-6 py-2.5 bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-950 font-medium text-xs rounded-full cursor-pointer shadow-md active:scale-[0.97] transition-all"
+              className="px-6 py-2.5 sig-btn-surface border font-medium text-xs rounded-full cursor-pointer shadow-md active:scale-[0.97] transition-all"
             >
               {lang === 'bn' ? 'সম্পন্ন' : 'Done'}
             </button>

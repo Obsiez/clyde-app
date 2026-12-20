@@ -400,32 +400,34 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   let lastTouchSoundAt = 0;
 
   document.addEventListener(
-    'pointerdown',
-    (e: PointerEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (!target || typeof target.closest !== 'function') return;
-      if (target.closest('[data-keypad-root="true"]')) return;
-      if (target.closest('[data-sound="none"]')) return;
-      const interactive = target.closest(
-        'button:not(:disabled), [role="button"], a[href], [role="switch"], input[type="checkbox"], input[type="radio"], select, [data-sound]'
-      ) as HTMLElement | null;
-      if (!interactive) return;
-      const now = performance.now();
-      if (now - lastTouchSoundAt > 50) {
-        lastTouchSoundAt = now;
-        playSound('touch');
-      }
-    },
-    { capture: true, passive: true }
-  );
-
-  document.addEventListener(
     'click',
     (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
       if (!target || typeof target.closest !== 'function') return;
       if (target.closest('[data-keypad-root="true"]')) return;
       if (target.closest('[data-sound="none"]')) return;
+
+      const interactive = target.closest(
+        'button, [role="button"], a[href], [role="switch"], input[type="checkbox"], input[type="radio"], select, [data-sound]'
+      ) as HTMLElement | null;
+      if (!interactive) return;
+
+      // Never play sound for disabled controls or no-op re-taps on already-selected options
+      if (
+        (interactive as HTMLButtonElement | HTMLInputElement).disabled ||
+        interactive.getAttribute('aria-disabled') === 'true' ||
+        interactive.closest('[aria-disabled="true"]') ||
+        interactive.getAttribute('aria-selected') === 'true' ||
+        interactive.getAttribute('data-sound-noop') === 'true'
+      ) {
+        return;
+      }
+
+      const now = performance.now();
+      if (now - lastTouchSoundAt > 50) {
+        lastTouchSoundAt = now;
+        playSound('touch');
+      }
 
       const explicit = target.closest('[data-sound]') as HTMLElement | null;
       const explicitChannel = explicit?.getAttribute('data-sound');

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'clyde-pwa-v1';
+const CACHE_NAME = 'clyde-pwa-v2';
 const CORE_SHELL_ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const CORE_SHELL_ASSETS = [
   './icon-512-maskable.png',
   './apple-touch-icon.png',
   './apple-splash.png',
+  './textures/sandstone-grain.png',
 ];
 
 self.addEventListener('install', (event) => {

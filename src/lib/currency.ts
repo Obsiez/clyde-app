@@ -7,19 +7,21 @@ export interface CurrencyOption {
   symbol: string;
   nameEn: string;
   nameBn: string;
+  informalEn: string;
+  informalBn: string;
 }
 
 export const CURRENCY_STORAGE_KEY = 'clyde_currency';
 
 export const CURRENCY_OPTIONS: CurrencyOption[] = [
-  { code: 'BDT', symbol: '৳', nameEn: 'Bangladeshi Taka', nameBn: 'বাংলাদেশি টাকা' },
-  { code: 'USD', symbol: '$', nameEn: 'US Dollar', nameBn: 'মার্কিন ডলার' },
-  { code: 'EUR', symbol: '€', nameEn: 'Euro', nameBn: 'ইউরো' },
-  { code: 'GBP', symbol: '£', nameEn: 'British Pound', nameBn: 'ব্রিটিশ পাউন্ড' },
-  { code: 'INR', symbol: '₹', nameEn: 'Indian Rupee', nameBn: 'ভারতীয় রুপি' },
-  { code: 'JPY', symbol: '¥', nameEn: 'Japanese Yen', nameBn: 'জাপানি ইয়েন' },
-  { code: 'CAD', symbol: 'C$', nameEn: 'Canadian Dollar', nameBn: 'কানাডিয়ান ডলার' },
-  { code: 'AUD', symbol: 'A$', nameEn: 'Australian Dollar', nameBn: 'অস্ট্রেলিয়ান ডলার' },
+  { code: 'BDT', symbol: '৳', nameEn: 'Bangladeshi Taka', nameBn: 'বাংলাদেশি টাকা', informalEn: 'taka', informalBn: 'টাকা' },
+  { code: 'USD', symbol: '$', nameEn: 'US Dollar', nameBn: 'মার্কিন ডলার', informalEn: 'dollar', informalBn: 'ডলার' },
+  { code: 'EUR', symbol: '€', nameEn: 'Euro', nameBn: 'ইউরো', informalEn: 'euro', informalBn: 'ইউরো' },
+  { code: 'GBP', symbol: '£', nameEn: 'British Pound', nameBn: 'ব্রিটিশ পাউন্ড', informalEn: 'quid', informalBn: 'পাউন্ড' },
+  { code: 'INR', symbol: '₹', nameEn: 'Indian Rupee', nameBn: 'ভারতীয় রুপি', informalEn: 'rupee', informalBn: 'রুপি' },
+  { code: 'JPY', symbol: '¥', nameEn: 'Japanese Yen', nameBn: 'জাপানি ইয়েন', informalEn: 'yen', informalBn: 'ইয়েন' },
+  { code: 'CAD', symbol: 'C$', nameEn: 'Canadian Dollar', nameBn: 'কানাডিয়ান ডলার', informalEn: 'cad', informalBn: 'ক্যাড' },
+  { code: 'AUD', symbol: 'A$', nameEn: 'Australian Dollar', nameBn: 'অস্ট্রেলিয়ান ডলার', informalEn: 'aud', informalBn: 'অডি' },
 ];
 
 export type NumberFormatLocale = 'en-IN' | 'en-US' | 'en-GB' | 'de-DE';
@@ -116,6 +118,11 @@ export function getCurrencyOption(code?: CurrencyCode): CurrencyOption {
 
 export function getCurrencySymbol(code?: CurrencyCode): string {
   return getCurrencyOption(code).symbol;
+}
+
+export function getCurrencyInformalName(code?: CurrencyCode, lang: 'en' | 'bn' = 'en'): string {
+  const opt = getCurrencyOption(code);
+  return lang === 'bn' ? opt.informalBn : opt.informalEn;
 }
 
 export function setSavedCurrencyCode(code: CurrencyCode): void {

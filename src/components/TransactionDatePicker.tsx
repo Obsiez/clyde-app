@@ -54,6 +54,7 @@ interface TransactionDatePickerProps {
   lang: Language;
   label?: string;
   compactLabelClassName?: string;
+  softTone?: boolean;
 }
 
 export default function TransactionDatePicker({
@@ -62,6 +63,7 @@ export default function TransactionDatePicker({
   lang,
   label,
   compactLabelClassName,
+  softTone = false,
 }: TransactionDatePickerProps) {
   const todayStr = getTodayDateStr();
   const yesterdayStr = getYesterdayDateStr();
@@ -70,6 +72,16 @@ export default function TransactionDatePicker({
   const isToday = activeValue === todayStr;
   const isYesterday = activeValue === yesterdayStr;
   const isCustomPast = !isToday && !isYesterday;
+
+  const activePillCls = softTone
+    ? 'bg-[var(--accent-subtle)] text-slate-950 dark:text-white border border-[var(--accent-subtle-border)]'
+    : 'sig-btn-surface sig-no-shadow border';
+
+  const inactivePillCls = softTone
+    ? 'bg-slate-900/[0.028] hover:bg-slate-900/[0.06] dark:bg-white/[0.04] dark:hover:bg-white/[0.08] text-slate-600 dark:text-slate-300 border border-slate-900/[0.07] dark:border-white/[0.08]'
+    : 'bg-slate-900/[0.04] hover:bg-slate-900/[0.08] dark:bg-white/[0.06] dark:hover:bg-white/[0.11] text-slate-700 dark:text-slate-200 border border-slate-900/[0.07] dark:border-white/[0.08]';
+
+  const chipRadiusCls = softTone ? 'rounded-xl' : 'rounded-full';
 
   return (
     <div className="space-y-1.5">
@@ -93,10 +105,8 @@ export default function TransactionDatePicker({
             triggerHaptic('tick');
             onChange(todayStr);
           }}
-          className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer touch-press ${
-            isToday
-              ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 shadow-2xs'
-              : 'bg-slate-900/[0.04] hover:bg-slate-900/[0.08] dark:bg-white/[0.06] dark:hover:bg-white/[0.11] text-slate-700 dark:text-slate-200 border border-slate-900/[0.07] dark:border-white/[0.08]'
+          className={`px-3 py-1.5 ${chipRadiusCls} text-xs font-medium transition-colors cursor-pointer touch-press ${
+            isToday ? activePillCls : inactivePillCls
           }`}
         >
           {lang === 'bn' ? 'আজ' : 'Today'}
@@ -108,10 +118,8 @@ export default function TransactionDatePicker({
             triggerHaptic('tick');
             onChange(yesterdayStr);
           }}
-          className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer touch-press ${
-            isYesterday
-              ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 shadow-2xs'
-              : 'bg-slate-900/[0.04] hover:bg-slate-900/[0.08] dark:bg-white/[0.06] dark:hover:bg-white/[0.11] text-slate-700 dark:text-slate-200 border border-slate-900/[0.07] dark:border-white/[0.08]'
+          className={`px-3 py-1.5 ${chipRadiusCls} text-xs font-medium transition-colors cursor-pointer touch-press ${
+            isYesterday ? activePillCls : inactivePillCls
           }`}
         >
           {lang === 'bn' ? 'গতকাল' : 'Yesterday'}
@@ -133,10 +141,10 @@ export default function TransactionDatePicker({
               ? 'পূর্বের তারিখ'
               : 'Pick Date'
           }
-          triggerClassName={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer touch-press inline-flex items-center gap-1.5 ${
+          triggerClassName={`px-3 py-1.5 ${chipRadiusCls} text-xs font-medium transition-colors cursor-pointer touch-press inline-flex items-center gap-1.5 ${
             isCustomPast
-              ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 shadow-2xs font-mono'
-              : 'bg-slate-900/[0.04] hover:bg-slate-900/[0.08] dark:bg-white/[0.06] dark:hover:bg-white/[0.11] text-slate-700 dark:text-slate-200 border border-slate-900/[0.07] dark:border-white/[0.08]'
+              ? `${activePillCls} font-mono`
+              : inactivePillCls
           }`}
         />
       </div>

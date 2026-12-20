@@ -44,6 +44,7 @@ import {
 	BankIcon,
 } from '@solar-icons/react/dynamic';
 import { SolarIcon  } from './SolarIcon';
+import SlidableSegmentedControl from './SlidableSegmentedControl';
 import { 
   generateReceiptPng, 
   downloadReceiptImage, 
@@ -2405,10 +2406,10 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
                   triggerHaptic('single');
                   setShowAddForm(!showAddForm);
                 }}
-                className="px-5 py-2.5 bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-medium rounded-full flex items-center justify-center gap-2 transition-all cursor-pointer text-xs shrink-0 touch-press shadow-md"
+                className="px-5 py-2.5 sig-btn-surface border font-medium rounded-full flex items-center justify-center gap-2 transition-all cursor-pointer text-xs shrink-0 touch-press shadow-md"
                 id="add_customer_btn"
               >
-                <SolarIcon icon={UserPlusIcon} className="w-4 h-4" />
+                <SolarIcon icon={UserPlusIcon} weight="Bold" className="w-4 h-4" />
                 <span>{t.createAccount}</span>
               </button>
             </div>
@@ -2436,7 +2437,7 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
                     }}
                     className="w-8 h-8 rounded-full bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] border border-slate-900/[0.08] dark:border-white/[0.08] flex items-center justify-center text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
                   >
-                    <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+                    <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
                   </button>
                 </div>
 
@@ -2445,46 +2446,32 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
                   <label className={`block ${lang === 'bn' ? 'text-[11px] text-slate-500 dark:text-slate-400 font-medium tracking-normal' : 'micro-mono-label text-slate-600 dark:text-slate-300 font-medium'}`}>
                     {lang === 'bn' ? 'হিসাবের ধরন' : 'Account Type'}
                   </label>
-                  <div className="relative grid grid-cols-2 p-1 rounded-full bg-slate-900/[0.045] dark:bg-white/[0.05] border border-slate-900/[0.08] dark:border-white/[0.09]">
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-slate-950 dark:bg-white shadow-sm will-change-transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                      style={{
-                        transform: `translate3d(${newAccountType === 'credit_card' ? '100%' : '0%'}, 0, 0)`
-                      }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        triggerHaptic('single');
-                        setNewAccountType('standard');
-                      }}
-                      className={`relative z-10 py-2.5 px-3 rounded-full text-xs font-medium flex items-center justify-center gap-2 cursor-pointer transition-colors duration-200 touch-press ${
-                        newAccountType === 'standard'
-                          ? 'text-white dark:text-slate-950'
-                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
-                      }`}
-                    >
-                      <SolarIcon icon={UsersGroupRoundedIcon} className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">{lang === 'bn' ? 'গ্রাহক খতিয়ান' : 'Customer Ledger'}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        triggerHaptic('single');
-                        setNewAccountType('credit_card');
-                      }}
-                      className={`relative z-10 py-2.5 px-3 rounded-full text-xs font-medium flex items-center justify-center gap-2 cursor-pointer transition-colors duration-200 touch-press ${
-                        newAccountType === 'credit_card'
-                          ? 'text-white dark:text-slate-950'
-                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
-                      }`}
-                    >
-                      <SolarIcon icon={CardIcon} className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">{lang === 'bn' ? 'ক্রেডিট কার্ড' : 'Credit Card'}</span>
-                    </button>
-                  </div>
+                  <SlidableSegmentedControl
+                    value={newAccountType}
+                    onChange={(next) => setNewAccountType(next)}
+                    className="bg-slate-900/[0.045] dark:bg-white/[0.05] border-slate-900/[0.08] dark:border-white/[0.09]"
+                    buttonClassName="py-2.5 px-3 text-xs"
+                    options={[
+                      {
+                        value: 'standard',
+                        label: (
+                          <>
+                            <SolarIcon icon={UsersGroupRoundedIcon} weight={newAccountType === 'standard' ? 'Bold' : undefined} className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">{lang === 'bn' ? 'গ্রাহক খতিয়ান' : 'Customer Ledger'}</span>
+                          </>
+                        ),
+                      },
+                      {
+                        value: 'credit_card',
+                        label: (
+                          <>
+                            <SolarIcon icon={CardIcon} weight={newAccountType === 'credit_card' ? 'Bold' : undefined} className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">{lang === 'bn' ? 'ক্রেডিট কার্ড' : 'Credit Card'}</span>
+                          </>
+                        ),
+                      },
+                    ]}
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -2611,7 +2598,7 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
                   <button
                     type="submit"
                     disabled={isCreatingCustomer}
-                    className="px-5 py-2 bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-medium rounded-full text-xs disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer transition-colors shadow-sm"
+                    className="px-5 py-2 sig-btn-surface border font-medium rounded-full text-xs disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer transition-colors shadow-sm"
                   >
                     {isCreatingCustomer ? (
                       <span className="flex items-center gap-2">
@@ -2702,7 +2689,7 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
                     : tab.id === 'settled'
                     ? 'bg-white/95 dark:bg-white/[0.16] border-2 border-emerald-500/80 dark:border-emerald-400/80 shadow-xs'
                     : tab.id === 'overpaid'
-                    ? 'bg-white/95 dark:bg-white/[0.16] border-2 border-[var(--accent-color)] shadow-xs'
+                    ? 'bg-white/95 dark:bg-white/[0.16] border border-slate-900/20 dark:border-white/25 shadow-xs'
                     : 'bg-white/95 dark:bg-white/[0.16] border-2 border-slate-950/45 dark:border-white/55 shadow-xs';
                 return (
                   <button
@@ -2973,45 +2960,33 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
        <label className={`block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5 ${lang === 'bn' ? 'tracking-normal' : 'micro-mono-label'}`}>
          {lang === 'bn' ? 'হিসাবের ধরন' : 'Account Type'}
        </label>
-       <div className="relative grid grid-cols-2 p-1 rounded-full bg-slate-900/[0.045] dark:bg-white/[0.05] border border-slate-900/[0.08] dark:border-white/[0.09]">
-         <div
-           aria-hidden="true"
-           className="pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-slate-950 dark:bg-white shadow-xs transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
-           style={{
-             transform: `translate3d(${editAccountType === 'credit_card' ? '100%' : '0%'}, 0, 0)`
-           }}
-         />
-         <button
-           type="button"
-           onClick={() => {
-             triggerHaptic('tick');
-             setEditAccountType('standard');
-           }}
-           className={`relative z-10 py-2 px-3 rounded-full text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors duration-200 ${
-             editAccountType === 'standard'
-               ? 'text-white dark:text-slate-950'
-               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-           }`}
-         >
-           <SolarIcon icon={UsersGroupRoundedIcon} className="w-3.5 h-3.5" />
-           <span>{lang === 'bn' ? 'গ্রাহক খতিয়ান' : 'Customer Ledger'}</span>
-         </button>
-         <button
-           type="button"
-           onClick={() => {
-             triggerHaptic('tick');
-             setEditAccountType('credit_card');
-           }}
-           className={`relative z-10 py-2 px-3 rounded-full text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors duration-200 ${
-             editAccountType === 'credit_card'
-               ? 'text-white dark:text-slate-950'
-               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-           }`}
-         >
-           <SolarIcon icon={CardIcon} className="w-3.5 h-3.5" />
-           <span>{lang === 'bn' ? 'ক্রেডিট কার্ড' : 'Credit Card'}</span>
-         </button>
-       </div>
+       <SlidableSegmentedControl
+         value={editAccountType}
+         onChange={(next) => setEditAccountType(next)}
+         className="bg-slate-900/[0.045] dark:bg-white/[0.05] border-slate-900/[0.08] dark:border-white/[0.09]"
+         buttonClassName="py-2 px-3 text-xs"
+         inactiveTextClassName="text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+         options={[
+           {
+             value: 'standard',
+             label: (
+               <>
+                 <SolarIcon icon={UsersGroupRoundedIcon} weight={editAccountType === 'standard' ? 'Bold' : undefined} className="w-3.5 h-3.5" />
+                 <span>{lang === 'bn' ? 'গ্রাহক খতিয়ান' : 'Customer Ledger'}</span>
+               </>
+             ),
+           },
+           {
+             value: 'credit_card',
+             label: (
+               <>
+                 <SolarIcon icon={CardIcon} weight={editAccountType === 'credit_card' ? 'Bold' : undefined} className="w-3.5 h-3.5" />
+                 <span>{lang === 'bn' ? 'ক্রেডিট কার্ড' : 'Credit Card'}</span>
+               </>
+             ),
+           },
+         ]}
+       />
      </div>
    </div>
 
@@ -3117,7 +3092,7 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
      <button
        type="submit"
        disabled={isSavingEdit}
-       className="px-5 py-2.5 bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-medium text-xs rounded-full transition-colors cursor-pointer touch-press"
+       className="px-5 py-2.5 sig-btn-surface border font-medium text-xs rounded-full transition-colors cursor-pointer touch-press"
      >
        {isSavingEdit ? (lang === 'bn' ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : (lang === 'bn' ? 'সংরক্ষণ করুন' : 'Save')}
      </button>
@@ -3508,11 +3483,11 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
                 }}
                 className={`px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-all touch-press border ${
                   includeMfsInTemplate
-                    ? 'bg-slate-950 text-white border-slate-950 dark:bg-white dark:text-slate-950 dark:border-white shadow-2xs'
+                    ? 'sig-btn-surface sig-no-shadow border'
                     : 'bg-white/70 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/[0.08] text-slate-700 dark:text-slate-200'
                 }`}
               >
-                {includeMfsInTemplate ? <SolarIcon icon={CheckCircleIcon} className="w-3.5 h-3.5" /> : <SolarIcon icon={SmartphoneIcon} className="w-3.5 h-3.5" />}
+                {includeMfsInTemplate ? <SolarIcon icon={CheckCircleIcon} weight="Bold" className="w-3.5 h-3.5" /> : <SolarIcon icon={SmartphoneIcon} className="w-3.5 h-3.5" />}
                 <span>{lang === 'bn' ? 'মোবাইল ব্যাংকিং (MFS)' : 'Include MFS'}</span>
               </button>
             )}
@@ -3526,11 +3501,11 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
                 }}
                 className={`px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-all touch-press border ${
                   includeBankInTemplate
-                    ? 'bg-slate-950 text-white border-slate-950 dark:bg-white dark:text-slate-950 dark:border-white shadow-2xs'
+                    ? 'sig-btn-surface sig-no-shadow border'
                     : 'bg-white/70 dark:bg-white/[0.04] border-slate-200/70 dark:border-white/[0.08] text-slate-700 dark:text-slate-200'
                 }`}
               >
-                {includeBankInTemplate ? <SolarIcon icon={CheckCircleIcon} className="w-3.5 h-3.5" /> : <SolarIcon icon={BankIcon} className="w-3.5 h-3.5" />}
+                {includeBankInTemplate ? <SolarIcon icon={CheckCircleIcon} weight="Bold" className="w-3.5 h-3.5" /> : <SolarIcon icon={BankIcon} className="w-3.5 h-3.5" />}
                 <span>{lang === 'bn' ? 'ব্যাংক অ্যাকাউন্ট' : 'Include Bank'}</span>
               </button>
             )}
@@ -3606,13 +3581,13 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
    setActionCustomIcon(null);
    setPaymentQuickFillIntent(null);
  }}
- className={`py-4 px-3 rounded-[24px] flex flex-col items-center justify-center gap-2 cursor-pointer transition-all touch-press shadow-xs ${
+ className={`h-[100px] sm:h-[104px] py-3.5 px-3 rounded-[24px] border flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors touch-press shadow-xs ${
  openActionType === 'due' 
- ? 'bg-rose-600 border-2 border-rose-500 text-white font-medium' 
- : 'border surface-glass-interactive border-rose-500/20 text-rose-600 dark:text-rose-400 font-medium hover:border-rose-500/40'
+ ? 'bg-rose-600 border-rose-500 text-white font-medium' 
+ : 'surface-glass-interactive border-rose-500/20 text-rose-600 dark:text-rose-400 font-medium hover:border-rose-500/40'
  }`}
  >
- <div className={`w-9 h-9 rounded-full flex items-center justify-center ${
+ <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
    openActionType === 'due'
      ? 'bg-white/20 text-white'
      : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
@@ -3638,10 +3613,10 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
    setActionCustomIcon(null);
    setPaymentQuickFillIntent(null);
  }}
- className={`py-4 px-3 rounded-[24px] flex flex-col items-center justify-center gap-2 cursor-pointer transition-all touch-press shadow-xs ${
+ className={`h-[100px] sm:h-[104px] py-3.5 px-3 rounded-[24px] border flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors touch-press shadow-xs ${
  openActionType === 'payment' 
- ? 'bg-emerald-600 border-2 border-emerald-500 text-white font-medium' 
- : 'border surface-glass-interactive border-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-medium hover:border-emerald-500/40'
+ ? 'bg-emerald-600 border-emerald-500 text-white font-medium' 
+ : 'surface-glass-interactive border-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-medium hover:border-emerald-500/40'
  }`}
  >
  <div className={`w-9 h-9 rounded-full flex items-center justify-center ${
@@ -3689,7 +3664,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
    }}
    className="w-8 h-8 bg-slate-100/80 hover:bg-slate-200 dark:bg-white/[0.06] dark:hover:bg-white/[0.12] border border-slate-200/70 dark:border-white/[0.08] rounded-full text-slate-600 dark:text-slate-300 transition-colors cursor-pointer flex items-center justify-center touch-press"
  >
- <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+ <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
  </button>
  </div>
 
@@ -3702,30 +3677,19 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
          ? (lang === 'bn' ? 'কোন বিলিং সাইকেলে পরিশোধ করবেন?' : 'Apply payment to which statement cycle?')
          : (lang === 'bn' ? 'কোন বিলিং সাইকেলে যুক্ত করবেন?' : 'Add bill to which statement cycle?')}
      </span>
-     <div className="flex items-center gap-1 p-0.5 rounded-full bg-slate-200/60 dark:bg-white/[0.06] shrink-0">
-       <button
-         type="button"
-         onClick={() => setActionTargetCycle('unbilled')}
-         className={`px-3 py-1 rounded-full text-xs font-medium cursor-pointer transition-all ${
-           actionTargetCycle === 'unbilled'
-             ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 shadow-2xs font-medium'
-             : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-         }`}
-       >
-         {lang === 'bn' ? 'আনবিল্ড' : 'Unbilled'}
-       </button>
-       <button
-         type="button"
-         onClick={() => setActionTargetCycle('billed')}
-         className={`px-3 py-1 rounded-full text-xs font-medium cursor-pointer transition-all ${
-           actionTargetCycle === 'billed'
-             ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 shadow-2xs font-medium'
-             : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-         }`}
-       >
-         {lang === 'bn' ? 'বিল্ড' : 'Billed'}
-       </button>
-     </div>
+     <SlidableSegmentedControl
+       value={actionTargetCycle}
+       onChange={(next) => setActionTargetCycle(next)}
+       inline
+       compact
+       className="bg-slate-200/60 dark:bg-white/[0.06] shrink-0"
+       buttonClassName="px-3 py-1 text-xs"
+       inactiveTextClassName="text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+       options={[
+         { value: 'unbilled', label: lang === 'bn' ? 'আনবিল্ড' : 'Unbilled' },
+         { value: 'billed', label: lang === 'bn' ? 'বিল্ড' : 'Billed' },
+       ]}
+     />
    </div>
  )}
 
@@ -3792,21 +3756,18 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
                         }
                       }
                     }}
-                    className="w-full flex items-center text-left gap-2.5 mt-2 p-3 rounded-2xl surface-subcard hover:bg-slate-200/50 dark:hover:bg-white/[0.06] border-[1.5px] border-slate-300/85 dark:border-white/[0.16] cursor-pointer transition-colors select-none"
+                    className={`w-full flex items-center justify-between text-left gap-2.5 mt-2 p-3 rounded-2xl border border-slate-900/[0.07] dark:border-white/[0.08] cursor-pointer transition-colors select-none ${
+                      isChecked
+                        ? 'bg-amber-500/[0.11] dark:bg-amber-500/[0.14]'
+                        : 'surface-subcard hover:bg-slate-200/50 dark:hover:bg-white/[0.06]'
+                    }`}
                   >
-                    <span
-                      aria-hidden="true"
-                      className={`w-4 h-4 rounded-md border-[1.5px] flex items-center justify-center shrink-0 transition-colors ${
-                        isChecked
-                          ? 'bg-amber-500 border-amber-500 text-white'
-                          : 'border-amber-500/70 bg-white/70 dark:bg-white/[0.05]'
-                      }`}
-                    >
-                      {isChecked && <SolarIcon icon={CheckCircleIcon} className="w-3 h-3" />}
-                    </span>
                     <span className="text-xs font-medium text-amber-800 dark:text-amber-200 select-none">
                       {lang === 'bn' ? 'পূর্ববর্তী মাসের বিল্ড বকেয়া পরিশোধ করুন' : "Pay billed (previous month's)"} ({currencySymbol}{formatNumber(targetBilled, lang)})
                     </span>
+                    {isChecked && (
+                      <SolarIcon icon={CheckCircleIcon} className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                    )}
                   </button>
                 );
               })()}
@@ -3834,23 +3795,20 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
                         setActionAmount('');
                       }
                     }}
-                    className="w-full flex items-center text-left gap-2.5 mt-2 p-3 rounded-2xl surface-subcard hover:bg-slate-200/50 dark:hover:bg-white/[0.06] border-[1.5px] border-slate-300/85 dark:border-white/[0.16] cursor-pointer transition-colors select-none"
+                    className={`w-full flex items-center justify-between text-left gap-2.5 mt-2 p-3 rounded-2xl border border-slate-900/[0.07] dark:border-white/[0.08] cursor-pointer transition-colors select-none ${
+                      isChecked
+                        ? 'bg-emerald-500/[0.11] dark:bg-emerald-500/[0.14]'
+                        : 'surface-subcard hover:bg-slate-200/50 dark:hover:bg-white/[0.06]'
+                    }`}
                   >
-                    <span
-                      aria-hidden="true"
-                      className={`w-4 h-4 rounded-md border-[1.5px] flex items-center justify-center shrink-0 transition-colors ${
-                        isChecked
-                          ? 'bg-emerald-600 border-emerald-600 text-white'
-                          : 'border-emerald-600/65 dark:border-emerald-400/65 bg-white/70 dark:bg-white/[0.05]'
-                      }`}
-                    >
-                      {isChecked && <SolarIcon icon={CheckCircleIcon} className="w-3 h-3" />}
-                    </span>
                     <span className="text-xs font-medium text-slate-800 dark:text-slate-200 select-none">
                       {selectedCustomer.accountType === 'credit_card'
                         ? (lang === 'bn' ? 'মোট কার্ড ব্যালেন্স পরিশোধ করুন' : 'Pay total card balance')
                         : (lang === 'bn' ? 'সম্পূর্ণ বকেয়া পরিশোধ করুন' : 'Settle complete due')} ({currencySymbol}{formatNumber(targetDue, lang)})
                     </span>
+                    {isChecked && (
+                      <SolarIcon icon={CheckCircleIcon} className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    )}
                   </button>
                 );
               })()}
@@ -3966,63 +3924,47 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
     <div className="flex flex-wrap items-center justify-between gap-2.5 px-1">
       {selectedCustomer.accountType === 'credit_card' && creditCardCycleData ? (
         <div className="flex items-center gap-2">
-          {/* Segmented Cycle Switcher Capsule (Clearly distinct from Tag Filter pills below) */}
-          <div className="relative inline-grid grid-cols-2 p-1 rounded-full surface-subcard overflow-hidden border border-slate-200/75 dark:border-white/[0.08]">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-slate-950 dark:bg-white shadow-xs will-change-transform transition-transform duration-200 ease-[cubic-bezier(0.22,1.12,0.36,1)]"
-              style={{
-                transform: `translate3d(${cardCycleTab === 'billed' ? '100%' : '0%'}, 0, 0)`
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => {
-                if (cardCycleTab !== 'unbilled') {
-                  triggerHaptic('single');
-                  setCardCycleTab('unbilled');
-                }
-              }}
-              className={`relative z-10 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors duration-150 cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                cardCycleTab === 'unbilled'
-                  ? 'text-white dark:text-slate-950'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white'
-              }`}
-            >
-              <span>{lang === 'bn' ? 'আনবিল্ড' : 'Unbilled'}</span>
-              <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono tabular-nums ${
-                cardCycleTab === 'unbilled'
-                  ? 'bg-white/20 dark:bg-slate-950/15'
-                  : 'bg-slate-500/15'
-              }`}>
-                {formatNumber(creditCardCycleData.unbilledTxs.length, lang)}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (cardCycleTab !== 'billed') {
-                  triggerHaptic('single');
-                  setCardCycleTab('billed');
-                }
-              }}
-              className={`relative z-10 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors duration-150 cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                cardCycleTab === 'billed'
-                  ? 'text-white dark:text-slate-950'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white'
-              }`}
-            >
-              <span>{lang === 'bn' ? 'বিল্ড' : 'Billed'}</span>
-              <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono tabular-nums ${
-                cardCycleTab === 'billed'
-                  ? 'bg-white/20 dark:bg-slate-950/15'
-                  : 'bg-slate-500/15'
-              }`}>
-                {formatNumber(creditCardCycleData.billedTxs.length, lang)}
-              </span>
-            </button>
-          </div>
+          {/* Segmented Cycle Switcher Capsule (Tap & Horizontal Slide) */}
+          <SlidableSegmentedControl
+            value={cardCycleTab}
+            onChange={(next) => setCardCycleTab(next)}
+            inline
+            className="border-slate-200/75 dark:border-white/[0.08]"
+            buttonClassName="px-3.5 py-1.5 text-xs"
+            inactiveTextClassName="text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white"
+            options={[
+              {
+                value: 'unbilled',
+                label: (
+                  <>
+                    <span>{lang === 'bn' ? 'আনবিল্ড' : 'Unbilled'}</span>
+                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono tabular-nums ${
+                      cardCycleTab === 'unbilled'
+                        ? 'bg-white/20 dark:bg-slate-950/15'
+                        : 'bg-slate-500/15'
+                    }`}>
+                      {formatNumber(creditCardCycleData.unbilledTxs.length, lang)}
+                    </span>
+                  </>
+                ),
+              },
+              {
+                value: 'billed',
+                label: (
+                  <>
+                    <span>{lang === 'bn' ? 'বিল্ড' : 'Billed'}</span>
+                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono tabular-nums ${
+                      cardCycleTab === 'billed'
+                        ? 'bg-white/20 dark:bg-slate-950/15'
+                        : 'bg-slate-500/15'
+                    }`}>
+                      {formatNumber(creditCardCycleData.billedTxs.length, lang)}
+                    </span>
+                  </>
+                ),
+              },
+            ]}
+          />
 
           <button
             type="button"
@@ -4035,7 +3977,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
             aria-expanded={showMonthlyCycle}
             className={`w-9 h-9 rounded-full text-xs font-medium transition-all cursor-pointer flex items-center justify-center touch-press ${
               showMonthlyCycle
-                ? 'bg-slate-950 text-white border border-slate-950 dark:bg-white dark:text-slate-950 dark:border-white shadow-xs'
+                ? 'sig-btn-surface border shadow-xs'
                 : 'border surface-glass-interactive border-slate-200/75 dark:border-white/[0.08] text-slate-600 dark:text-slate-400'
             }`}
           >
@@ -4281,7 +4223,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
               }}
               className={`touch-press shrink-0 px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-colors duration-150 ${
                 !ledgerTagFilter
-                  ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 shadow-xs'
+                  ? 'sig-btn-surface sig-no-shadow border'
                   : 'surface-subcard border text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -4302,7 +4244,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
                   }}
                   className={`touch-press shrink-0 px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors duration-150 ${
                     isSelected
-                      ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 shadow-xs ring-1 ring-slate-950 dark:ring-white font-medium'
+                      ? 'sig-btn-surface sig-no-shadow border ring-1 ring-slate-950 dark:ring-white font-medium'
                       : 'surface-subcard border text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                   }`}
                 >
@@ -4598,9 +4540,9 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
                   toast.error(lang === 'bn' ? 'ডাউনলোড করতে সমস্যা হয়েছে' : 'Failed to download archive');
                 }
               }}
-              className="px-4 py-2 bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-medium text-xs rounded-full flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 shadow-2xs touch-press"
+              className="px-4 py-2 sig-btn-surface border font-medium text-xs rounded-full flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 shadow-2xs touch-press"
             >
-              <SolarIcon icon={DownloadMinimalisticIcon} className="w-3.5 h-3.5" />
+              <SolarIcon icon={DownloadMinimalisticIcon} weight="Bold" className="w-3.5 h-3.5" />
               <span>{lang === 'bn' ? 'ডাউনলোড' : 'Download'}</span>
             </button>
           </div>
@@ -4717,7 +4659,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
                 className="w-8 h-8 rounded-full bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] text-slate-700 dark:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0"
                 aria-label="Close"
               >
-                <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+                <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
               </button>
             </div>
 
@@ -4835,7 +4777,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
             {lang === 'bn' ? 'লেনদেন পরিবর্তন' : 'Edit Transaction'}
           </h3>
           <button type="button" aria-label="Close" onClick={closeTxModals} className="w-8 h-8 bg-slate-100/80 hover:bg-slate-200 dark:bg-white/[0.06] dark:hover:bg-white/[0.12] border border-slate-200/70 dark:border-white/[0.08] rounded-full text-slate-600 dark:text-slate-300 cursor-pointer transition-colors flex items-center justify-center touch-press">
-            <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+            <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
           </button>
         </div>
         <form
@@ -5074,7 +5016,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
                 if (phoneInput) phoneInput.focus();
               }, 150);
             }}
-            className="w-full py-3 bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-medium rounded-full cursor-pointer text-xs transition-colors touch-press"
+            className="w-full py-3 sig-btn-surface border font-medium rounded-full cursor-pointer text-xs transition-colors touch-press"
           >
             {lang === 'bn' ? 'মোবাইল নম্বর যুক্ত করুন' : 'Add Phone Number'}
           </button>
@@ -5131,7 +5073,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
               togglePinCustomer(pinActionCustomer.id);
               setPinActionCustomer(null);
             }}
-            className="w-full py-3 bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-medium rounded-full cursor-pointer text-xs transition-colors touch-press"
+            className="w-full py-3 sig-btn-surface border font-medium rounded-full cursor-pointer text-xs transition-colors touch-press"
           >
             {pinnedCustomerNameSet.has(pinActionCustomer.name)
               ? (lang === 'bn' ? 'হ্যাঁ, আনপিন করুন' : 'Yes, Unpin')
@@ -5286,7 +5228,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
               }
               setDuplicateTxWarning(null);
             }}
-            className="w-full py-3 bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-medium rounded-full cursor-pointer text-xs transition-colors touch-press"
+            className="w-full py-3 sig-btn-surface border font-medium rounded-full cursor-pointer text-xs transition-colors touch-press"
           >
             {t.viewExistingEntry}
           </button>
@@ -5390,7 +5332,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
               aria-label="Close"
               className="w-8 h-8 rounded-full bg-slate-100/80 hover:bg-slate-200 dark:bg-white/[0.06] dark:hover:bg-white/[0.12] border border-slate-200/70 dark:border-white/[0.08] text-slate-500 dark:text-slate-300 transition-colors cursor-pointer shrink-0 ml-2 flex items-center justify-center touch-press"
             >
-              <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+              <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
             </button>
           </div>
 
@@ -5542,7 +5484,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
               aria-label="Close"
               className="w-8 h-8 bg-slate-100/80 hover:bg-slate-200 dark:bg-white/[0.06] dark:hover:bg-white/[0.12] border border-slate-200/70 dark:border-white/[0.08] rounded-full text-slate-600 dark:text-slate-300 cursor-pointer transition-colors flex items-center justify-center touch-press shrink-0"
             >
-              <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+              <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
             </button>
           </div>
 
@@ -5646,7 +5588,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
               }}
               className="w-8 h-8 bg-slate-100/80 hover:bg-slate-200 dark:bg-white/[0.06] dark:hover:bg-white/[0.12] border border-slate-200/70 dark:border-white/[0.08] rounded-full text-slate-600 dark:text-slate-300 cursor-pointer transition-colors flex items-center justify-center touch-press"
             >
-              <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+              <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
             </button>
           </div>
 
@@ -5729,7 +5671,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
                     setIsManualArchiving(false);
                   }
                 }}
-                className="flex-1 py-2.5 px-4 bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-medium text-xs rounded-full cursor-pointer transition-all touch-press disabled:opacity-60"
+                className="flex-1 py-2.5 px-4 sig-btn-surface border font-medium text-xs rounded-full cursor-pointer transition-all touch-press disabled:opacity-60"
               >
                 {isManualArchiving
                   ? (lang === 'bn' ? 'প্রসেস হচ্ছে...' : 'Merging...')
@@ -5842,7 +5784,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
               onClick={closeAuditLogModal}
               className="w-8 h-8 bg-slate-100/80 hover:bg-slate-200 dark:bg-white/[0.06] dark:hover:bg-white/[0.12] border border-slate-200/70 dark:border-white/[0.08] rounded-full text-slate-600 dark:text-slate-300 cursor-pointer transition-colors flex items-center justify-center touch-press"
             >
-              <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+              <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
             </button>
           </div>
 

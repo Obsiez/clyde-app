@@ -322,7 +322,7 @@ export default function BiometricLockScreen({
         <div className="w-full pt-5 border-t border-slate-900/[0.08] dark:border-white/[0.08] flex items-center justify-center gap-3">
           <div
             aria-hidden="true"
-            className="w-9 h-9 rounded-full bg-slate-950 dark:bg-white text-white dark:text-slate-950 font-display font-normal text-sm flex items-center justify-center shrink-0"
+            className="w-9 h-9 rounded-full sig-btn-surface border font-display font-normal text-sm flex items-center justify-center shrink-0"
           >
             {displayInitial}
           </div>

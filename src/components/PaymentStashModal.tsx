@@ -20,6 +20,7 @@ import {
   CloseCircleIcon,
 } from '@solar-icons/react/dynamic';
 import { SolarIcon  } from './SolarIcon';
+import SlidableSegmentedControl from './SlidableSegmentedControl';
 import { toast  } from 'sonner';
 import {
   BankAccountEntry,
@@ -543,6 +544,27 @@ export default function PaymentStashModal({
       return;
     }
 
+    const normDigits = (val: string) => val.replace(/\D/g, '');
+    const targetDigits = normDigits(cleanedNum);
+    const targetCustomName = mfsCustomName.trim().toLowerCase();
+    const isDuplicateMfs = profile.mfsAccounts.some((m) => {
+      if (editingMfsId && m.id === editingMfsId) return false;
+      if (normDigits(m.number) !== targetDigits) return false;
+      if (m.provider !== mfsProvider) return false;
+      if (mfsProvider === 'other') {
+        return (m.customName || '').trim().toLowerCase() === targetCustomName;
+      }
+      return true;
+    });
+    if (isDuplicateMfs) {
+      toast.error(
+        lang === 'bn'
+          ? 'এই মোবাইল ব্যাংকিং অ্যাকাউন্টটি ইতিমধ্যেই সংরক্ষিত আছে।'
+          : 'This mobile banking account already exists.'
+      );
+      return;
+    }
+
     const nextEntry: MfsAccountEntry = {
       id: editingMfsId || `mfs_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       provider: mfsProvider,
@@ -719,6 +741,24 @@ export default function PaymentStashModal({
     }
 
     const effectiveBankId = bankId || 'custom';
+    const normAccountNumber = (val: string) => val.replace(/[\s\-_]/g, '').toLowerCase();
+    const targetAcctNum = normAccountNumber(accountNumber);
+    const targetBankName = bankName.trim().toLowerCase();
+    const isDuplicateBank = profile.bankAccounts.some((b) => {
+      if (editingBankId && b.id === editingBankId) return false;
+      if (normAccountNumber(b.accountNumber) !== targetAcctNum) return false;
+      if (effectiveBankId !== 'custom' && b.bankId === effectiveBankId) return true;
+      return b.bankName.trim().toLowerCase() === targetBankName;
+    });
+    if (isDuplicateBank) {
+      toast.error(
+        lang === 'bn'
+          ? 'এই ব্যাংক অ্যাকাউন্টটি ইতিমধ্যেই সংরক্ষিত আছে।'
+          : 'This bank account already exists.'
+      );
+      return;
+    }
+
     const nextEntry: BankAccountEntry = {
       id: editingBankId || `bank_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       bankId: effectiveBankId,
@@ -957,9 +997,9 @@ export default function PaymentStashModal({
                 setMfsCustomLogoUrl(null);
                 setMfsNumber((prev) => cleanMfsNumberInput(prev, preset.id));
               }}
-              className={`h-[46px] px-2.5 rounded-2xl border-2 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer touch-press ${
+              className={`h-[46px] px-2.5 rounded-2xl border flex items-center justify-between gap-2 text-left transition-colors cursor-pointer touch-press ${
                 isSel
-                  ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 border-slate-950 dark:border-white shadow-xs'
+                  ? 'sig-btn-surface sig-no-shadow'
                   : 'bg-white/60 dark:bg-white/[0.04] border-slate-900/[0.08] dark:border-white/[0.08] text-slate-900 dark:text-white hover:bg-white/90 dark:hover:bg-white/[0.08]'
               }`}
             >
@@ -978,7 +1018,7 @@ export default function PaymentStashModal({
                 </div>
                 <span className="text-xs font-medium truncate">{preset.name}</span>
               </div>
-              {isSel && <SolarIcon icon={CheckCircleIcon} className="w-3.5 h-3.5 shrink-0" />}
+              {isSel && <SolarIcon icon={CheckCircleIcon} weight="Bold" className="w-3.5 h-3.5 shrink-0" />}
             </button>
           );
         })}
@@ -989,9 +1029,9 @@ export default function PaymentStashModal({
             triggerHaptic('tick');
             setMfsProvider('other');
           }}
-          className={`col-span-2 sm:col-span-3 h-[46px] px-3 rounded-2xl border-2 flex items-center justify-between gap-2 transition-colors cursor-pointer touch-press ${
+          className={`col-span-2 sm:col-span-3 h-[46px] px-3 rounded-2xl border flex items-center justify-between gap-2 transition-colors cursor-pointer touch-press ${
             mfsProvider === 'other'
-              ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 border-slate-950 dark:border-white shadow-xs'
+              ? 'sig-btn-surface sig-no-shadow'
               : 'bg-white/60 dark:bg-white/[0.04] border-dashed border-slate-400/50 dark:border-white/20 text-slate-900 dark:text-white hover:bg-white/90 dark:hover:bg-white/[0.08]'
           }`}
         >
@@ -1012,7 +1052,7 @@ export default function PaymentStashModal({
               {lang === 'bn' ? 'অন্যান্য সেবা' : 'Other Service'}
             </span>
           </div>
-          {mfsProvider === 'other' && <SolarIcon icon={CheckCircleIcon} className="w-3.5 h-3.5 shrink-0" />}
+          {mfsProvider === 'other' && <SolarIcon icon={CheckCircleIcon} weight="Bold" className="w-3.5 h-3.5 shrink-0" />}
         </button>
       </div>
 
@@ -1134,7 +1174,7 @@ export default function PaymentStashModal({
       <button
         type="submit"
         disabled={isSavingMfs}
-        className="w-full py-2.5 rounded-2xl bg-slate-950 text-white dark:bg-white dark:text-slate-950 text-xs font-medium cursor-pointer touch-press disabled:opacity-65 flex items-center justify-center gap-1.5"
+        className="w-full py-2.5 rounded-2xl sig-btn-surface border text-xs font-medium cursor-pointer touch-press disabled:opacity-65 flex items-center justify-center gap-1.5"
       >
         {isSavingMfs ? (
           <>
@@ -1180,10 +1220,10 @@ export default function PaymentStashModal({
 
       {/* Auto-Fill from Bank Text (No text preview, ClipboardPenLine icon) */}
       <div
-        className={`rounded-2xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 transition-colors duration-300 ${
+        className={`rounded-2xl border border-slate-900/[0.08] dark:border-white/[0.08] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 transition-colors duration-300 ${
           autoFillCue
-            ? 'bg-emerald-500/[0.08] border-emerald-500/45 dark:bg-emerald-500/[0.12] dark:border-emerald-400/45'
-            : 'bg-slate-900/[0.035] dark:bg-white/[0.04] border-slate-900/[0.08] dark:border-white/[0.08]'
+            ? 'bg-emerald-500/[0.11] dark:bg-emerald-500/[0.14]'
+            : 'bg-slate-900/[0.035] dark:bg-white/[0.04]'
         }`}
       >
         <span
@@ -1198,10 +1238,10 @@ export default function PaymentStashModal({
         <button
           type="button"
           onClick={handlePasteBankFromClipboard}
-          className={`px-3 py-1.5 rounded-full border text-xs font-medium flex items-center gap-1.5 cursor-pointer touch-press transition-colors duration-300 ${
+          className={`px-3 py-1.5 rounded-full border border-slate-900/[0.08] dark:border-white/[0.1] text-xs font-medium flex items-center gap-1.5 cursor-pointer touch-press transition-colors duration-300 ${
             autoFillCue
-              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
-              : 'bg-white/80 dark:bg-white/[0.08] border-slate-900/[0.08] dark:border-white/[0.1] text-slate-800 dark:text-white'
+              ? 'bg-emerald-500/[0.14] text-emerald-700 dark:text-emerald-300'
+              : 'bg-white/80 dark:bg-white/[0.08] text-slate-800 dark:text-white'
           }`}
         >
           {autoFillCue ? (
@@ -1249,10 +1289,10 @@ export default function PaymentStashModal({
               value={bankName}
               onChange={(e) => setBankName(e.target.value)}
               placeholder={lang === 'bn' ? 'ব্যাংকের পুরো নাম লিখুন' : 'Enter bank name'}
-              className={`w-full px-3.5 py-2.5 bg-white/75 dark:bg-white/[0.05] border rounded-2xl text-sm font-medium text-slate-950 dark:text-white outline-none transition-all duration-300 ${
+              className={`w-full px-3.5 py-2.5 border border-slate-900/[0.1] dark:border-white/[0.1] rounded-2xl text-sm font-medium text-slate-950 dark:text-white outline-none transition-colors duration-300 ${
                 autoFillCue && bankName
-                  ? 'border-emerald-500/50 ring-2 ring-emerald-500/15'
-                  : 'border-slate-900/[0.1] dark:border-white/[0.1]'
+                  ? 'bg-emerald-500/[0.09] dark:bg-emerald-500/[0.12]'
+                  : 'bg-white/75 dark:bg-white/[0.05]'
               }`}
               required
             />
@@ -1316,10 +1356,10 @@ export default function PaymentStashModal({
           value={accountName}
           onChange={(e) => setAccountName(e.target.value)}
           placeholder={lang === 'bn' ? 'অ্যাকাউন্টধারীর নাম লিখুন' : 'Account holder name'}
-          className={`w-full px-3.5 py-2.5 bg-white/75 dark:bg-white/[0.05] border rounded-2xl text-sm font-medium text-slate-950 dark:text-white outline-none transition-all duration-300 ${
+          className={`w-full px-3.5 py-2.5 border border-slate-900/[0.1] dark:border-white/[0.1] rounded-2xl text-sm font-medium text-slate-950 dark:text-white outline-none transition-colors duration-300 ${
             autoFillCue && accountName
-              ? 'border-emerald-500/50 ring-2 ring-emerald-500/15'
-              : 'border-slate-900/[0.1] dark:border-white/[0.1]'
+              ? 'bg-emerald-500/[0.09] dark:bg-emerald-500/[0.12]'
+              : 'bg-white/75 dark:bg-white/[0.05]'
           }`}
           required
         />
@@ -1335,10 +1375,10 @@ export default function PaymentStashModal({
           value={accountNumber}
           onChange={(e) => setAccountNumber(e.target.value)}
           placeholder={lang === 'bn' ? 'অ্যাকাউন্ট নম্বর লিখুন' : 'Enter account number'}
-          className={`w-full px-3.5 py-2.5 bg-white/75 dark:bg-white/[0.05] border rounded-2xl text-sm font-mono font-medium text-slate-950 dark:text-white outline-none transition-all duration-300 ${
+          className={`w-full px-3.5 py-2.5 border border-slate-900/[0.1] dark:border-white/[0.1] rounded-2xl text-sm font-mono font-medium text-slate-950 dark:text-white outline-none transition-colors duration-300 ${
             autoFillCue && accountNumber
-              ? 'border-emerald-500/50 ring-2 ring-emerald-500/15'
-              : 'border-slate-900/[0.1] dark:border-white/[0.1]'
+              ? 'bg-emerald-500/[0.09] dark:bg-emerald-500/[0.12]'
+              : 'bg-white/75 dark:bg-white/[0.05]'
           }`}
           required
         />
@@ -1355,10 +1395,10 @@ export default function PaymentStashModal({
             value={branchName}
             onChange={(e) => setBranchName(e.target.value)}
             placeholder={lang === 'bn' ? 'শাখার নাম লিখুন' : 'Branch name'}
-            className={`w-full px-3.5 py-2.5 bg-white/75 dark:bg-white/[0.05] border rounded-2xl text-sm font-medium text-slate-950 dark:text-white outline-none transition-all duration-300 ${
+            className={`w-full px-3.5 py-2.5 border border-slate-900/[0.08] dark:border-white/[0.08] rounded-2xl text-sm font-medium text-slate-950 dark:text-white outline-none transition-colors duration-300 ${
               autoFillCue && branchName
-                ? 'border-emerald-500/50 ring-2 ring-emerald-500/15'
-                : 'border-slate-900/[0.08] dark:border-white/[0.08]'
+                ? 'bg-emerald-500/[0.09] dark:bg-emerald-500/[0.12]'
+                : 'bg-white/75 dark:bg-white/[0.05]'
             }`}
           />
         </div>
@@ -1371,10 +1411,10 @@ export default function PaymentStashModal({
             value={routingNumber}
             onChange={(e) => setRoutingNumber(e.target.value)}
             placeholder={lang === 'bn' ? 'রাউটিং নম্বর লিখুন' : 'Enter routing number'}
-            className={`w-full px-3.5 py-2.5 bg-white/75 dark:bg-white/[0.05] border rounded-2xl text-sm font-mono font-medium text-slate-950 dark:text-white outline-none transition-all duration-300 ${
+            className={`w-full px-3.5 py-2.5 border border-slate-900/[0.08] dark:border-white/[0.08] rounded-2xl text-sm font-mono font-medium text-slate-950 dark:text-white outline-none transition-colors duration-300 ${
               autoFillCue && routingNumber
-                ? 'border-emerald-500/50 ring-2 ring-emerald-500/15'
-                : 'border-slate-900/[0.08] dark:border-white/[0.08]'
+                ? 'bg-emerald-500/[0.09] dark:bg-emerald-500/[0.12]'
+                : 'bg-white/75 dark:bg-white/[0.05]'
             }`}
           />
         </div>
@@ -1383,7 +1423,7 @@ export default function PaymentStashModal({
       <button
         type="submit"
         disabled={isSavingBank}
-        className="w-full py-2.5 rounded-2xl bg-slate-950 text-white dark:bg-white dark:text-slate-950 text-xs font-medium cursor-pointer touch-press disabled:opacity-65 flex items-center justify-center gap-1.5"
+        className="w-full py-2.5 rounded-2xl sig-btn-surface border text-xs font-medium cursor-pointer touch-press disabled:opacity-65 flex items-center justify-center gap-1.5"
       >
         {isSavingBank ? (
           <>
@@ -1419,8 +1459,8 @@ export default function PaymentStashModal({
                 {/* Modal Header */}
                 <div className="px-5 pt-3 sm:pt-5 pb-3.5 border-b border-slate-900/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-2 shrink-0">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-9 h-9 rounded-2xl bg-slate-950 text-white dark:bg-white dark:text-slate-950 flex items-center justify-center shrink-0">
-                      <SolarIcon icon={QrCodeIcon} className="w-4 h-4" />
+                    <div className="w-9 h-9 rounded-2xl sig-btn-surface border flex items-center justify-center shrink-0">
+                      <SolarIcon icon={QrCodeIcon} weight="Bold" className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
                       <h3 className="font-display text-base font-medium text-slate-950 dark:text-white truncate">
@@ -1438,49 +1478,23 @@ export default function PaymentStashModal({
                     className="w-8 h-8 rounded-full bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] text-slate-700 dark:text-white flex items-center justify-center cursor-pointer shrink-0"
                     aria-label="Close"
                   >
-                    <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+                    <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
                   </button>
                 </div>
 
                 {/* Top Segmented Tabs */}
                 <div className="px-4 sm:px-5 pt-3 shrink-0">
-                  <div className="relative grid grid-cols-2 p-1 rounded-full bg-slate-900/[0.05] dark:bg-white/[0.06] border border-slate-900/[0.06] dark:border-white/[0.07]">
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-white dark:bg-slate-800 shadow-xs transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                      style={{
-                        transform: `translate3d(${activeTab === 'manage' ? '100%' : '0%'}, 0, 0)`,
-                      }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        triggerHaptic('tick');
-                        setActiveTab('qr');
-                      }}
-                      className={`relative z-10 py-2 rounded-full text-xs font-medium transition-colors cursor-pointer ${
-                        activeTab === 'qr'
-                          ? 'text-slate-950 dark:text-white'
-                          : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                      }`}
-                    >
-                      {lang === 'bn' ? 'আমার QR ও প্যানেল' : 'My QR & Panel'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        triggerHaptic('tick');
-                        setActiveTab('manage');
-                      }}
-                      className={`relative z-10 py-2 rounded-full text-xs font-medium transition-colors cursor-pointer ${
-                        activeTab === 'manage'
-                          ? 'text-slate-950 dark:text-white'
-                          : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                      }`}
-                    >
-                      {lang === 'bn' ? 'সংরক্ষিত অ্যাকাউন্ট' : 'Saved Accounts'}
-                    </button>
-                  </div>
+                  <SlidableSegmentedControl
+                    value={activeTab}
+                    onChange={(next) => setActiveTab(next)}
+                    className="bg-slate-900/[0.05] dark:bg-white/[0.06] border-slate-900/[0.06] dark:border-white/[0.07]"
+                    buttonClassName="py-2 px-3 text-xs"
+                    inactiveTextClassName="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                    options={[
+                      { value: 'qr', label: lang === 'bn' ? 'আমার QR ও প্যানেল' : 'My QR & Panel' },
+                      { value: 'manage', label: lang === 'bn' ? 'সংরক্ষিত অ্যাকাউন্ট' : 'Saved Accounts' },
+                    ]}
+                  />
                 </div>
 
                 {/* Scrollable Body (keep both tabs mounted via CSS for instant 0ms tab switches) */}
@@ -1542,34 +1556,42 @@ export default function PaymentStashModal({
                         )}
                       </div>
 
-                      {/* Tap Anywhere on QR ID to Copy (No button background) */}
+                      {/* Tap Anywhere on QR ID to Copy with quiet fade confirmation */}
                       <button
                         type="button"
                         onClick={handleCopyQrId}
+                        aria-live="polite"
                         title={lang === 'bn' ? 'QR আইডি কপি করতে ট্যাপ করুন' : 'Tap to copy QR ID'}
-                        className={`inline-flex items-center gap-2 py-1 px-1.5 cursor-pointer touch-press transition-colors ${
+                        className={`inline-grid place-items-center overflow-hidden rounded-full py-1.5 px-3 cursor-pointer touch-press transition-colors duration-200 ${
                           copiedId
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-slate-700 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white'
+                            ? 'bg-slate-900/[0.05] text-slate-950 dark:bg-white/[0.1] dark:text-white'
+                            : 'text-slate-700 hover:bg-slate-900/[0.04] hover:text-slate-950 dark:text-slate-200 dark:hover:bg-white/[0.06] dark:hover:text-white'
                         }`}
                       >
-                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                          QR ID
-                        </span>
                         <span
-                          className={`font-mono text-xs font-medium tracking-wider ${
-                            copiedId
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : 'text-slate-950 dark:text-white'
+                          aria-hidden={copiedId}
+                          className={`col-start-1 row-start-1 inline-flex items-center justify-center gap-2 whitespace-nowrap transition-opacity duration-200 ease-out ${
+                            copiedId ? 'opacity-0 pointer-events-none' : 'opacity-100'
                           }`}
                         >
-                          {qrId}
+                          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                            QR ID
+                          </span>
+                          <span className="font-mono text-xs font-medium tracking-wider text-slate-950 dark:text-white">
+                            {qrId}
+                          </span>
+                          <SolarIcon icon={CopyIcon} className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                         </span>
-                        {copiedId ? (
-                          <SolarIcon icon={CheckCircleIcon} className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                        ) : (
-                          <SolarIcon icon={CopyIcon} className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 shrink-0" />
-                        )}
+
+                        <span
+                          aria-hidden={!copiedId}
+                          className={`col-start-1 row-start-1 inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-xs font-medium transition-opacity duration-200 ease-out ${
+                            copiedId ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                          }`}
+                        >
+                          <SolarIcon icon={CheckCircleIcon} className="w-3.5 h-3.5 opacity-85 shrink-0" />
+                          <span>{lang === 'bn' ? 'আইডি কপি হয়েছে' : 'ID Copied'}</span>
+                        </span>
                       </button>
 
                       <div className="space-y-1 max-w-xs">
@@ -1601,9 +1623,9 @@ export default function PaymentStashModal({
                             triggerHaptic('tick');
                             setActiveTab('manage');
                           }}
-                          className="px-4 py-2 rounded-full bg-slate-950 text-white dark:bg-white dark:text-slate-950 text-xs font-medium flex items-center gap-1.5 cursor-pointer touch-press"
+                          className="px-4 py-2 rounded-full sig-btn-surface border text-xs font-medium flex items-center gap-1.5 cursor-pointer touch-press"
                         >
-                          <SolarIcon icon={PenIcon} className="w-3.5 h-3.5" />
+                          <SolarIcon icon={PenIcon} weight="Bold" className="w-3.5 h-3.5" />
                           <span>{lang === 'bn' ? 'তথ্য যোগ / এডিট' : 'Edit Info'}</span>
                         </button>
                       </div>
@@ -1645,9 +1667,9 @@ export default function PaymentStashModal({
                                 resetMfsForm();
                                 setShowMfsForm(true);
                               }}
-                              className="px-3 py-1.5 rounded-full bg-slate-950 text-white dark:bg-white dark:text-slate-950 text-xs font-medium flex items-center gap-1 cursor-pointer touch-press shrink-0"
+                              className="px-3 py-1.5 rounded-full sig-btn-surface border text-xs font-medium flex items-center gap-1 cursor-pointer touch-press shrink-0"
                             >
-                              <SolarIcon icon={AddCircleIcon} className="w-3.5 h-3.5" />
+                              <SolarIcon icon={AddCircleIcon} weight="Bold" className="w-3.5 h-3.5" />
                               <span>{lang === 'bn' ? 'যোগ করুন' : 'Add MFS'}</span>
                             </button>
                           )}
@@ -1800,9 +1822,9 @@ export default function PaymentStashModal({
                                 resetBankForm();
                                 setShowBankForm(true);
                               }}
-                              className="px-3 py-1.5 rounded-full bg-slate-950 text-white dark:bg-white dark:text-slate-950 text-xs font-medium flex items-center gap-1 cursor-pointer touch-press shrink-0"
+                              className="px-3 py-1.5 rounded-full sig-btn-surface border text-xs font-medium flex items-center gap-1 cursor-pointer touch-press shrink-0"
                             >
-                              <SolarIcon icon={AddCircleIcon} className="w-3.5 h-3.5" />
+                              <SolarIcon icon={AddCircleIcon} weight="Bold" className="w-3.5 h-3.5" />
                               <span>{lang === 'bn' ? 'ব্যাংক যোগ করুন' : 'Add Bank'}</span>
                             </button>
                           )}
@@ -1944,9 +1966,9 @@ export default function PaymentStashModal({
                         triggerHaptic('single');
                         onOpenScanner();
                       }}
-                      className="min-h-[40px] py-2.5 px-3 rounded-full bg-slate-950 text-white dark:bg-white dark:text-slate-950 text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer touch-press shadow-xs"
+                      className="min-h-[40px] py-2.5 px-3 rounded-full sig-btn-surface border text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer touch-press shadow-xs"
                     >
-                      <SolarIcon icon={ScannerIcon} className="w-3.5 h-3.5" />
+                      <SolarIcon icon={ScannerIcon} weight="Bold" className="w-3.5 h-3.5" />
                       <span>{lang === 'bn' ? 'QR স্ক্যান' : 'Scan QR'}</span>
                     </button>
 
@@ -1983,8 +2005,8 @@ export default function PaymentStashModal({
             >
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-2xl bg-slate-950 text-white dark:bg-white dark:text-slate-950 flex items-center justify-center shrink-0">
-                      <SolarIcon icon={MentionCircleIcon} className="w-4 h-4" />
+                    <div className="w-9 h-9 rounded-2xl sig-btn-surface border flex items-center justify-center shrink-0">
+                      <SolarIcon icon={MentionCircleIcon} weight="Bold" className="w-4 h-4" />
                     </div>
                     <div>
                       <h4 className="font-display text-base font-medium text-slate-950 dark:text-white">
@@ -2000,7 +2022,7 @@ export default function PaymentStashModal({
                     onClick={() => setShowEnterQrIdModal(false)}
                     className="w-8 h-8 rounded-full bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] text-slate-700 dark:text-white flex items-center justify-center cursor-pointer"
                   >
-                    <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+                    <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
                   </button>
                 </div>
 
@@ -2024,7 +2046,7 @@ export default function PaymentStashModal({
                     <button
                       type="submit"
                       disabled={!enteredQrId.trim() || resolvingQrId}
-                      className="flex-1 py-2.5 rounded-full bg-slate-950 text-white dark:bg-white dark:text-slate-950 text-xs font-medium disabled:opacity-40 cursor-pointer touch-press"
+                      className="flex-1 py-2.5 rounded-full sig-btn-surface border text-xs font-medium disabled:opacity-40 cursor-pointer touch-press"
                     >
                       {resolvingQrId
                         ? (lang === 'bn' ? 'খোঁজা হচ্ছে...' : 'Opening...')

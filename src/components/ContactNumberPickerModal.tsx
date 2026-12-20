@@ -109,7 +109,7 @@ export default function ContactNumberPickerModal({
             {/* Header */}
             <div className="px-5 pt-3 sm:pt-5 pb-4 border-b border-slate-900/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-3 shrink-0">
               <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-11 h-11 rounded-2xl bg-slate-950 dark:bg-white text-white dark:text-slate-950 font-display font-medium text-lg flex items-center justify-center shrink-0 shadow-xs">
+                <div className="w-11 h-11 rounded-2xl sig-btn-surface border font-display font-medium text-lg flex items-center justify-center shrink-0 shadow-xs">
                   {firstLetter}
                 </div>
                 <div className="min-w-0">
@@ -144,7 +144,7 @@ export default function ContactNumberPickerModal({
                 className="w-9 h-9 rounded-full bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] text-slate-700 dark:text-white border border-slate-900/[0.07] dark:border-white/[0.08] flex items-center justify-center transition-colors cursor-pointer shrink-0 touch-press"
                 aria-label={isBn ? 'বন্ধ করুন' : 'Close'}
               >
-                <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+                <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
               </button>
             </div>
 
@@ -218,7 +218,7 @@ export default function ContactNumberPickerModal({
                         onClick={() => handleSelectCard(num)}
                         className={`w-full text-left px-4 py-3.5 min-h-[60px] rounded-2xl transition-all cursor-pointer flex items-center justify-between gap-3 touch-manipulation touch-press border ${
                           isSelected
-                            ? 'bg-slate-950 text-white border-slate-950 dark:bg-white dark:text-slate-950 dark:border-white shadow-[0_12px_28px_-14px_rgba(15,23,42,0.45)]'
+                            ? 'sig-btn-surface sig-no-shadow border'
                             : 'surface-subcard hover:bg-white/75 dark:hover:bg-white/[0.08] text-slate-900 dark:text-white'
                         }`}
                       >
@@ -226,11 +226,11 @@ export default function ContactNumberPickerModal({
                           <div
                             className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-colors ${
                               isSelected
-                                ? 'bg-white text-slate-950 dark:bg-slate-950 dark:text-white'
+                                ? 'text-[var(--sig-text)]'
                                 : 'border border-slate-400/65 dark:border-slate-500/80'
                             }`}
                           >
-                            {isSelected && <div className="w-2 h-2 rounded-full bg-current" />}
+                            {isSelected && <SolarIcon icon={CheckCircleIcon} weight="Bold" className="w-5 h-5" />}
                           </div>
 
                           <span
@@ -239,7 +239,7 @@ export default function ContactNumberPickerModal({
                                 ? 'font-mono text-[15px] font-medium tracking-wide tabular-nums'
                                 : 'font-display text-[16px] font-medium tracking-[-0.01em] tabular-nums'
                             } truncate ${
-                              isSelected ? 'text-white dark:text-slate-950' : 'text-slate-950 dark:text-white'
+                              isSelected ? 'text-[var(--sig-text)]' : 'text-slate-950 dark:text-white'
                             }`}
                           >
                             {displayFormatted}
@@ -281,7 +281,7 @@ export default function ContactNumberPickerModal({
                               </>
                             )
                           )}
-                          {isSelected && <SolarIcon icon={CheckCircleIcon} className="w-4 h-4 shrink-0" />}
+                          {isSelected && <SolarIcon icon={CheckCircleIcon} weight="Bold" className="w-4 h-4 shrink-0" />}
                         </div>
                       </button>
                     );
@@ -296,16 +296,16 @@ export default function ContactNumberPickerModal({
                 type="button"
                 disabled={!selectedNumber}
                 onClick={handleConfirm}
-                className="w-full h-12 bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 font-medium rounded-full text-sm cursor-pointer transition-all flex items-center justify-center gap-2 touch-manipulation active:scale-[0.98] shadow-md disabled:opacity-45"
+                className="w-full h-12 sig-btn-surface border font-medium rounded-full text-sm cursor-pointer transition-all flex items-center justify-center gap-2 touch-manipulation active:scale-[0.98] shadow-md disabled:opacity-45"
               >
                 {isNewAccount ? (
                   <>
-                    <SolarIcon icon={UserPlusIcon} className="w-4 h-4" />
+                    <SolarIcon icon={UserPlusIcon} weight="Bold" className="w-4 h-4" />
                     <span>{isBn ? 'অ্যাকাউন্ট তৈরি ও নিশ্চিত করুন' : 'Confirm & Open Account'}</span>
                   </>
                 ) : (
                   <>
-                    <SolarIcon icon={CheckCircleIcon} className="w-4 h-4" />
+                    <SolarIcon icon={CheckCircleIcon} weight="Bold" className="w-4 h-4" />
                     <span>{isBn ? 'এই নম্বরটি ব্যবহার করুন' : 'Use Selected Number'}</span>
                   </>
                 )}

@@ -328,10 +328,10 @@ export function updateKeypadThemeVariables() {
   root.style.setProperty('--keypad-border-dark', keypadBorderDark);
 }
 
-export function syncUniversalAccentVariables() {
+export function syncUniversalAccentVariables(isDarkOverride?: boolean) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  const isDark = root.classList.contains('dark');
+  const isDark = isDocumentDark(isDarkOverride);
   const hex = isDark ? UNIVERSAL_ACCENT_DARK : UNIVERSAL_ACCENT_LIGHT;
   const contrast = isDark ? '#0D0D0E' : '#FFFFFF';
   const rgb = hexToRgb(hex) || (isDark ? { r: 142, g: 146, b: 155 } : { r: 46, g: 48, b: 53 });
@@ -567,14 +567,14 @@ export function applyBackgroundTexture(
     const root = document.documentElement;
     root.setAttribute('data-bg-texture', validType);
 
-    // 60% of prior maximum alpha potential: <=50 -> (i/50)*0.033; >50 -> 0.033 + ((i-50)/50)*0.087 (max 0.12)
+    // Rescaled so previous 70% intensity (0.0678) is now the exact 100% ceiling
     const alpha =
       rawIntensity <= 50
-        ? (rawIntensity / 50) * 0.033
-        : 0.033 + ((rawIntensity - 50) / 50) * 0.087;
+        ? (rawIntensity / 50) * 0.0186
+        : 0.0186 + ((rawIntensity - 50) / 50) * 0.0492;
 
     root.style.setProperty('--bg-tex-alpha', alpha.toFixed(4));
-    root.style.setProperty('--bg-tex-size', '120px');
+    root.style.setProperty('--bg-tex-size', '128px');
   }
 
   if (typeof window !== 'undefined') {
@@ -726,12 +726,20 @@ const ICON_CUSTOM_SECONDARY_KEY = 'clyde_icon_custom_secondary';
 
 export const DEFAULT_ICON_STYLE: IconStyleId = 'line-duotone';
 export const DEFAULT_ICON_COMBO: IconColorComboId = 'monochrome';
-export const DEFAULT_ICON_FILL_OPACITY = 38;
+export const DEFAULT_ICON_FILL_OPACITY = 50;
 export const DEFAULT_ICON_CUSTOM_PRIMARY = '#2E3035';
 export const DEFAULT_ICON_CUSTOM_SECONDARY = '#64748B';
 
 export function toSolarWeight(styleId: IconStyleId): SolarIconWeightId {
   return ICON_STYLE_OPTIONS.find((s) => s.id === styleId)?.weight || 'LineDuotone';
+}
+
+function isDocumentDark(isDarkOverride?: boolean): boolean {
+  if (typeof isDarkOverride === 'boolean') return isDarkOverride;
+  if (typeof document !== 'undefined') {
+    return document.documentElement.classList.contains('dark');
+  }
+  return true;
 }
 
 export function getSavedIconStyle(): IconStyleId {
@@ -744,14 +752,10 @@ export function getSavedIconStyle(): IconStyleId {
   }
 }
 
-export function getSavedIconCombo(): IconColorComboId {
-  try {
-    const saved = localStorage.getItem(ICON_COMBO_KEY) as IconColorComboId | null;
-    if (saved && ICON_COLOR_COMBOS.some((c) => c.id === saved)) return saved;
-    return DEFAULT_ICON_COMBO;
-  } catch {
-    return DEFAULT_ICON_COMBO;
-  }
+export function getSavedIconCombo(isDarkOverride?: boolean): IconColorComboId {
+  // Fixed per-mode presets while Icon Color Combos picker is hidden:
+  // Dark -> Monochrome, Light -> Slate & Mist
+  return isDocumentDark(isDarkOverride) ? 'monochrome' : 'slate-stone';
 }
 
 export function getSavedIconFillOpacity(): number {
@@ -840,13 +844,13 @@ export function getIconResolvedColors(
   };
 }
 
-export function syncIconRootCssVariables() {
+export function syncIconRootCssVariables(isDarkOverride?: boolean) {
   if (typeof document === 'undefined') return;
-  syncUniversalAccentVariables();
   const root = document.documentElement;
-  const isDark = root.classList.contains('dark');
+  const isDark = isDocumentDark(isDarkOverride);
+  syncUniversalAccentVariables(isDark);
   const accentHex = getSavedAccentColor(isDark);
-  const combo = getSavedIconCombo();
+  const combo = getSavedIconCombo(isDark);
   const fillOpacity = getSavedIconFillOpacity() / 100;
   const resolved = getIconResolvedColors(
     combo,
@@ -862,12 +866,148 @@ export function syncIconRootCssVariables() {
   root.style.setProperty('--solar-color', resolved.primaryColor);
   root.style.setProperty('--solar-secondary-color', resolved.secondaryColor);
   root.style.setProperty('--solar-secondary-opacity', fillOpacity.toFixed(2));
+
+  // Sync Customizable Signature Button, Slider & Toggle Palette from Active Icon Color Combo
+  const isMonochrome = combo === 'monochrome';
+  let sigBg: string;
+  let sigBgHover: string;
+  let sigText: string;
+  let sigBorder: string;
+  let sigShadow: string;
+  let sliderFill: string;
+  let sliderThumb: string;
+  let sliderRing: string;
+  let neuDotOn: string;
+  let neuDotGlow: string;
+  let neuTrackOnLight: string;
+  let neuTrackShadowLight: string;
+  let neuTrackOnDark: string;
+  let neuTrackShadowDark: string;
+
+  // Quick backup of previous neutral charcoal monochrome accent for instant revert
+  // (Light: rgba(54, 54, 56, 0.92) / #F5F5F6, Dark: rgba(66, 66, 68, 0.90) / #F2F2F3)
+  const MONOCHROME_ACCENT_BACKUP = {
+    light: { bg: 'rgba(54, 54, 56, 0.92)', hover: 'rgba(68, 68, 70, 0.96)', text: '#F5F5F6', border: 'rgba(0, 0, 0, 0.12)', sliderFill: '#464648' },
+    dark: { bg: 'rgba(66, 66, 68, 0.90)', hover: 'rgba(82, 82, 85, 0.95)', text: '#F2F2F3', border: 'rgba(255, 255, 255, 0.14)', sliderFill: '#8A8A8E' },
+  };
+  void MONOCHROME_ACCENT_BACKUP;
+
+  if (isMonochrome) {
+    // Sign-In with Google pewter accent (#8E929B) paired with crisp black text (#0D0D0E)
+    if (isDark) {
+      sigBg = 'rgba(142, 146, 155, 0.92)';
+      sigBgHover = 'rgba(156, 160, 169, 0.96)';
+      sigText = '#0D0D0E';
+      sigBorder = 'rgba(255, 255, 255, 0.18)';
+      sigShadow = '0 6px 16px -8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28)';
+      sliderFill = '#8E929B';
+      sliderThumb = '#2C2C2E';
+      sliderRing = '#B0B4BD';
+      neuDotOn = '#E0E0E2';
+      neuDotGlow = '0 0 7px rgba(224, 224, 226, 0.65)';
+    } else {
+      sigBg = 'rgba(142, 146, 155, 0.92)';
+      sigBgHover = 'rgba(154, 158, 167, 0.96)';
+      sigText = '#0D0D0E';
+      sigBorder = 'rgba(15, 23, 42, 0.14)';
+      sigShadow = '0 6px 16px -8px rgba(15, 23, 42, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.28)';
+      sliderFill = '#8E929B';
+      sliderThumb = '#F4F5F6';
+      sliderRing = '#6B707A';
+      neuDotOn = '#525254';
+      neuDotGlow = '0 0 5px rgba(82, 82, 84, 0.42)';
+    }
+    neuTrackOnLight = 'linear-gradient(135deg, #dcdcdf 0%, #eaeaec 100%)';
+    neuTrackShadowLight = 'inset 2px 3px 6px rgba(136, 136, 140, 0.48), inset -2px -2px 5px rgba(255, 255, 255, 0.90)';
+    neuTrackOnDark = 'linear-gradient(135deg, #18181a 0%, #222224 100%)';
+    neuTrackShadowDark = 'inset 2px 3px 6px rgba(0, 0, 0, 0.85), inset -1px -1px 5px rgba(255, 255, 255, 0.08), 0 0 0 1px rgba(255, 255, 255, 0.10)';
+  } else {
+    const basePrimaryLight =
+      combo === 'custom'
+        ? getSavedIconCustomPrimary()
+        : ICON_COLOR_COMBOS.find((c) => c.id === combo)?.primaryLight || '#2E3035';
+    const secHex = resolved.secondaryColor || '#64748B';
+    const secRgb = hexToRgb(secHex) || { r: 100, g: 116, b: 139 };
+    const priRgb = hexToRgb(basePrimaryLight) || { r: 46, g: 48, b: 53 };
+
+    if (isDark) {
+      const smokedBase = mixHex('#1C1E24', secHex, 0.24);
+      const smokedHover = mixHex('#23262E', secHex, 0.32);
+      const smokedRgb = hexToRgb(smokedBase) || { r: 34, g: 38, b: 46 };
+      const smokedHoverRgb = hexToRgb(smokedHover) || { r: 44, g: 50, b: 60 };
+      sigBg = `rgba(${smokedRgb.r}, ${smokedRgb.g}, ${smokedRgb.b}, 0.90)`;
+      sigBgHover = `rgba(${smokedHoverRgb.r}, ${smokedHoverRgb.g}, ${smokedHoverRgb.b}, 0.95)`;
+      sigText = '#EFF2F7';
+      sigBorder = `rgba(${secRgb.r}, ${secRgb.g}, ${secRgb.b}, 0.24)`;
+      sigShadow = `0 8px 20px -10px rgba(${secRgb.r}, ${secRgb.g}, ${secRgb.b}, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12)`;
+      sliderFill = mixHex(secHex, '#9CA3AF', 0.20);
+      sliderThumb = mixHex('#22252C', secHex, 0.14);
+      sliderRing = secHex;
+      neuDotOn = mixHex(secHex, '#FFFFFF', 0.16);
+      neuDotGlow = `0 0 8px rgba(${secRgb.r}, ${secRgb.g}, ${secRgb.b}, 0.78)`;
+    } else {
+      const lightSurface = mixHex('#1C1E24', basePrimaryLight, 0.76);
+      const lightHover = mixHex(lightSurface, '#FFFFFF', 0.10);
+      const lRgb = hexToRgb(lightSurface) || priRgb;
+      const lhRgb = hexToRgb(lightHover) || priRgb;
+      sigBg = `rgba(${lRgb.r}, ${lRgb.g}, ${lRgb.b}, 0.92)`;
+      sigBgHover = `rgba(${lhRgb.r}, ${lhRgb.g}, ${lhRgb.b}, 0.96)`;
+      sigText = '#F6F7FA';
+      sigBorder = `rgba(${lRgb.r}, ${lRgb.g}, ${lRgb.b}, 0.22)`;
+      sigShadow = `0 8px 18px -8px rgba(${lRgb.r}, ${lRgb.g}, ${lRgb.b}, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.16)`;
+      sliderFill = basePrimaryLight;
+      sliderThumb = '#F4F6FA';
+      sliderRing = basePrimaryLight;
+      neuDotOn = secHex;
+      neuDotGlow = `0 0 7px rgba(${secRgb.r}, ${secRgb.g}, ${secRgb.b}, 0.65)`;
+    }
+
+    const trackLightA = mixHex('#dde3ef', secHex, 0.18);
+    const trackLightB = mixHex('#eaedf6', secHex, 0.10);
+    neuTrackOnLight = `linear-gradient(135deg, ${trackLightA} 0%, ${trackLightB} 100%)`;
+    neuTrackShadowLight = `inset 2px 3px 6px rgba(${secRgb.r}, ${secRgb.g}, ${secRgb.b}, 0.32), inset -2px -2px 5px rgba(255, 255, 255, 0.92)`;
+
+    const trackDarkA = mixHex('#0e1015', secHex, 0.14);
+    const trackDarkB = mixHex('#151820', secHex, 0.22);
+    neuTrackOnDark = `linear-gradient(135deg, ${trackDarkA} 0%, ${trackDarkB} 100%)`;
+    neuTrackShadowDark = `inset 2px 3px 6px rgba(0, 0, 0, 0.84), inset -1px -1px 5px rgba(${secRgb.r}, ${secRgb.g}, ${secRgb.b}, 0.16), 0 0 0 1px rgba(${secRgb.r}, ${secRgb.g}, ${secRgb.b}, 0.20)`;
+  }
+
+  root.style.setProperty('--sig-bg', sigBg);
+  root.style.setProperty('--sig-bg-hover', sigBgHover);
+  root.style.setProperty('--sig-text', sigText);
+  root.style.setProperty('--sig-border', sigBorder);
+  root.style.setProperty('--sig-shadow', sigShadow);
+  root.style.setProperty('--sig-slider-fill', sliderFill);
+  root.style.setProperty('--sig-slider-thumb', sliderThumb);
+  root.style.setProperty('--sig-slider-ring', sliderRing);
+  root.style.setProperty('--neu-dot-on', neuDotOn);
+  root.style.setProperty('--neu-dot-glow', neuDotGlow);
+  root.style.setProperty('--neu-track-on-light', neuTrackOnLight);
+  root.style.setProperty('--neu-track-shadow-light', neuTrackShadowLight);
+  root.style.setProperty('--neu-track-on-dark', neuTrackOnDark);
+  root.style.setProperty('--neu-track-shadow-dark', neuTrackShadowDark);
+}
+
+export function emitIconThemeChange(isDarkOverride?: boolean) {
+  if (typeof window === 'undefined') return;
+  const dark = isDocumentDark(isDarkOverride);
+  const state: IconThemeState = {
+    style: getSavedIconStyle(),
+    combo: getSavedIconCombo(dark),
+    fillOpacity: getSavedIconFillOpacity(),
+    customPrimary: getSavedIconCustomPrimary(),
+    customSecondary: getSavedIconCustomSecondary(),
+  };
+  window.dispatchEvent(new CustomEvent('clyde-icon-theme-changed', { detail: state }));
+  window.dispatchEvent(new CustomEvent('solar-icon-theme-changed', { detail: state }));
 }
 
 export function applyIconTheme(patch: Partial<IconThemeState>) {
+  const dark = isDocumentDark();
   const next: IconThemeState = {
     style: patch.style ?? getSavedIconStyle(),
-    combo: patch.combo ?? getSavedIconCombo(),
+    combo: patch.combo ?? getSavedIconCombo(dark),
     fillOpacity:
       patch.fillOpacity !== undefined
         ? Math.max(10, Math.min(100, Math.round(patch.fillOpacity)))
@@ -884,7 +1024,7 @@ export function applyIconTheme(patch: Partial<IconThemeState>) {
     localStorage.setItem(ICON_CUSTOM_SECONDARY_KEY, next.customSecondary);
   } catch {}
 
-  syncIconRootCssVariables();
+  syncIconRootCssVariables(dark);
 
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('clyde-icon-theme-changed', { detail: next }));
@@ -956,6 +1096,64 @@ export function applyFontPairing(pairingId?: FontPairingId) {
 }
 
 // =========================================================================
+// DISABLE MONOSPACE FONT TOGGLE (ENGLISH ONLY)
+// =========================================================================
+const MONO_FONT_DISABLED_KEY = 'clyde_mono_font_disabled';
+
+export function getSavedMonoFontDisabled(): boolean {
+  try {
+    return localStorage.getItem(MONO_FONT_DISABLED_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function applyMonoFontDisabled(disabled?: boolean) {
+  const val: boolean = typeof disabled === 'boolean' ? disabled : getSavedMonoFontDisabled();
+  try {
+    localStorage.setItem(MONO_FONT_DISABLED_KEY, String(val));
+  } catch {}
+  if (typeof document !== 'undefined') {
+    if (val) {
+      document.documentElement.setAttribute('data-disable-mono', 'true');
+    } else {
+      document.documentElement.removeAttribute('data-disable-mono');
+    }
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('mono-font-changed', { detail: { disabled: val } }));
+  }
+}
+
+// =========================================================================
+// POPUP SURFACE MODE (TRANSPARENT / OPAQUE)
+// =========================================================================
+export type PopupSurfaceId = 'transparent' | 'opaque';
+const POPUP_SURFACE_KEY = 'clyde_popup_surface';
+
+export function getSavedPopupSurface(): PopupSurfaceId {
+  try {
+    const saved = localStorage.getItem(POPUP_SURFACE_KEY);
+    return saved === 'opaque' ? 'opaque' : 'transparent';
+  } catch {
+    return 'transparent';
+  }
+}
+
+export function applyPopupSurface(mode?: PopupSurfaceId) {
+  const valid: PopupSurfaceId = mode === 'opaque' || mode === 'transparent' ? mode : getSavedPopupSurface();
+  try {
+    localStorage.setItem(POPUP_SURFACE_KEY, valid);
+  } catch {}
+  if (typeof document !== 'undefined') {
+    document.documentElement.setAttribute('data-popup-surface', valid);
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('popup-surface-changed', { detail: { surface: valid } }));
+  }
+}
+
+// =========================================================================
 // CORNER CLYDE WATERMARK TOGGLE
 // =========================================================================
 const WATERMARK_ENABLED_KEY = 'clyde_watermark_enabled';
@@ -984,6 +1182,8 @@ if (typeof window !== 'undefined') {
     applyThemePalette(getSavedThemePalette());
     applyBackgroundTexture();
     applyFontPairing(getSavedFontPairing());
+    applyMonoFontDisabled(getSavedMonoFontDisabled());
+    applyPopupSurface(getSavedPopupSurface());
     syncIconRootCssVariables();
   } catch {}
 }

@@ -360,7 +360,7 @@ export default function NativeColorPicker({
                   aria-label="Close"
                   className="w-8 h-8 rounded-full bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] text-slate-700 dark:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0"
                 >
-                  <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+                  <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
                 </button>
               </div>
 
@@ -508,9 +508,9 @@ export default function NativeColorPicker({
                       triggerHaptic('single');
                       closeModal();
                     }}
-                    className="px-5 py-2.5 rounded-full bg-slate-950 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-medium flex items-center gap-1.5 cursor-pointer touch-press shadow-sm"
+                    className="px-5 py-2.5 rounded-full sig-btn-surface border text-xs font-medium flex items-center gap-1.5 cursor-pointer touch-press shadow-sm"
                   >
-                    <SolarIcon icon={CheckCircleIcon} size={14} />
+                    <SolarIcon icon={CheckCircleIcon} weight="Bold" size={14} />
                     <span>{lang === 'bn' ? 'সম্পন্ন' : 'Done'}</span>
                   </button>
                 </div>

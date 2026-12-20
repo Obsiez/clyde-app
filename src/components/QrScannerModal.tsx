@@ -309,8 +309,8 @@ export default function QrScannerModal({
               {/* Header */}
               <div className="px-5 pt-3 sm:pt-5 pb-3.5 border-b border-slate-900/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-3 shrink-0">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-9 h-9 rounded-2xl bg-slate-950 text-white dark:bg-white dark:text-slate-950 flex items-center justify-center shrink-0">
-                    <SolarIcon icon={QrCodeIcon} className="w-4 h-4" />
+                  <div className="w-9 h-9 rounded-2xl sig-btn-surface border flex items-center justify-center shrink-0">
+                    <SolarIcon icon={QrCodeIcon} weight="Bold" className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
                     <h3 className="font-display text-base font-normal text-slate-950 dark:text-white truncate">
@@ -329,7 +329,7 @@ export default function QrScannerModal({
                   className="w-8 h-8 rounded-full bg-slate-900/[0.05] hover:bg-slate-900/[0.1] dark:bg-white/[0.06] dark:hover:bg-white/[0.12] text-slate-700 dark:text-white flex items-center justify-center cursor-pointer shrink-0"
                   aria-label="Close"
                 >
-                  <SolarIcon icon={CloseCircleIcon} className="w-4 h-4" />
+                  <SolarIcon icon={CloseCircleIcon} weight="Bold" className="w-4 h-4" />
                 </button>
               </div>
 
@@ -419,7 +419,7 @@ export default function QrScannerModal({
                     <button
                       type="submit"
                       disabled={!qrIdInput.trim() || resolvingId}
-                      className="px-4 py-2 rounded-2xl bg-slate-950 text-white dark:bg-white dark:text-slate-950 text-xs font-medium disabled:opacity-40 cursor-pointer touch-press shrink-0"
+                      className="px-4 py-2 rounded-2xl sig-btn-surface border text-xs font-medium disabled:opacity-40 cursor-pointer touch-press shrink-0"
                     >
                       {resolvingId
                         ? (lang === 'bn' ? 'খোঁজা হচ্ছে...' : 'Checking...')
