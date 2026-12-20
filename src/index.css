@@ -1593,6 +1593,10 @@ input[type="text"].clients-search-input:focus {
 .touch-press:active {
   transform: scale(0.965);
 }
+html.keypad-dismissing .touch-press:active,
+html.keypad-dismissing button:active {
+  transform: none !important;
+}
 
 /* Accent utilities dynamically linked to custom accent color */
 .bg-accent {

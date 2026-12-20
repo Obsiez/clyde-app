@@ -383,24 +383,67 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
 
   const ghostCleanupTimerRef = useRef<number | null>(null);
   const ghostClickSwallowRef = useRef<((ev: MouseEvent) => void) | null>(null);
+  const ghostShieldElRef = useRef<HTMLDivElement | null>(null);
 
-  // Swallow ONLY trailing synthetic mouse clicks within the dismissed button area (~260ms)
-  // NEVER block touch/pointer/wheel events so immediate scrolling works at 0ms latency!
-  const suppressGhostClicks = useCallback((sourceEl?: HTMLElement | null) => {
+  const clearGhostSuppression = useCallback(() => {
     if (ghostCleanupTimerRef.current !== null) {
       window.clearTimeout(ghostCleanupTimerRef.current);
       ghostCleanupTimerRef.current = null;
     }
     if (ghostClickSwallowRef.current) {
       window.removeEventListener('click', ghostClickSwallowRef.current, true);
+      window.removeEventListener('mousedown', ghostClickSwallowRef.current, true);
+      window.removeEventListener('mouseup', ghostClickSwallowRef.current, true);
       ghostClickSwallowRef.current = null;
     }
+    if (ghostShieldElRef.current) {
+      ghostShieldElRef.current.remove();
+      ghostShieldElRef.current = null;
+    }
+    document.documentElement.classList.remove('keypad-dismissing');
+  }, []);
 
+  // Swallow trailing synthetic mouse/touch events within the dismissed button area (~420ms)
+  // and suppress CSS :active transitions during unmount so underlying buttons never animate a fake press.
+  // Never block touch/pointer/wheel events outside the dismissed button rect so scrolling works at 0ms latency.
+  const suppressGhostClicks = useCallback((sourceEl?: HTMLElement | null) => {
+    clearGhostSuppression();
+
+    document.documentElement.classList.add('keypad-dismissing');
     const rect = sourceEl?.getBoundingClientRect();
-    const swallowClick = (ev: MouseEvent) => {
+
+    if (rect && rect.width > 0 && rect.height > 0 && document.body) {
+      const shieldPad = 16;
+      const shield = document.createElement('div');
+      shield.setAttribute('aria-hidden', 'true');
+      shield.style.position = 'fixed';
+      shield.style.left = `${Math.max(0, rect.left - shieldPad)}px`;
+      shield.style.top = `${Math.max(0, rect.top - shieldPad)}px`;
+      shield.style.width = `${rect.width + shieldPad * 2}px`;
+      shield.style.height = `${rect.height + shieldPad * 2}px`;
+      shield.style.zIndex = '100000';
+      shield.style.background = 'transparent';
+      shield.style.pointerEvents = 'auto';
+      shield.style.touchAction = 'none';
+      shield.style.userSelect = 'none';
+      (shield.style as any).webkitTapHighlightColor = 'transparent';
+
+      const absorb = (ev: Event) => {
+        if (ev.cancelable) ev.preventDefault();
+        ev.stopPropagation();
+        (ev as any).stopImmediatePropagation?.();
+      };
+      for (const evtName of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'touchstart', 'touchend', 'contextmenu']) {
+        shield.addEventListener(evtName, absorb, { passive: false });
+      }
+      document.body.appendChild(shield);
+      ghostShieldElRef.current = shield;
+    }
+
+    const swallowMouse = (ev: MouseEvent) => {
       if (ev.detail === 0) return;
       if (rect) {
-        const pad = 18;
+        const pad = 24;
         const inDismissZone =
           ev.clientX >= rect.left - pad &&
           ev.clientX <= rect.right + pad &&
@@ -408,21 +451,20 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
           ev.clientY <= rect.bottom + pad;
         if (!inDismissZone) return;
       }
-      ev.preventDefault();
+      if (ev.cancelable) ev.preventDefault();
       ev.stopPropagation();
+      (ev as any).stopImmediatePropagation?.();
     };
 
-    ghostClickSwallowRef.current = swallowClick;
-    window.addEventListener('click', swallowClick, true);
+    ghostClickSwallowRef.current = swallowMouse;
+    window.addEventListener('click', swallowMouse, true);
+    window.addEventListener('mousedown', swallowMouse, true);
+    window.addEventListener('mouseup', swallowMouse, true);
 
     ghostCleanupTimerRef.current = window.setTimeout(() => {
-      if (ghostClickSwallowRef.current === swallowClick) {
-        window.removeEventListener('click', swallowClick, true);
-        ghostClickSwallowRef.current = null;
-      }
-      ghostCleanupTimerRef.current = null;
-    }, 240);
-  }, []);
+      clearGhostSuppression();
+    }, 420);
+  }, [clearGhostSuppression]);
 
   // Safely close the custom keypad without touching or resetting scroll position
   const closeKeypad = useCallback(
@@ -924,16 +966,17 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
     return () => clearInterval(interval);
   }, [activeInput, desktopFocusedInput, closeKeypad]);
 
-  // Cleanup scroll padding & spacer on unmount
+  // Cleanup scroll padding, spacer & ghost-tap suppression on unmount
   useEffect(() => {
     return () => {
+      clearGhostSuppression();
       restoreScrollPadding();
       if (bottomSpacerRef.current && bottomSpacerRef.current.parentNode) {
         bottomSpacerRef.current.parentNode.removeChild(bottomSpacerRef.current);
         bottomSpacerRef.current = null;
       }
     };
-  }, [restoreScrollPadding]);
+  }, [clearGhostSuppression, restoreScrollPadding]);
 
   const markPressed = (el: HTMLElement) => {
     const existing = pressTimersMapRef.current.get(el);
@@ -1193,13 +1236,13 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
   const handleDone = (sourceEl?: HTMLElement | null) => {
     triggerHaptic('soft');
     playKeypadClick('done');
+    suppressGhostClicks(sourceEl);
     if (!isTouchMobileOrTablet() && desktopFocusedInputRef.current) {
       desktopManualOpenRef.current = false;
       closeKeypad(false, false, true);
       keepFocusAndCaret(desktopFocusedInputRef.current);
       return;
     }
-    suppressGhostClicks(sourceEl);
     closeKeypad();
   };
 
