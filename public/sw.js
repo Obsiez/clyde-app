@@ -1,4 +1,4 @@
-const CACHE_NAME = 'clyde-pwa-v3';
+const CACHE_NAME = 'clyde-pwa-v4';
 const CORE_SHELL_ASSETS = [
   './',
   './index.html',
@@ -11,6 +11,8 @@ const CORE_SHELL_ASSETS = [
   './favicon-96x96.png',
   './icon-192.png',
   './icon-512.png',
+  './icon-192-maskable.png',
+  './icon-512-maskable.png',
   './apple-touch-icon.png',
   './apple-splash.png',
   './textures/sandstone-grain.png',
