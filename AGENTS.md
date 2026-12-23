@@ -33,7 +33,8 @@ This repository contains **both** the Google AI Studio / React PWA frontend (`sr
 ### Web Application (`src/`)
 - `src/App.tsx`: Root shell, authentication flow (`@capacitor-firebase/authentication` native Credential Manager on Android + popup/redirect on web), `FloatingBottomNav`, GPU theme toggle veil, tab keep-alive (`visitedTabs`), and bank SMS background listener.
 - `src/main.tsx`: Initializes `initBottomSheetEngine()` and native Android IME input viewport repositioning (`clyde-ime-changed`).
-- `src/firebase.ts` & `firebase-applet-config.json`: Connected to Firebase project `challan-track` (`(default)` Firestore database with `persistentLocalCache`).
+- `src/firebase.ts` & `firebase-applet-config.json`: Supports `VITE_FIREBASE_*` environment variables (see `.env.example`) with safe placeholder defaults in `firebase-applet-config.json` (never commit real API keys). Local Guest Mode runs offline without Firebase.
+- `android/app/google-services.json` (gitignored) & `android/app/src/main/res/values/strings.xml`: Gradle builds cleanly even when `google-services.json` is absent; add `google-services.json` locally and set `default_web_client_id` when wiring Firebase Auth on Android.
 - `firestore.rules` & `firebase-blueprint.json`: Hardened per-user security rules and data schema. Any modifications to `firestore.rules` must preserve strict `request.auth.uid == userId` isolation, field/size validators, and `allow list: if false` on `payment_stashes` and `payment_qr_ids`.
 - `src/components/`:
   - `CustomerManager.tsx`: Customer & credit card ledgers, swipe actions, SMS sender picker, PDF/PNG statements.
@@ -50,7 +51,7 @@ This repository contains **both** the Google AI Studio / React PWA frontend (`sr
 
 ### Android Project (`android/`)
 - Package / App ID: `com.clyde.ledger` (`capacitor.config.ts`, `android/app/build.gradle`)
-- `android/app/google-services.json` & `android/app/src/main/res/values/strings.xml`: Firebase Android app (`challan-track`) + Web OAuth client ID for Google Sign-In.
+- `android/app/google-services.json` (gitignored) & `android/app/src/main/res/values/strings.xml`: Gradle builds cleanly without Firebase config; drop `google-services.json` here and set `default_web_client_id` later if enabling Firebase Auth.
 - `android/app/src/main/java/com/clyde/ledger/MainActivity.java`:
   - Registers all custom Capacitor plugins before `super.onCreate(savedInstanceState)`.
   - Enables Edge-to-Edge insets, pushes `--clyde-safe-top`, `--clyde-safe-bottom`, and `--clyde-ime-bottom` CSS vars plus `clyde-ime-changed` events to the WebView.

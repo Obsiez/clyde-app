@@ -83,11 +83,13 @@ npm run cap:assets
 
 ---
 
-## 🔥 Firebase Configuration
+## 🔥 Firebase Configuration (Placeholder by Default)
 
-- **Firebase Project**: `challan-track`
-- **Web Config**: `firebase-applet-config.json` & `src/firebase.ts`
-- **Android Config**: `android/app/google-services.json` & `android/app/src/main/res/values/strings.xml` (`default_web_client_id`)
-- **Firestore Security Rules**: `firestore.rules` (deployed via `firebase deploy --only firestore:rules`)
+No live API keys are committed in this repository. Local **Guest Mode** works completely offline without Firebase credentials.
+
+To enable cloud sync & Google Sign-In later:
+- **Web**: Provide `VITE_FIREBASE_*` keys in `.env.local` (see `.env.example`) or replace placeholders in `firebase-applet-config.json` (avoid committing real keys).
+- **Android**: Drop your `google-services.json` (gitignored) into `android/app/` and update `default_web_client_id` in `android/app/src/main/res/values/strings.xml`.
+- **Firestore Security Rules**: `firestore.rules` can be deployed via `firebase deploy --only firestore:rules`.
 
 > Note for AI agents & contributors: See [`AGENTS.md`](./AGENTS.md) for architecture notes, native plugin contracts, and UI invariants.
