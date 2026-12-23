@@ -274,8 +274,85 @@ html, body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-button, input, select, textarea, code, pre, kbd, samp {
-  font-family: var(--font-sans);
+/* Strictly keep app content below top notification/status bar on notched & edge-to-edge devices */
+:root {
+  --clyde-safe-top: env(safe-area-inset-top, 0px);
+  --clyde-safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+body {
+  padding-top: var(--clyde-safe-top);
+}
+
+html.capacitor-android {
+  scrollbar-gutter: auto !important;
+}
+
+html.capacitor-android body {
+  /* Background + grain flow seamlessly edge-to-edge behind transparent status bar;
+     headers/navbars pad themselves internally by var(--clyde-safe-top) so sticky top-0 never collides */
+  padding-top: 0px !important;
+}
+
+/* Suspend all child CSS transitions during instant GPU-composited theme veil swap */
+html.theme-instant *,
+html.theme-instant *::before,
+html.theme-instant *::after {
+  transition-duration: 0ms !important;
+  animation-duration: 0ms !important;
+}
+
+/* Hide scrollbars cleanly across the Android app */
+html.capacitor-android,
+html.capacitor-android * {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+html.capacitor-android::-webkit-scrollbar,
+html.capacitor-android *::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Prevent full-DOM transition thrashing while dragging the Shade slider */
+html.shade-dragging *,
+html.shade-dragging *::before,
+html.shade-dragging *::after {
+  transition-duration: 0ms !important;
+  animation-play-state: paused !important;
+}
+
+/* Android native-framerate GPU optimizations: eliminate expensive scroll blurs & promote composited layers.
+   NOTE: Never apply backface-visibility:hidden to .animate-backdrop-blur — that changes Chromium's blur shader! */
+html.capacitor-android .client-card-reveal,
+html.capacitor-android .motion-view-enter,
+html.capacitor-android .animate-slide-up {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+html.capacitor-android .client-card-reveal {
+  filter: none !important;
+  transition: opacity 190ms cubic-bezier(0.22, 1, 0.36, 1), transform 190ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+html.capacitor-android .motion-view-enter {
+  animation-duration: 180ms !important;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+  will-change: transform, opacity;
+}
+
+html.capacitor-android .app-ambient-backdrop {
+  transform: translate3d(0, 0, 0);
+  will-change: auto;
+}
+
+@layer base {
+  button, input, select, textarea, code, pre, kbd, samp {
+    font-family: var(--font-sans);
+  }
 }
 
 /* Subsetted @font-face rules:
@@ -699,10 +776,16 @@ html:not(.dark) .app-canvas-bg {
 
 .app-ambient-backdrop {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100vw;
+  height: 100lvh;
   pointer-events: none;
   z-index: 0;
   overflow: hidden;
+  transform: translate3d(0, 0, 0);
   background-image:
     radial-gradient(96% 68% at 50% -14%, rgba(var(--accent-rgb, 123, 113, 101), 0.14) 0%, rgba(var(--accent-rgb, 123, 113, 101), 0.05) 38%, transparent 76%),
     radial-gradient(76% 56% at 92% 14%, rgba(163, 159, 153, 0.10) 0%, transparent 70%),
@@ -735,7 +818,7 @@ html:not(.dark) .app-canvas-bg {
   opacity: calc(var(--bg-tex-alpha, 0.0168) * 2.15);
   background-size: 160px 160px;
   background-repeat: repeat;
-  background-image: url("/textures/sandstone-grain.png?v=2");
+  background-image: url("/textures/sandstone-grain.png?v=3");
 }
 
 html[data-bg-texture="none"] .app-ambient-grid::before {
@@ -743,14 +826,7 @@ html[data-bg-texture="none"] .app-ambient-grid::before {
 }
 
 .app-ambient-noise {
-  position: absolute;
-  inset: 0;
-  opacity: 0.012;
-  pointer-events: none;
-  background-image: url("/textures/sandstone-grain.png?v=2");
-  background-size: 128px 128px;
-  background-position: 67px 91px;
-  background-repeat: repeat;
+  display: none;
 }
 
 /* Subtle Architectural Card Pattern Overlay Utilities */
@@ -849,7 +925,7 @@ html[data-bg-texture="none"] .app-ambient-grid::before {
   top: 0;
   left: 0;
   right: 0;
-  height: 104px;
+  height: calc(var(--clyde-safe-top, 0px) + 104px);
   pointer-events: none;
   z-index: 25;
   -webkit-backdrop-filter: blur(22px) saturate(150%);
@@ -994,36 +1070,40 @@ html[data-bg-texture="none"] .app-ambient-grid::before {
 /* Liquid Glass Detached "+" Action Circle matching Bottom Dock */
 .glass-fab-btn {
   color: #111214;
-  background: radial-gradient(
-    86% 86% at 50% 22%,
-    rgba(255, 255, 255, 0.86) 0%,
-    rgba(248, 249, 251, 0.62) 60%,
-    rgba(226, 229, 236, 0.66) 100%
-  );
-  -webkit-backdrop-filter: blur(12px) saturate(132%);
-  backdrop-filter: blur(12px) saturate(132%);
-  border: 1px solid rgba(15, 23, 42, 0.09);
+  background:
+    radial-gradient(92% 92% at 32% 18%, rgba(var(--accent-rgb, 15, 23, 42), 0.16) 0%, transparent 60%),
+    radial-gradient(
+      88% 88% at 50% 22%,
+      rgba(255, 255, 255, 0.94) 0%,
+      rgba(248, 249, 251, 0.78) 62%,
+      rgba(232, 235, 241, 0.76) 100%
+    );
+  -webkit-backdrop-filter: blur(12px) saturate(138%);
+  backdrop-filter: blur(12px) saturate(138%);
+  border: 1px solid rgba(var(--accent-rgb, 15, 23, 42), 0.18);
   box-shadow:
-    0 10px 24px -10px rgba(15, 14, 12, 0.14),
-    0 3px 8px -3px rgba(15, 14, 12, 0.06),
-    inset 0 1px 1.5px rgba(255, 255, 255, 0.96),
-    inset 0 -2px 5px rgba(15, 23, 42, 0.06);
+    0 12px 26px -10px rgba(var(--accent-rgb, 15, 23, 42), 0.22),
+    0 4px 12px -4px rgba(15, 14, 12, 0.08),
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.98),
+    inset 0 -2px 5px rgba(15, 23, 42, 0.05);
 }
 
 .dark .glass-fab-btn {
   color: #FFFFFF;
-  background: radial-gradient(
-    86% 86% at 50% 20%,
-    rgba(255, 255, 255, 0.15) 0%,
-    rgba(46, 46, 51, 0.54) 55%,
-    rgba(20, 20, 23, 0.68) 100%
-  );
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background:
+    radial-gradient(90% 90% at 30% 18%, rgba(var(--accent-rgb, 255, 255, 255), 0.24) 0%, transparent 62%),
+    radial-gradient(
+      88% 88% at 50% 20%,
+      rgba(255, 255, 255, 0.18) 0%,
+      rgba(44, 44, 50, 0.66) 56%,
+      rgba(18, 18, 21, 0.78) 100%
+    );
+  border: 1px solid rgba(255, 255, 255, 0.20);
   box-shadow:
-    0 12px 26px -10px rgba(0, 0, 0, 0.62),
-    0 3px 10px -4px rgba(0, 0, 0, 0.36),
+    0 14px 28px -10px rgba(0, 0, 0, 0.68),
+    0 0 0 1px rgba(var(--accent-rgb, 255, 255, 255), 0.14),
     inset 0 1px 1.5px rgba(255, 255, 255, 0.28),
-    inset 0 -2px 6px rgba(0, 0, 0, 0.32);
+    inset 0 -2px 6px rgba(0, 0, 0, 0.34);
 }
 
 /* Signature Hero Smoked Obsidian / Alabaster Glass (Soft Bottom-Cast Hovering Shadow) */
@@ -1767,14 +1847,14 @@ button, a, input, select, textarea {
 }
 
 .animate-backdrop-blur {
-  -webkit-backdrop-filter: blur(3px) saturate(110%);
-  backdrop-filter: blur(3px) saturate(110%);
-  animation: backdropBlurEnter 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  -webkit-backdrop-filter: blur(10px) saturate(125%);
+  backdrop-filter: blur(10px) saturate(125%);
+  animation: backdropBlurEnter 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .modal-backdrop-blur {
-  -webkit-backdrop-filter: blur(3px) saturate(110%);
-  backdrop-filter: blur(3px) saturate(110%);
+  -webkit-backdrop-filter: blur(10px) saturate(125%);
+  backdrop-filter: blur(10px) saturate(125%);
 }
 
 .motion-stagger-item {
@@ -1835,7 +1915,7 @@ button, a, input, select, textarea {
 @keyframes modalSheetEnter {
   0% {
     opacity: 0;
-    transform: translate3d(0, 28px, 0) scale(0.99);
+    transform: translate3d(0, 44px, 0) scale(0.985);
   }
   100% {
     opacity: 1;
@@ -1844,7 +1924,8 @@ button, a, input, select, textarea {
 }
 
 .animate-slide-up {
-  animation: modalSheetEnter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: modalSheetEnter 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
 }
 
 @keyframes keypadSlideUp {
@@ -2436,6 +2517,17 @@ html[data-mobile-vt="true"].theme-switching .skeleton-shimmer,
 html[data-mobile-vt="true"].theme-switching .animate-pulse,
 html[data-mobile-vt="true"].theme-switching .clyde-writer-dot {
   animation-play-state: paused !important;
+}
+
+/* Temporarily suspend card blurs during dock/theme transitions so FPS stays locked at 60/120fps */
+html.perf-pause-blur .surface-hero-glass,
+html.perf-pause-blur .surface-glass,
+html.perf-pause-blur .surface-glass-interactive,
+html.perf-pause-blur .surface-card-glass,
+html.perf-pause-blur .surface-owner-card,
+html.perf-pause-blur .surface-settings-card {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 html[data-mobile-vt="true"].theme-switching .surface-hero-glass,

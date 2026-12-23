@@ -1,4 +1,10 @@
-// WebAuthn Platform Biometric Authentication Utility (Fingerprint / Face ID / Windows Hello)
+// WebAuthn + Native Android BiometricPrompt Authentication Utility
+
+import {
+  isNativeAndroid,
+  checkNativeBiometricAvailable,
+  authenticateNativeBiometric,
+} from './nativePlatform';
 
 const BIOMETRIC_ENABLED_KEY = 'clyde_biometric_enabled';
 const BIOMETRIC_CRED_ID_KEY = 'clyde_biometric_cred_id';
@@ -127,6 +133,34 @@ export async function registerBiometricCredential(
   }
 
   try {
+    // 1. Native Android BiometricPrompt (Fingerprint / Face Unlock — no simulated fallback)
+    if (isNativeAndroid()) {
+      const available = await checkNativeBiometricAvailable();
+      if (!available) {
+        return {
+          success: false,
+          mode: 'webauthn',
+          error: 'BIOMETRIC_NOT_AVAILABLE',
+        };
+      }
+      const res = await authenticateNativeBiometric({
+        title: 'Enable CLYDE Fingerprint Lock',
+        subtitle: 'Confirm your fingerprint to protect your ledger',
+        negativeButtonText: 'Cancel',
+      });
+      if (!res.success) {
+        return {
+          success: false,
+          mode: 'webauthn',
+          error: res.error || 'BIOMETRIC_FAILED',
+        };
+      }
+      localStorage.setItem(`${BIOMETRIC_CRED_ID_KEY}_${userId}`, 'native-android-biometric');
+      localStorage.setItem(BIOMETRIC_CRED_ID_KEY, 'native-android-biometric');
+      setBiometricEnabledState(true, userId);
+      return { success: true, mode: 'webauthn' };
+    }
+
     if (window.PublicKeyCredential && navigator.credentials && navigator.credentials.create) {
       const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false);
       if (available) {
@@ -201,6 +235,20 @@ export async function verifyBiometricCredential(
     localStorage.getItem(BIOMETRIC_CRED_ID_KEY);
 
   try {
+    // 1. Native Android BiometricPrompt (strict real verification, never bypasses on error)
+    if (isNativeAndroid()) {
+      const res = await authenticateNativeBiometric({
+        title: 'Unlock CLYDE',
+        subtitle: 'Verify your fingerprint to continue',
+        negativeButtonText: 'Cancel',
+      });
+      if (res.success) {
+        setSessionBiometricUnlocked(true);
+        return { success: true };
+      }
+      return { success: false, error: res.error || 'USER_CANCELLED' };
+    }
+
     if (
       storedCredId &&
       storedCredId !== 'simulated-biometric-sensor' &&

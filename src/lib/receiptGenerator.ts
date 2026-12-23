@@ -4,6 +4,7 @@ import { Language, formatNumber  } from './translations';
 import { getCurrencySymbol  } from './currency';
 import { getTagMeta, TagMeta  } from './tagSystem';
 import { auth } from '../firebase';
+import { isNativeAndroid, shareNativeFile } from './nativePlatform';
 import {
   buildPaymentStashUrl,
   getDefaultPaymentStash,
@@ -1271,6 +1272,9 @@ export async function copyReceiptImage(blob: Blob): Promise<boolean> {
  * Native file share via Web Share API (if supported on mobile/tablet).
  */
 export async function shareReceiptImage(blob: Blob, fileName: string, customerName: string): Promise<boolean> {
+  if (isNativeAndroid()) {
+    return shareNativeFile(blob, fileName, `CLYDE - ${customerName}`, `Transaction Receipt for ${customerName}`);
+  }
   try {
     if (typeof navigator !== 'undefined' && 'canShare' in navigator && typeof File !== 'undefined') {
       const file = new File([blob], fileName, { type: 'image/png' });
@@ -1396,7 +1400,13 @@ export async function generateCreditCardStatementPdf(
     return `${w} ${size}px ${family}`;
   };
 
+  const monoFontDisabled =
+    typeof localStorage !== 'undefined' && localStorage.getItem('clyde_mono_font_disabled') === 'true';
+
   const fontMono = (size: number, weight: 'normal' | '500' | '600' | 'bold' = 'normal') => {
+    if (monoFontDisabled && lang !== 'bn') {
+      return fontSans(size, weight);
+    }
     const w = weight === 'normal' ? '400' : '500';
     if (lang === 'bn') {
       const bnFamily = isClassicFonts
@@ -1715,7 +1725,7 @@ export async function generateCreditCardStatementPdf(
 
     ctx.textAlign = 'right';
     ctx.fillText(lang === 'bn' ? 'পরিমাণ' : 'AMOUNT', colAmountX, hdrY);
-    ctx.fillText(lang === 'bn' ? 'ফি' : 'FEES', colFeesX, hdrY);
+    ctx.fillText(lang === 'bn' ? 'ধরন' : 'TYPE', colFeesX, hdrY);
     ctx.fillText(lang === 'bn' ? 'মোট' : 'TOTAL', colTotalX, hdrY);
     ctx.restore();
 
@@ -1796,9 +1806,17 @@ export async function generateCreditCardStatementPdf(
       ctx.fillStyle = inkPrimary;
       drawPdfAmount(ctx, amountStr, colAmountX, baselineY, 'right', 10, '500');
 
-      // Fees (Geist Mono)
-      ctx.fillStyle = inkSecondary;
-      drawPdfAmount(ctx, `${currencySymbol}${safeFormatNumber(0, lang)}`, colFeesX, baselineY, 'right', 10, '500');
+      // Type (Debit / Credit)
+      ctx.textAlign = 'right';
+      ctx.font = fontSans(9.5, '600');
+      ctx.fillStyle = isDue ? '#b91c1c' : '#047857';
+      ctx.fillText(
+        isDue
+          ? (lang === 'bn' ? 'ডেবিট' : 'Debit')
+          : (lang === 'bn' ? 'ক্রেডিট' : 'Credit'),
+        colFeesX,
+        baselineY
+      );
 
       // Total (Geist Mono)
       ctx.fillStyle = inkPrimary;
@@ -1826,7 +1844,10 @@ export async function generateCreditCardStatementPdf(
         : `${currencySymbol}${safeFormatNumber(netAmount, lang)}`;
     ctx.fillStyle = inkPrimary;
     drawPdfAmount(ctx, netAmountStr, colAmountX, curY, 'right', 10.25, 'bold');
-    drawPdfAmount(ctx, `${currencySymbol}${safeFormatNumber(0, lang)}`, colFeesX, curY, 'right', 10.25, 'bold');
+    ctx.textAlign = 'right';
+    ctx.font = fontSans(9, '500');
+    ctx.fillStyle = inkMuted;
+    ctx.fillText('—', colFeesX, curY);
     drawPdfAmount(ctx, `${currencySymbol}${safeFormatNumber(statementBalance, lang)}`, colTotalX, curY, 'right', 10.25, 'bold');
 
     drawRule(ctx, curY + 10, hairline, 0.75);
@@ -1978,6 +1999,14 @@ export async function copyPlainTextReceipt(text: string): Promise<boolean> {
  * Native file share for PDF receipt via Web Share API.
  */
 export async function shareReceiptPdf(blob: Blob, fileName: string, customerName: string): Promise<boolean> {
+  if (isNativeAndroid()) {
+    return shareNativeFile(
+      blob,
+      fileName,
+      `CLYDE - ${customerName} Statement`,
+      `Credit Card Statement PDF for ${customerName}`
+    );
+  }
   try {
     if (typeof navigator !== 'undefined' && 'canShare' in navigator && typeof File !== 'undefined') {
       const file = new File([blob], fileName, { type: 'application/pdf' });

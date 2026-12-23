@@ -330,7 +330,6 @@ function flushClientCardShrink() {
     if (top >= topTriggerY) {
       if (shrinkEl.style.transform) shrinkEl.style.transform = '';
       if (shrinkEl.style.opacity) shrinkEl.style.opacity = '';
-      if (shrinkEl.style.willChange) shrinkEl.style.willChange = '';
       continue;
     }
 
@@ -340,7 +339,6 @@ function flushClientCardShrink() {
     if (progress <= 0.001) {
       if (shrinkEl.style.transform) shrinkEl.style.transform = '';
       if (shrinkEl.style.opacity) shrinkEl.style.opacity = '';
-      if (shrinkEl.style.willChange) shrinkEl.style.willChange = '';
       continue;
     }
 
@@ -349,7 +347,6 @@ function flushClientCardShrink() {
     const opacity = Math.max(0, 1 - progress * 0.98);
 
     shrinkEl.style.transformOrigin = '50% 0%';
-    shrinkEl.style.willChange = progress < 1 ? 'transform, opacity' : 'auto';
     shrinkEl.style.transform = `translate3d(0, ${translateY.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`;
     shrinkEl.style.opacity = opacity.toFixed(3);
   }
@@ -362,16 +359,8 @@ function scheduleClientCardShrink() {
 
 function onClientScrollOrResize() {
   if (activeClientCards.size === 0) return;
-  // Immediate synchronous pass eliminates 1-frame lag during ultra-fast wheel/touch flings
-  flushClientCardShrink();
-
-  if (clientShrinkSettleTimer !== null) {
-    window.clearTimeout(clientShrinkSettleTimer);
-  }
-  clientShrinkSettleTimer = window.setTimeout(() => {
-    clientShrinkSettleTimer = null;
-    flushClientCardShrink();
-  }, 48);
+  // Strictly frame-synced rAF batching prevents double layout reads per touch event on Android WebView
+  scheduleClientCardShrink();
 }
 
 function ensureClientShrinkListeners(bind: boolean) {
@@ -465,6 +454,38 @@ export function ClientCardStage({
       revealCallbacks.delete(revealEl);
       sharedRevealObserver?.unobserve(revealEl);
     };
+
+    const isAndroidApp =
+      typeof document !== 'undefined' && document.documentElement.classList.contains('capacitor-android');
+
+    // On native Android: ZERO per-frame scroll listeners or getBoundingClientRect() storms!
+    // Pure IntersectionObserver GPU opacity + translate3d reveal runs at a locked 60/120fps.
+    if (isAndroidApp) {
+      if (settledRef.current) {
+        revealEl.classList.add('is-visible', 'reveal-settled');
+      } else if (revealedRef.current) {
+        revealEl.classList.add('is-visible');
+        finishBlurReveal();
+      } else {
+        const rect = revealEl.getBoundingClientRect();
+        if (rect.top < (window.innerHeight || 900) - 8) {
+          settleImmediately();
+        } else {
+          const revealObserver = getSharedRevealObserver();
+          if (!revealObserver) {
+            settleImmediately();
+          } else {
+            revealCallbacks.set(revealEl, revealAnimated);
+            revealObserver.observe(revealEl);
+          }
+        }
+      }
+      return () => {
+        if (settleTimer !== null) window.clearTimeout(settleTimer);
+        revealCallbacks.delete(revealEl);
+        sharedRevealObserver?.unobserve(revealEl);
+      };
+    }
 
     const reg: ClientCardRegistration = {
       revealEl,

@@ -1,3 +1,5 @@
+import { isNativeAndroid, triggerNativeVibration } from './nativePlatform';
+
 export const isIOSDevice = (): boolean => {
   if (typeof navigator === 'undefined') return false;
   return (
@@ -9,23 +11,18 @@ export const isIOSDevice = (): boolean => {
 export const isHapticsEnabled = (): boolean => {
   if (typeof localStorage === 'undefined') return true;
   const stored = localStorage.getItem('haptics');
-  // Default to true unless explicitly disabled
   return stored === null ? true : stored === 'true';
 };
 
 let lastIosHapticTimestamp = 0;
+let lastGlobalHapticTimestamp = 0;
+let lastGlobalHapticKind: 'single' | 'double' | 'keypad' | 'tick' | 'other' = 'other';
 
-/**
- * Fires a single native iOS Taptic Engine switch tick using WebKit's
- * <label><input type="checkbox" switch></label> activation exploit.
- * Must be invoked within an active user gesture on iOS Safari / Standalone PWA.
- */
 function fireSingleIosSwitchClick() {
   if (typeof document === 'undefined') return;
   try {
     const label = document.createElement('label');
     label.ariaHidden = 'true';
-    // Keep out of visual layout without using pointer-events:none (which blocks WebKit switch activation)
     label.style.position = 'fixed';
     label.style.bottom = '0px';
     label.style.left = '0px';
@@ -46,9 +43,7 @@ function fireSingleIosSwitchClick() {
     container.appendChild(label);
     label.click();
     container.removeChild(label);
-  } catch (e) {
-    // Ignore DOM errors on unsupported environments
-  }
+  } catch {}
 }
 
 function triggerIosHaptic(deduplicateWindowMs = 60) {
@@ -58,14 +53,11 @@ function triggerIosHaptic(deduplicateWindowMs = 60) {
   fireSingleIosSwitchClick();
 }
 
-// Install a lightweight global touch/pointer listener on iOS so buttons that call
-// triggerHaptic() after an async await still fire during the synchronous WebKit user gesture.
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   const handleIosInteractiveGesture = (e: Event) => {
     if (!isIOSDevice() || !isHapticsEnabled()) return;
     const target = e.target as HTMLElement | null;
     if (!target || typeof target.closest !== 'function') return;
-    // Skip custom keypad keys since they handle haptics directly on pointerdown
     if (target.closest('[data-keypad-root="true"]')) return;
 
     const interactive = target.closest(
@@ -77,6 +69,20 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   };
 
   document.addEventListener('click', handleIosInteractiveGesture, { capture: true, passive: true });
+
+  // Guarantee EVERY modal close/X/cancel button delivers crisp feedback even if a handler omits triggerHaptic
+  const handleCloseButtonHaptic = (e: Event) => {
+    if (isIOSDevice() || !isHapticsEnabled()) return;
+    const target = e.target as HTMLElement | null;
+    if (!target || typeof target.closest !== 'function') return;
+    const closeBtn = target.closest(
+      'button[aria-label="Close"], button[aria-label="বন্ধ করুন"], button[title="Close"], button[title="বন্ধ করুন"], button[data-modal-close="true"], button[id*="close"]'
+    ) as HTMLButtonElement | null;
+    if (closeBtn && !closeBtn.disabled) {
+      triggerHaptic('soft');
+    }
+  };
+  document.addEventListener('click', handleCloseButtonHaptic, { capture: true, passive: true });
 }
 
 export type HapticType = 'single' | 'double' | 'tick' | 'keypad' | 'soft' | 'medium' | 'punchy' | 'level3' | number | number[];
@@ -86,69 +92,105 @@ let lastTickHapticTimestamp = 0;
 export const triggerHaptic = (type: HapticType = 'single') => {
   if (!isHapticsEnabled()) return;
 
+  const now = performance.now();
+
   if (type === 'tick') {
-    const now = performance.now();
-    if (now - lastTickHapticTimestamp < 45) return;
+    if (now - lastTickHapticTimestamp < 42) return;
     lastTickHapticTimestamp = now;
   }
 
-  // 1. iOS Safari / Standalone PWA Taptic Engine workaround
+  // Smart deduplication: prevents accidental single+single=double or double+single=triple
+  // when a reusable component (like NeumorphicToggle) AND its parent handler both call triggerHaptic.
+  const incomingKind: 'single' | 'double' | 'keypad' | 'tick' | 'other' =
+    type === 'double' || Array.isArray(type)
+      ? 'double'
+      : type === 'keypad'
+      ? 'keypad'
+      : type === 'tick'
+      ? 'tick'
+      : type === 'single' || type === 'soft'
+      ? 'single'
+      : 'other';
+
+  const sinceLast = now - lastGlobalHapticTimestamp;
+  if (incomingKind !== 'keypad' && incomingKind !== 'tick') {
+    if (sinceLast < 120) {
+      return;
+    }
+  }
+  lastGlobalHapticTimestamp = now;
+  lastGlobalHapticKind = incomingKind;
+
   if (isIOSDevice()) {
     triggerIosHaptic(type === 'keypad' || type === 'tick' ? 45 : 80);
     return;
   }
 
-  // 2. Standard Web Vibration API (Android Chrome, etc.)
-  const intensity = type === 'level3' ? 3 : parseInt(localStorage.getItem('haptic_intensity') || '3', 10);
+  // Intensity-calibrated vibration (Levels 1-5)
+  // Large duration spread (10ms -> 95ms) + amplitude spread (65 -> 255) ensures EVERY level feels unmistakably distinct
+  const rawIntensity = parseInt(localStorage.getItem('haptic_intensity') || '3', 10);
+  const clampedIntensity = Number.isFinite(rawIntensity) ? Math.max(1, Math.min(5, rawIntensity)) : 3;
+  const intensity = type === 'level3' ? 3 : clampedIntensity;
 
-  // Scaled crisp native-like vibration durations (in ms), lowered by 25% across all 5 levels:
-  // Level 1: 1.8ms, Level 2: 4.8ms, Level 3: 9.6ms, Level 4: 16.8ms, Level 5: 30ms
-  const baseDuration =
-    (intensity === 1
-      ? 3
-      : intensity === 2
-      ? 8
-      : intensity === 3
-      ? 16
-      : intensity === 4
-      ? 28
-      : 50) * 0.6;
+  // Calibrated 1..5 intensity curve:
+  // Level 1 (~10ms/65) preserved; old Level 2 (22ms/118) is now Level 4;
+  // Levels 2 & 3 step evenly in between, and Level 5 is firmer/harsher.
+  const LEVEL_DURATION_MS = [0, 10, 13, 17, 22, 34][intensity];
+  const LEVEL_AMPLITUDE = [0, 65, 82, 100, 118, 195][intensity];
 
-  let pattern: number | number[];
+  let nativePattern: number | number[];
+  let nativeAmplitude = LEVEL_AMPLITUDE;
+  let webPattern: number | number[];
 
   if (typeof type === 'number') {
-    const ratio = baseDuration / 10;
-    pattern = Math.max(1, Math.round(type * ratio));
+    const scale = [0, 0.35, 0.50, 0.66, 0.85, 1.35][intensity];
+    const ms = Math.max(10, Math.round(type * scale));
+    nativePattern = ms;
+    webPattern = ms;
   } else if (Array.isArray(type)) {
-    const ratio = baseDuration / 10;
-    pattern = type.map((val, idx) => {
-      if (idx % 2 === 0) {
-        return Math.max(1, Math.round(val * ratio));
-      }
-      return val;
-    });
-  } else if (type === 'keypad' || type === 'tick') {
-    // Ultra-light micro-pulse for keyboard typing & slider ticks
-    pattern = Math.max(1, Math.round(baseDuration * 0.4));
+    const scale = [0, 0.35, 0.50, 0.66, 0.85, 1.35][intensity];
+    const scaled = type.map((val, idx) =>
+      idx % 2 === 0 ? Math.max(10, Math.round(val * scale)) : Math.max(36, Math.round(val))
+    );
+    nativePattern = scaled;
+    webPattern = scaled;
+  } else if (type === 'keypad') {
+    nativePattern = [0, 10, 13, 17, 22, 32][intensity];
+    nativeAmplitude = [0, 60, 78, 96, 115, 190][intensity];
+    webPattern = nativePattern;
+  } else if (type === 'tick') {
+    nativePattern = [0, 8, 10, 13, 17, 24][intensity];
+    nativeAmplitude = [0, 52, 68, 84, 102, 165][intensity];
+    webPattern = nativePattern;
   } else if (type === 'soft') {
-    pattern = Math.max(1, Math.round(baseDuration * 0.65));
+    nativePattern = [0, 9, 12, 15, 19, 28][intensity];
+    nativeAmplitude = [0, 60, 76, 94, 112, 180][intensity];
+    webPattern = nativePattern;
   } else if (type === 'medium') {
-    pattern = Math.max(6, Math.round(baseDuration * 1.25));
+    nativePattern = [0, 11, 15, 19, 24, 38][intensity];
+    nativeAmplitude = [0, 72, 90, 108, 132, 215][intensity];
+    webPattern = nativePattern;
   } else if (type === 'punchy') {
-    // Punchy, satisfying tactile snap for gesture thresholds / critical release points
-    pattern = Math.max(8, Math.round(baseDuration * 1.4));
+    nativePattern = [0, 13, 18, 24, 30, 46][intensity];
+    nativeAmplitude = [0, 82, 102, 124, 150, 240][intensity];
+    webPattern = nativePattern;
   } else if (type === 'double') {
-    const pulse = Math.max(1, Math.round(baseDuration));
-    pattern = [pulse, 35, pulse];
+    const pulse = [0, 10, 13, 17, 22, 34][intensity];
+    nativePattern = [pulse, 58, pulse];
+    webPattern = nativePattern;
   } else {
-    pattern = Math.max(1, Math.round(baseDuration));
+    nativePattern = LEVEL_DURATION_MS;
+    webPattern = LEVEL_DURATION_MS;
+  }
+
+  if (isNativeAndroid()) {
+    triggerNativeVibration(nativePattern, nativeAmplitude);
+    return;
   }
 
   try {
     if (window.navigator?.vibrate) {
-      window.navigator.vibrate(pattern);
+      window.navigator.vibrate(webPattern);
     }
-  } catch (e) {
-    // Ignore vibration errors
-  }
+  } catch {}
 };

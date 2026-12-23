@@ -22,6 +22,7 @@ import { useCurrency, useNumberFormat  } from '../lib/currency';
 import { triggerHaptic  } from '../lib/haptics';
 import { toast  } from 'sonner';
 import { showNotification  } from '../lib/notifications';
+import { isNativeAndroid } from '../lib/nativePlatform';
 import { useBackLayer } from '../lib/backNavigation';
 import { StaggerReveal  } from './MotionPrimitives';
 import ModalPortal from './ModalPortal';
@@ -249,7 +250,13 @@ export default function RemindersManager({
     const message = `${lang === 'bn' ? 'খাতা রিমাইন্ডার' : 'LEDGER REMINDER'}: ${randomPick.customerName}! ${lang === 'bn' ? 'নোট' : 'Note'}: "${randomPick.notes}"`;
     setTestAlertText(message);
 
-    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+    if (isNativeAndroid()) {
+      showNotification(lang === 'bn' ? 'CLYDE অ্যালার্ট' : 'CLYDE Alert', {
+        body: lang === 'bn'
+          ? `বকেয়া আদায়ের জন্য ${randomPick.customerName}-এর সাথে যোগাযোগ করতে মনে রাখুন!`
+          : `Remember to contact ${randomPick.customerName} for pending dues!`,
+      });
+    } else if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
       showNotification(lang === 'bn' ? 'CLYDE অ্যালার্ট' : 'CLYDE Alert', {
         body: lang === 'bn'
           ? `বকেয়া আদায়ের জন্য ${randomPick.customerName}-এর সাথে যোগাযোগ করতে মনে রাখুন!`
@@ -264,8 +271,8 @@ export default function RemindersManager({
   };
 
   const labelCls = lang === 'bn'
-    ? 'text-[11px] font-medium tracking-normal text-slate-500 dark:text-slate-400'
-    : 'micro-mono-label font-medium';
+    ? 'text-xs font-medium tracking-normal text-slate-500 dark:text-slate-400'
+    : 'micro-mono-label font-normal text-slate-500 dark:text-slate-400';
 
   const glassInputCls =
     'w-full px-3.5 py-2.5 bg-slate-900/[0.03] dark:bg-white/[0.04] border border-slate-900/[0.08] dark:border-white/[0.08] rounded-2xl text-slate-950 dark:text-white text-xs font-medium outline-none focus:border-slate-900/30 dark:focus:border-white/30 transition-colors';

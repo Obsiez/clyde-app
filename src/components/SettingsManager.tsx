@@ -103,6 +103,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { translations, formatNumber, Language  } from '../lib/translations';
 import { triggerHaptic, isIOSDevice, isHapticsEnabled  } from '../lib/haptics';
 import { showNotification  } from '../lib/notifications';
+import { isNativePlatform } from '../lib/nativePlatform';
 import { isCustomKeypadEnabled, setCustomKeypadEnabledState  } from './CalculatorKeypad';
 import ScrollSafeSlider from './ScrollSafeSlider';
 import NeumorphicToggle from './NeumorphicToggle';
@@ -293,13 +294,8 @@ const SoundEffectsSettingsCard = React.memo(function SoundEffectsSettingsCard({
                   </div>
                   <div className="min-w-0">
                     <h3 className="font-display text-base font-medium text-slate-950 dark:text-white tracking-tight truncate">
-                      {lang === 'bn' ? 'সাউন্ড ইফেক্টস ও অ্যাকোস্টিকস' : 'Sound Effects & Acoustics'}
+                      {lang === 'bn' ? 'সাউন্ড ইফেক্টস' : 'Sound Effects'}
                     </h3>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                      {lang === 'bn'
-                        ? 'সাউন্ড প্রোফাইল, ভলিউম এবং প্রতিটি চ্যানেলের টোন'
-                        : 'Sound character, master volume & per-channel pitch'}
-                    </p>
                   </div>
                 </div>
                 <button
@@ -366,7 +362,7 @@ const SoundEffectsSettingsCard = React.memo(function SoundEffectsSettingsCard({
                     <span className="font-mono text-[11px] tabular-nums">{formatNumber(soundState.volume, lang)}%</span>
                   </div>
                   <ScrollSafeSlider
-                    min={10}
+                    min={0}
                     max={100}
                     step={5}
                     value={soundState.volume}
@@ -760,6 +756,8 @@ const SettingsManager = React.memo(function SettingsManager({
   const [popupSurface, setPopupSurface] = useState<PopupSurfaceId>(getSavedPopupSurface);
   const [transitionsOff, setTransitionsOff] = useState<boolean>(() => areTransitionsDisabled());
   const [watermarkOn, setWatermarkOn] = useState<boolean>(() => isWatermarkEnabled());
+  const [showFactoryResetModal, setShowFactoryResetModal] = useState(false);
+  const [factoryResetText, setFactoryResetText] = useState('');
 
   useEffect(() => {
     const darkNow = theme === 'dark';
@@ -1348,7 +1346,8 @@ const SettingsManager = React.memo(function SettingsManager({
                 value={currencyCode}
                 onChange={(nextCode) => setSavedCurrencyCode(nextCode)}
                 variant="neutral"
-                className="rounded-2xl bg-slate-900/[0.04] dark:bg-white/[0.04] border-slate-900/[0.06] dark:border-white/[0.06]"
+                trackRadiusClassName="rounded-2xl"
+                className="bg-slate-900/[0.04] dark:bg-white/[0.04] border-slate-900/[0.06] dark:border-white/[0.06]"
                 thumbClassName="rounded-xl bg-slate-950/[0.08] dark:bg-white/[0.13] border border-slate-900/[0.12] dark:border-white/[0.14]"
                 buttonClassName="h-8 rounded-xl text-[11px] sm:text-xs font-display px-0.5"
                 options={CURRENCY_OPTIONS.map((cur) => ({
@@ -1459,7 +1458,20 @@ const SettingsManager = React.memo(function SettingsManager({
                     onChange={(val) => {
                       triggerHaptic('tick');
                       setSurfaceIntensity(val);
-                      applyThemePalette(currentThemePalette, val);
+                      if (typeof document !== 'undefined') {
+                        document.documentElement.classList.add('shade-dragging');
+                        const w = window as any;
+                        if (w.__clydeShadeRaf) cancelAnimationFrame(w.__clydeShadeRaf);
+                        w.__clydeShadeRaf = requestAnimationFrame(() => {
+                          applyThemePalette(currentThemePalette, val);
+                        });
+                        if (w.__clydeShadeSettleTimer) clearTimeout(w.__clydeShadeSettleTimer);
+                        w.__clydeShadeSettleTimer = setTimeout(() => {
+                          document.documentElement.classList.remove('shade-dragging');
+                        }, 140);
+                      } else {
+                        applyThemePalette(currentThemePalette, val);
+                      }
                     }}
                   />
                 </div>
@@ -1610,10 +1622,10 @@ const SettingsManager = React.memo(function SettingsManager({
                     <span className="font-mono text-[11px] tabular-nums">{formatNumber(iconFillOpacity, lang)}%</span>
                   </div>
                   <ScrollSafeSlider
-                    min={10}
-                    max={85}
+                    min={0}
+                    max={100}
                     step={5}
-                    value={Math.min(85, Math.max(10, iconFillOpacity))}
+                    value={Math.min(100, Math.max(0, iconFillOpacity))}
                     ariaLabel={lang === 'bn' ? 'ডুওটোন ফিল স্বচ্ছতা' : 'Duotone Fill Opacity'}
                     onChange={(val) => {
                       triggerHaptic('tick');
@@ -1980,8 +1992,8 @@ const SettingsManager = React.memo(function SettingsManager({
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                   {lang === 'bn'
-                    ? 'ইংরেজি অক্ষরে বাংলা নামের উচ্চারণ লিখে খুঁজুন (যেমন "rahim" লিখলে "রহিম" পাওয়া যাবে)। নিখুঁত ইংরেজি সার্চের জন্য বন্ধ রাখুন।'
-                    : 'Find Bengali names when typing in English letters (e.g. typing "rahim" finds "রহিম"). Turn off for exact English matching.'}
+                    ? 'ইংরেজি অক্ষরে বাংলা নাম লিখে খুঁজুন।'
+                    : 'Search Bangla names using English letters.'}
                 </p>
               </div>
               <NeumorphicToggle
@@ -2000,8 +2012,8 @@ const SettingsManager = React.memo(function SettingsManager({
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                     {lang === 'bn'
-                      ? 'চালু থাকলে ওয়েবসাইটে প্রবেশের সময় আলাদা বায়োমেট্রিক লগইন স্ক্রিনে ফিঙ্গারপ্রিন্ট বা ফেস আইডি দিয়ে আনলক করতে হবে।'
-                      : 'Require Fingerprint or Face ID verification on a dedicated biometric login screen before accessing the ledger.'}
+                      ? 'অ্যাপ খোলার সময় ফিঙ্গারপ্রিন্ট বা ফেস আনলক প্রয়োজন হবে।'
+                      : 'Require fingerprint or face verification to unlock.'}
                   </p>
                 </div>
 
@@ -2066,8 +2078,8 @@ const SettingsManager = React.memo(function SettingsManager({
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                     {lang === 'bn'
-                      ? 'গ্রাহকের খতিয়ানে শুধুমাত্র নির্ধারিত সংখ্যক সাম্প্রতিক লেনদেন (যেমন: ১৫টি) রেখে পুরনো লেনদেনগুলো স্বয়ংক্রিয়ভাবে আর্কাইভে সংরক্ষণ করুন।'
-                      : 'Keep only a set number of recent entries (e.g. 15) in each customer ledger statement and automatically archive older entries.'}
+                      ? 'সাম্প্রতিক লেনদেন সামনে রেখে পুরনোগুলো স্বয়ংক্রিয়ভাবে আর্কাইভ করুন।'
+                      : 'Keep recent entries visible and archive older statements automatically.'}
                   </p>
                 </div>
 
@@ -2298,7 +2310,7 @@ const SettingsManager = React.memo(function SettingsManager({
           {lang === 'bn' ? 'অ্যাপ ও রিকভারি' : 'App & Recovery'}
         </div>
 
-        {!isDismissed && !isStandalone && (
+        {!isDismissed && !isStandalone && !isNativePlatform() && (
           <div>
             <div className="relative surface-settings-card geo-card-pattern geo-pattern-arcs border p-5 rounded-[28px] flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-hidden">
               <button
@@ -2364,8 +2376,8 @@ const SettingsManager = React.memo(function SettingsManager({
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   {lang === 'bn'
-                    ? 'ভুলবশত মুছে ফেলা গ্রাহক এখান থেকে উদ্ধার করা যাবে। ১৪ দিন পর স্থায়ীভাবে ডিলিট হবে।'
-                    : 'Recover mistakenly deleted customers. Items are permanently deleted after 14 days.'}
+                    ? 'মুছে ফেলা গ্রাহক ১৪ দিন পর্যন্ত এখানে থাকবে।'
+                    : 'Deleted accounts remain recoverable for 14 days.'}
                 </p>
               </div>
 
@@ -2463,10 +2475,124 @@ const SettingsManager = React.memo(function SettingsManager({
             )}
           </div>
         </div>
+
+        {/* Factory Reset Card */}
+        <div>
+          <div className="surface-settings-card border border-rose-500/20 dark:border-rose-400/20 p-5 rounded-[28px] space-y-4 overflow-hidden relative">
+            <div className="flex items-start justify-between gap-3.5">
+              <div className="flex items-start gap-3.5 min-w-0">
+                <div className="w-11 h-11 rounded-2xl bg-rose-500/12 dark:bg-rose-500/15 border border-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                  <SolarIcon icon={RestartIcon} weight="Bold" className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="font-display text-sm font-medium text-slate-950 dark:text-white">
+                    {lang === 'bn' ? 'ফ্যাক্টরি রিসেট' : 'Factory Reset'}
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                    {lang === 'bn'
+                      ? 'এই ডিভাইস থেকে সমস্ত সংরক্ষিত ডেটা, লগইন সেশন ও পছন্দসমূহ মুছে নতুন অবস্থায় ফিরিয়ে নিন।'
+                      : 'Erase all local preferences, cached data, and active session on this device.'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-slate-900/[0.06] dark:border-white/[0.06]">
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                <span className="px-2.5 py-1 rounded-full bg-slate-900/[0.04] dark:bg-white/[0.05]">
+                  {lang === 'bn' ? 'সেটিংস রিসেট' : 'Reset Settings'}
+                </span>
+                <span className="px-2.5 py-1 rounded-full bg-slate-900/[0.04] dark:bg-white/[0.05]">
+                  {lang === 'bn' ? 'স্থানীয় ক্যাশ পরিষ্কার' : 'Clear Local Cache'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('double');
+                  setFactoryResetText('');
+                  setShowFactoryResetModal(true);
+                }}
+                className="px-4 py-2 bg-rose-600/10 hover:bg-rose-600/18 border border-rose-500/35 text-rose-600 dark:text-rose-400 font-medium rounded-full text-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5 shrink-0 touch-press"
+              >
+                <SolarIcon icon={RestartIcon} weight="Bold" className="w-3.5 h-3.5" />
+                <span>{lang === 'bn' ? 'ফ্যাক্টরি রিসেট' : 'Reset App'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
         </div>
       ) : (
         <div aria-hidden="true" className="min-h-[100dvh]" />
+      )}
+
+      {/* Factory Reset Confirmation Modal (requires typed RESET confirmation) */}
+      {showFactoryResetModal && (
+        <ModalPortal lockScroll={true}>
+          <div className="fixed inset-0 z-[130] flex items-end sm:items-center justify-center p-0 sm:p-4 no-select overflow-hidden">
+            <div
+              className="absolute inset-0 bg-slate-950/35 dark:bg-black/50 animate-backdrop-blur"
+              onClick={() => setShowFactoryResetModal(false)}
+            />
+            <div
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              className="animate-slide-up relative z-10 glass-modal w-full sm:max-w-sm rounded-t-[2rem] sm:rounded-3xl border shadow-2xl p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-6 space-y-4"
+            >
+              <div className="flex justify-center -mt-2 pb-1 sm:hidden">
+                <div className="w-10 h-1 bg-slate-400/40 dark:bg-white/20 rounded-full" />
+              </div>
+              <div className="space-y-1.5 text-center">
+                <div className="w-12 h-12 rounded-2xl bg-rose-500/12 border border-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+                  <SolarIcon icon={RestartIcon} weight="Bold" className="w-5 h-5" />
+                </div>
+                <h3 className="font-display text-lg font-medium text-slate-950 dark:text-white">
+                  {lang === 'bn' ? 'ফ্যাক্টরি রিসেট নিশ্চিত করুন' : 'Confirm Factory Reset'}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  {lang === 'bn'
+                    ? 'এই ডিভাইসের সমস্ত সেটিংস ও স্থানীয় ডেটা স্থায়ীভাবে মুছে যাবে। নিশ্চিত করতে নিচে RESET লিখুন।'
+                    : 'This will permanently erase all saved preferences and local data on this device. Type RESET below to continue.'}
+                </p>
+              </div>
+              <input
+                type="text"
+                autoComplete="off"
+                placeholder="RESET"
+                value={factoryResetText}
+                onChange={(e) => setFactoryResetText(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-2xl border border-slate-900/12 dark:border-white/15 bg-white/60 dark:bg-white/[0.05] text-slate-950 dark:text-white text-center font-mono text-sm tracking-widest focus:outline-none focus:border-rose-500"
+              />
+              <div className="flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowFactoryResetModal(false)}
+                  className="flex-1 py-2.5 rounded-full surface-subcard border text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer touch-press"
+                >
+                  {lang === 'bn' ? 'বাতিল' : 'Cancel'}
+                </button>
+                <button
+                  type="button"
+                  disabled={factoryResetText.trim().toUpperCase() !== 'RESET'}
+                  onClick={() => {
+                    triggerHaptic('double');
+                    try {
+                      localStorage.clear();
+                      sessionStorage.clear();
+                    } catch {}
+                    setShowFactoryResetModal(false);
+                    window.location.reload();
+                  }}
+                  className="flex-1 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs font-medium cursor-pointer touch-press"
+                >
+                  {lang === 'bn' ? 'রিসেট করুন' : 'Reset Everything'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </ModalPortal>
       )}
 
       {/* Trash Action Confirmation Modal */}

@@ -1,4 +1,5 @@
 import React from 'react';
+import { triggerHaptic } from '../lib/haptics';
 
 interface NeumorphicToggleVisualProps {
   checked: boolean;
@@ -80,7 +81,10 @@ export default function NeumorphicToggle({
       title={title}
       disabled={disabled}
       data-sound={dataSound}
-      onClick={onClick}
+      onClick={(e) => {
+        if (!disabled) triggerHaptic('single');
+        onClick(e);
+      }}
       className={`inline-flex items-center justify-center shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none select-none ${className}`}
     >
       <NeumorphicToggleVisual checked={checked} size={size} tone={tone} />

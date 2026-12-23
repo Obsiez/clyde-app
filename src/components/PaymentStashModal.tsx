@@ -20,6 +20,7 @@ import {
   CloseCircleIcon,
 } from '@solar-icons/react/dynamic';
 import { SolarIcon  } from './SolarIcon';
+import { GripVertical } from 'lucide-react';
 import SlidableSegmentedControl from './SlidableSegmentedControl';
 import { toast  } from 'sonner';
 import {
@@ -302,8 +303,11 @@ export default function PaymentStashModal({
     const curList = kind === 'mfs' ? profile.mfsAccounts : profile.bankAccounts;
     if (curList.length <= 1) return;
 
+    const isDirectGrip = Boolean((e.target as HTMLElement | null)?.closest('[data-card-drag-handle="true"]'));
+
     if (holdTimerRef.current !== null) {
       window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
     }
 
     const startX = e.clientX;
@@ -322,8 +326,7 @@ export default function PaymentStashModal({
       slots: [],
     };
 
-    // Measure card bounding boxes ONLY if the user holds past 240ms (zero forced layout on taps/scrolls!)
-    holdTimerRef.current = window.setTimeout(() => {
+    const activateDragSession = () => {
       holdTimerRef.current = null;
       const session = dragSessionRef.current;
       if (!session || session.id !== id || session.kind !== kind) return;
@@ -367,7 +370,16 @@ export default function PaymentStashModal({
         slotOffsetTop: Math.max(0, sourceSlot.top - listRect.top),
         cardHeight: sourceSlot.height,
       });
-    }, 240);
+    };
+
+    if (isDirectGrip) {
+      e.stopPropagation();
+      activateDragSession();
+      return;
+    }
+
+    // Measure card bounding boxes ONLY if the user holds past 240ms (zero forced layout on taps/scrolls!)
+    holdTimerRef.current = window.setTimeout(activateDragSession, 240);
   };
 
   // Cancel any active or pending reorder drag when any account edit/add panel opens or modal closes
@@ -1152,6 +1164,8 @@ export default function PaymentStashModal({
         <div className="flex gap-2">
           <input
             type="tel"
+            inputMode="numeric"
+            data-numpad="false"
             value={mfsNumber}
             onChange={(e) => setMfsNumber(cleanMfsNumberInput(e.target.value, mfsProvider))}
             placeholder={lang === 'bn' ? 'মোবাইল নম্বর লিখুন' : 'Enter mobile number'}
@@ -1372,6 +1386,8 @@ export default function PaymentStashModal({
         </label>
         <input
           type="text"
+          inputMode="numeric"
+          data-numpad="false"
           value={accountNumber}
           onChange={(e) => setAccountNumber(e.target.value)}
           placeholder={lang === 'bn' ? 'অ্যাকাউন্ট নম্বর লিখুন' : 'Enter account number'}
@@ -1408,6 +1424,8 @@ export default function PaymentStashModal({
           </label>
           <input
             type="text"
+            inputMode="numeric"
+            data-numpad="false"
             value={routingNumber}
             onChange={(e) => setRoutingNumber(e.target.value)}
             placeholder={lang === 'bn' ? 'রাউটিং নম্বর লিখুন' : 'Enter routing number'}
@@ -1720,6 +1738,7 @@ export default function PaymentStashModal({
                                     if (el) mfsCardRefs.current.set(mfs.id, el);
                                     else mfsCardRefs.current.delete(mfs.id);
                                   }}
+                                  data-no-sheet-drag={(!isReorderDisabled && profile.mfsAccounts.length > 1) || isDraggingList ? 'true' : undefined}
                                   onPointerDown={(e) => startCardHoldDrag(e, 'mfs', mfs.id, idx)}
                                   style={
                                     isDragged
@@ -1747,7 +1766,19 @@ export default function PaymentStashModal({
                                   }`}
                                 >
                                   <div className="p-3 flex items-center justify-between gap-2.5">
-                                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                      <span
+                                        data-card-drag-handle="true"
+                                        data-no-sheet-drag="true"
+                                        aria-hidden="true"
+                                        className={`shrink-0 flex items-center justify-center touch-none ${
+                                          profile.mfsAccounts.length > 1 && !isReorderDisabled
+                                            ? 'text-slate-400 dark:text-slate-500 cursor-grab'
+                                            : 'text-slate-300/70 dark:text-slate-600/70'
+                                        }`}
+                                      >
+                                        <GripVertical className="w-4 h-4" />
+                                      </span>
                                       <div className="w-10 h-10 aspect-square flex items-center justify-center shrink-0">
                                         {logoUrl ? (
                                           <img
@@ -1872,6 +1903,7 @@ export default function PaymentStashModal({
                                     if (el) bankCardRefs.current.set(bank.id, el);
                                     else bankCardRefs.current.delete(bank.id);
                                   }}
+                                  data-no-sheet-drag={(!isReorderDisabled && profile.bankAccounts.length > 1) || isDraggingList ? 'true' : undefined}
                                   onPointerDown={(e) => startCardHoldDrag(e, 'bank', bank.id, idx)}
                                   style={
                                     isDragged
@@ -1899,7 +1931,19 @@ export default function PaymentStashModal({
                                   }`}
                                 >
                                   <div className="p-3.5 flex items-center justify-between gap-2.5">
-                                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                      <span
+                                        data-card-drag-handle="true"
+                                        data-no-sheet-drag="true"
+                                        aria-hidden="true"
+                                        className={`shrink-0 flex items-center justify-center touch-none ${
+                                          profile.bankAccounts.length > 1 && !isReorderDisabled
+                                            ? 'text-slate-400 dark:text-slate-500 cursor-grab'
+                                            : 'text-slate-300/70 dark:text-slate-600/70'
+                                        }`}
+                                      >
+                                        <GripVertical className="w-4 h-4" />
+                                      </span>
                                       <div className="w-10 h-10 aspect-square flex items-center justify-center shrink-0">
                                         {bankLogo ? (
                                           <img

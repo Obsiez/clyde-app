@@ -1,5 +1,6 @@
-// Web Audio API procedural multi-channel sound effects engine
-// Zero external assets, 100% offline, <2ms latency, user-definable channels & tone presets
+// Web Audio API + Android Notification Stream UI sound effects engine
+// Zero external assets, 100% offline, uniform perceived loudness across all channels
+import { isNativeAndroid, playNativeSound } from './nativePlatform';
 
 export type SoundChannel = 'keypad' | 'click' | 'touch' | 'toggle' | 'swipe';
 export type SoundProfileId = 'studio' | 'soft' | 'mechanical' | 'glass';
@@ -7,7 +8,7 @@ export type ChannelTonePreset = 'deep' | 'balanced' | 'crisp' | 'bright';
 
 export interface SoundSettings {
   profile: SoundProfileId;
-  volume: number; // 10 - 100
+  volume: number; // 0 - 100
   channels: Record<SoundChannel, boolean>;
   tones: Record<SoundChannel, ChannelTonePreset>;
 }
@@ -66,7 +67,7 @@ export const CHANNEL_TONE_OPTIONS: Array<{
 
 const DEFAULT_SOUND_SETTINGS: SoundSettings = {
   profile: 'studio',
-  volume: 65,
+  volume: 50,
   channels: {
     keypad: false,
     click: false,
@@ -123,7 +124,7 @@ export function getSoundSettings(): SoundSettings {
 
     return {
       profile: SOUND_PROFILE_OPTIONS.some((p) => p.id === parsed?.profile) ? parsed.profile : 'studio',
-      volume: typeof parsed?.volume === 'number' ? Math.max(10, Math.min(100, Math.round(parsed.volume))) : 65,
+      volume: typeof parsed?.volume === 'number' ? Math.max(0, Math.min(100, Math.round(parsed.volume))) : 50,
       channels: {
         keypad: keypadFlag,
         click: Boolean(parsed?.channels?.click),
@@ -163,7 +164,7 @@ export function updateSoundSettings(
   const cur = getSoundSettings();
   const next: SoundSettings = {
     profile: patch.profile ?? cur.profile,
-    volume: patch.volume !== undefined ? Math.max(10, Math.min(100, Math.round(patch.volume))) : cur.volume,
+    volume: patch.volume !== undefined ? Math.max(0, Math.min(100, Math.round(patch.volume))) : cur.volume,
     channels: { ...cur.channels, ...(patch.channels || {}) },
     tones: { ...cur.tones, ...(patch.tones || {}) },
   };
@@ -222,34 +223,46 @@ export function playSound(
   if (!options?.force && nowMs - (lastPlayedAt[channel] || 0) < minGap) return;
   lastPlayedAt[channel] = nowMs;
 
+  const vol01 = Math.max(0, Math.min(1, settings.volume / 100));
+  if (vol01 <= 0.005) return;
+
+  // On Android app: play via native AudioTrack routed to USAGE_NOTIFICATION_EVENT
+  // so sounds respect the system notification stream with exact RMS loudness normalization.
+  if (isNativeAndroid()) {
+    playNativeSound(channel, vol01);
+    return;
+  }
+
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
     const now = ctx.currentTime;
     const prof = getProfileParams(settings.profile);
     const toneMul = getToneMultiplier(settings.tones[channel]);
-    const masterGain = (settings.volume / 100) * 0.24 * prof.gainScale;
+    // Equal-loudness normalized gain curve (compensates high-freq sensitivity so every channel feels identical in volume)
+    const freqComp = toneMul > 1.1 ? 0.86 : toneMul < 0.85 ? 1.12 : 1.0;
+    const masterGain = vol01 * 0.22 * prof.gainScale * freqComp;
 
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
 
     if (channel === 'keypad') {
       if (variant === 'delete') {
-        const dur = 0.038 * prof.decayScale;
+        const dur = 0.036 * prof.decayScale;
         osc.type = prof.oscType;
-        osc.frequency.setValueAtTime(440 * toneMul * prof.pitchScale, now);
-        osc.frequency.exponentialRampToValueAtTime(145 * toneMul, now + dur);
-        gain.gain.setValueAtTime(masterGain * 1.05, now);
+        osc.frequency.setValueAtTime(620 * toneMul * prof.pitchScale, now);
+        osc.frequency.exponentialRampToValueAtTime(240 * toneMul, now + dur);
+        gain.gain.setValueAtTime(masterGain, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(now);
         osc.stop(now + dur);
       } else if (variant === 'done') {
-        const dur = 0.055 * prof.decayScale;
+        const dur = 0.05 * prof.decayScale;
         osc.type = prof.accentWave;
-        osc.frequency.setValueAtTime(780 * toneMul * prof.pitchScale, now);
-        osc.frequency.exponentialRampToValueAtTime(1240 * toneMul * prof.pitchScale, now + dur);
+        osc.frequency.setValueAtTime(700 * toneMul * prof.pitchScale, now);
+        osc.frequency.exponentialRampToValueAtTime(920 * toneMul * prof.pitchScale, now + dur);
         gain.gain.setValueAtTime(masterGain, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
         osc.connect(gain);
@@ -259,8 +272,8 @@ export function playSound(
       } else {
         const dur = 0.028 * prof.decayScale;
         osc.type = prof.oscType;
-        osc.frequency.setValueAtTime(1220 * toneMul * prof.pitchScale, now);
-        osc.frequency.exponentialRampToValueAtTime(300 * toneMul, now + dur);
+        osc.frequency.setValueAtTime(760 * toneMul * prof.pitchScale, now);
+        osc.frequency.exponentialRampToValueAtTime(340 * toneMul, now + dur);
         gain.gain.setValueAtTime(masterGain, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
         osc.connect(gain);
@@ -274,9 +287,9 @@ export function playSound(
     if (channel === 'click') {
       const dur = 0.03 * prof.decayScale;
       osc.type = prof.oscType;
-      osc.frequency.setValueAtTime(920 * toneMul * prof.pitchScale, now);
-      osc.frequency.exponentialRampToValueAtTime(240 * toneMul, now + dur);
-      gain.gain.setValueAtTime(masterGain * 0.9, now);
+      osc.frequency.setValueAtTime(780 * toneMul * prof.pitchScale, now);
+      osc.frequency.exponentialRampToValueAtTime(320 * toneMul, now + dur);
+      gain.gain.setValueAtTime(masterGain, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -286,11 +299,11 @@ export function playSound(
     }
 
     if (channel === 'touch') {
-      const dur = 0.02 * prof.decayScale;
+      const dur = 0.026 * prof.decayScale;
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(520 * toneMul * prof.pitchScale, now);
-      osc.frequency.exponentialRampToValueAtTime(190 * toneMul, now + dur);
-      gain.gain.setValueAtTime(masterGain * 0.55, now);
+      osc.frequency.setValueAtTime(660 * toneMul * prof.pitchScale, now);
+      osc.frequency.exponentialRampToValueAtTime(280 * toneMul, now + dur);
+      gain.gain.setValueAtTime(masterGain, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -300,14 +313,14 @@ export function playSound(
     }
 
     if (channel === 'toggle') {
-      const dur = 0.048 * prof.decayScale;
+      const dur = 0.044 * prof.decayScale;
       const isOff = variant === 'off';
       osc.type = prof.accentWave;
-      const startF = (isOff ? 860 : 540) * toneMul * prof.pitchScale;
-      const endF = (isOff ? 480 : 1080) * toneMul * prof.pitchScale;
+      const startF = (isOff ? 780 : 620) * toneMul * prof.pitchScale;
+      const endF = (isOff ? 540 : 860) * toneMul * prof.pitchScale;
       osc.frequency.setValueAtTime(startF, now);
       osc.frequency.exponentialRampToValueAtTime(endF, now + dur);
-      gain.gain.setValueAtTime(masterGain * 0.85, now);
+      gain.gain.setValueAtTime(masterGain, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -317,19 +330,19 @@ export function playSound(
     }
 
     if (channel === 'swipe') {
-      const dur = 0.068 * prof.decayScale;
+      const dur = 0.056 * prof.decayScale;
       const filter = ctx.createBiquadFilter();
       filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(640 * toneMul * prof.pitchScale, now);
-      filter.frequency.exponentialRampToValueAtTime(1450 * toneMul * prof.pitchScale, now + dur);
-      filter.Q.setValueAtTime(1.6, now);
+      filter.frequency.setValueAtTime(680 * toneMul * prof.pitchScale, now);
+      filter.frequency.exponentialRampToValueAtTime(980 * toneMul * prof.pitchScale, now + dur);
+      filter.Q.setValueAtTime(1.4, now);
 
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(280 * toneMul * prof.pitchScale, now);
+      osc.frequency.setValueAtTime(420 * toneMul * prof.pitchScale, now);
       osc.frequency.exponentialRampToValueAtTime(680 * toneMul * prof.pitchScale, now + dur);
 
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(masterGain * 0.72, now + 0.012);
+      gain.gain.linearRampToValueAtTime(masterGain, now + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
 
       osc.connect(filter);
@@ -358,12 +371,15 @@ export const unlockWheelAudio = (): void => {
 export const playWheelTick = (): void => {
   if (typeof window === 'undefined') return;
   const settings = getSoundSettings();
-  if (!settings.channels.touch && !settings.channels.click && !settings.channels.keypad) {
-    // Preserve native picker wheel tick when no channels are actively muted
-  }
   const perfNow = performance.now();
-  if (perfNow - lastWheelTickAt < 16) return;
+  if (perfNow - lastWheelTickAt < 18) return;
   lastWheelTickAt = perfNow;
+
+  if (isNativeAndroid()) {
+    const vol01 = Math.max(0.18, Math.min(1, settings.volume / 100));
+    playNativeSound('touch', vol01);
+    return;
+  }
 
   try {
     const ctx = getAudioContext();

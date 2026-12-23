@@ -25,6 +25,7 @@ export interface Customer {
   isPinned?: boolean;
   accountType?: 'standard' | 'credit_card';
   billingDay?: number; // 1-31 day of month for credit card statement cycle
+  linkedSmsSender?: string | null; // Optional bank SMS sender ID for auto-recording card expenses
 }
 
 export interface TransactionAuditEntry {

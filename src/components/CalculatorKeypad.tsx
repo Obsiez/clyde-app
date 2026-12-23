@@ -36,12 +36,18 @@ export function setCustomKeypadEnabledState(enabled: boolean): void {
   }
 
   if (typeof document !== 'undefined' && !enabled) {
-    const inputs = document.querySelectorAll('input[data-orig-inputmode]');
+    const inputs = document.querySelectorAll('input[data-orig-inputmode], input[inputmode="none"]');
     inputs.forEach((el) => {
       const inp = el as HTMLInputElement;
       const orig = inp.dataset.origInputmode;
-      if (orig) {
+      if (orig && orig !== 'none') {
         inp.setAttribute('inputmode', orig);
+      } else if (inp.type === 'tel') {
+        inp.setAttribute('inputmode', 'numeric');
+      } else if (inp.type === 'number' || inp.dataset.numpad === 'true') {
+        inp.setAttribute('inputmode', 'decimal');
+      } else {
+        inp.removeAttribute('inputmode');
       }
     });
   }
@@ -296,14 +302,21 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
     }
   }, []);
 
-  // Keep main window document scroll position untouched, while restoring temporary modal padding/transforms for popups
+  // Restore modal scroll padding & shifts after keypad unmount without snapping/blinking inner customer cards
   const restoreScrollPadding = useCallback(() => {
     cancelOngoingSmoothScroll();
     lastPositionedInputRef.current = null;
     if (modifiedScrollContainerRef.current) {
       const { el, origPaddingBottom } = modifiedScrollContainerRef.current;
-      el.style.paddingBottom = origPaddingBottom;
       modifiedScrollContainerRef.current = null;
+      const prevAnchor = el.style.overflowAnchor;
+      el.style.overflowAnchor = 'none';
+      window.requestAnimationFrame(() => {
+        if (document.body.contains(el)) {
+          el.style.paddingBottom = origPaddingBottom;
+          el.style.overflowAnchor = prevAnchor;
+        }
+      });
     }
     if (shiftedModalCardRef.current) {
       const { el, origTransform, origTransition } = shiftedModalCardRef.current;
@@ -473,8 +486,6 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
         clearTimeout(deleteHoldTimerRef.current);
         deleteHoldTimerRef.current = null;
       }
-      lockedScrollYOnCloseRef.current = null;
-      restoreScrollPadding();
       const current = activeInputRef.current;
       activeInputRef.current = null;
       setActiveInput(null);
@@ -486,8 +497,13 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
         }
       }
       if (!switchingToAnotherInput && !keepDesktopToggle && current && document.activeElement === current) {
-        current.blur();
+        window.requestAnimationFrame(() => {
+          if (document.activeElement === current) {
+            current.blur();
+          }
+        });
       }
+      restoreScrollPadding();
     },
     [restoreScrollPadding]
   );
@@ -766,14 +782,17 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
     const handleFocusIn = (e: FocusEvent) => {
       const target = e.target as Element | null;
 
-      // If custom keypad is disabled, restore native inputmode and let OS handle native keyboard natively
+      // If custom keypad is disabled, restore native inputmode and let OS handle native keyboard/numpad cleanly
       if (!keypadEnabledRef.current) {
         desktopFocusedInputRef.current = null;
         setDesktopFocusedInput(null);
         if (isTargetNumericInput(target)) {
           const orig = target.dataset.origInputmode;
-          if (orig && target.getAttribute('inputmode') === 'none') {
-            target.setAttribute('inputmode', orig);
+          if (target.getAttribute('inputmode') === 'none') {
+            target.setAttribute(
+              'inputmode',
+              orig && orig !== 'none' ? orig : target.type === 'tel' ? 'numeric' : 'decimal'
+            );
           }
         }
         return;
@@ -895,25 +914,37 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
       });
     };
 
-    const lockNumericInputsToCustomKeypad = () => {
+    let lockRafId: number | null = null;
+    const scheduleLockNumericInputs = () => {
       if (!keypadEnabledRef.current || !isTouchMobileOrTablet()) return;
-      const candidates = document.querySelectorAll('input');
-      candidates.forEach((node) => {
-        if (isTargetNumericInput(node)) {
-          resolveOrigInputMode(node);
-          if (node.getAttribute('inputmode') !== 'none') {
-            node.setAttribute('inputmode', 'none');
+      if (lockRafId !== null) return;
+      lockRafId = requestAnimationFrame(() => {
+        lockRafId = null;
+        if (!keypadEnabledRef.current || !isTouchMobileOrTablet()) return;
+        const candidates = document.querySelectorAll('input[type="number"], input[type="tel"], input[data-numpad="true"], input[inputmode="decimal"], input[inputmode="numeric"]');
+        candidates.forEach((node) => {
+          if (isTargetNumericInput(node)) {
+            resolveOrigInputMode(node);
+            if (node.getAttribute('inputmode') !== 'none') {
+              node.setAttribute('inputmode', 'none');
+            }
           }
-        }
+        });
       });
     };
 
-    lockNumericInputsToCustomKeypad();
+    scheduleLockNumericInputs();
 
+    // Only observe new DOM nodes (modals/sheets) — never attributes — to avoid Android WebView layout churn
     const mutationObserver =
       typeof MutationObserver !== 'undefined'
-        ? new MutationObserver(() => {
-            lockNumericInputsToCustomKeypad();
+        ? new MutationObserver((mutations) => {
+            for (const m of mutations) {
+              if (m.addedNodes.length > 0) {
+                scheduleLockNumericInputs();
+                break;
+              }
+            }
           })
         : null;
 
@@ -921,8 +952,6 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
       mutationObserver.observe(document.body, {
         childList: true,
         subtree: true,
-        attributes: true,
-        attributeFilter: ['inputmode', 'type', 'data-numpad', 'disabled', 'readonly'],
       });
     }
 
@@ -934,6 +963,7 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
     document.addEventListener('click', handleClickCheckUnmounted, true);
 
     return () => {
+      if (lockRafId !== null) cancelAnimationFrame(lockRafId);
       mutationObserver?.disconnect();
       document.removeEventListener('pointerdown', suppressNativeKeyboardBeforeFocus, true);
       document.removeEventListener('touchstart', suppressNativeKeyboardBeforeFocus, true);
@@ -1296,7 +1326,7 @@ export default function CalculatorKeypad({ lang }: CalculatorKeypadProps) {
             e.stopPropagation();
             if (e.detail === 0) handleDone();
           }}
-          className="numpad-key numpad-hide-btn pointer-events-auto touch-none h-8 px-3.5 rounded-full border shadow-sm backdrop-blur-sm flex items-center gap-1.5 text-[11px] font-medium tracking-wide cursor-pointer"
+          className="numpad-key numpad-hide-btn pointer-events-auto touch-none h-8 px-3.5 rounded-full border shadow-sm flex items-center gap-1.5 text-[11px] font-medium tracking-wide cursor-pointer"
           aria-label="Hide Keypad"
         >
           <SolarIcon icon={AltArrowDownIcon} size={14} className="pointer-events-none" style={{ color: 'var(--accent-color)' }} />

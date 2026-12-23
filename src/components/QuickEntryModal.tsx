@@ -23,6 +23,7 @@ import TransactionDatePicker, { getTodayDateStr, buildTransactionDateFromStr } f
 import { collection, getDocs, query, where  } from 'firebase/firestore';
 import { db  } from '../firebase';
 import { useBackLayer } from '../lib/backNavigation';
+import { isNativeAndroid, pickNativeContact } from '../lib/nativePlatform';
 
 interface QuickEntryModalProps {
   isOpen: boolean;
@@ -198,6 +199,39 @@ function QuickEntryModalInner({
 
  const handlePickContact = async () => {
    triggerHaptic('soft');
+   if (isNativeAndroid()) {
+     try {
+       const contact = await pickNativeContact(false);
+       if (!contact) return;
+       const rawName = contact.name || '';
+       const cleanedNumbers = Array.from(
+         new Set(contact.phoneNumbers.map((t) => cleanBangladeshiPhone(t)).filter((t) => t.length > 0))
+       );
+       if (cleanedNumbers.length === 0) {
+         toast.error(lang === 'bn' ? 'কোনো ফোন নম্বর পাওয়া যায়নি।' : 'No phone number found in this contact.');
+         return;
+       }
+       if (cleanedNumbers.length > 1) {
+         triggerHaptic('single');
+         setPendingContactChoice({
+           contactName: rawName,
+           numbers: cleanedNumbers,
+           onSelect: (chosen: string) => {
+             setCustomerPhoneInput(chosen);
+             if (rawName && !customerNameInput.trim()) setCustomerNameInput(rawName);
+           },
+         });
+         return;
+       }
+       setCustomerPhoneInput(cleanedNumbers[0]);
+       if (rawName && !customerNameInput.trim()) setCustomerNameInput(rawName);
+       triggerHaptic('single');
+     } catch (err) {
+       console.warn('Native contact picker failed:', err);
+       toast.error(lang === 'bn' ? 'কন্টাক্ট অ্যাক্সেস করতে সমস্যা হয়েছে।' : 'Unable to open contacts.');
+     }
+     return;
+   }
    if (typeof navigator !== 'undefined' && 'contacts' in navigator && (navigator as any).contacts?.select) {
      try {
        const props = ['name', 'tel'];
@@ -391,6 +425,7 @@ function QuickEntryModalInner({
  }, [currentCustomer, selectedCustomerTxs]);
 
  const handleQuickAddAmount = (add: number) => {
+ triggerHaptic('soft');
  setPaymentQuickFillIntent(null);
  const cleaned = amountInput.replace(/,/g, '');
  const current = parseFloat(cleaned) || 0;
@@ -1118,35 +1153,37 @@ function QuickEntryModalInner({
                         className="w-full px-3.5 py-2.5 border border-slate-900/[0.08] dark:border-white/[0.08] rounded-xl bg-white/60 dark:bg-white/[0.04] text-slate-950 dark:text-white text-sm outline-none font-medium transition-colors"
                       />
                     </div>
-                    <div className="space-y-1">
-                      <label className={lang === 'bn' ? 'text-[11px] font-medium tracking-normal text-slate-500 dark:text-slate-400 block' : 'micro-mono-label font-medium block'}>{t.phoneNumber}</label>
-                      <div className="flex gap-2">
-                        <input
-                          type="tel"
-                          placeholder="e.g. 01712345678"
-                          value={customerPhoneInput}
-                          onChange={(e) => setCustomerPhoneInput(cleanBangladeshiPhone(e.target.value))}
-                          onFocus={centerNativeInput}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              const amountInputEl = e.currentTarget.form?.querySelector('input[data-numpad="true"]') as HTMLInputElement | null;
-                              if (amountInputEl) amountInputEl.focus();
-                            }
-                          }}
-                          className="flex-1 px-3.5 py-2.5 border border-slate-900/[0.08] dark:border-white/[0.08] rounded-xl bg-white/60 dark:bg-white/[0.04] text-slate-950 dark:text-white text-sm outline-none font-mono font-medium"
-                        />
-                        <button
-                          type="button"
-                          onClick={handlePickContact}
-                          className="px-3.5 bg-slate-900/[0.05] hover:bg-slate-900/[0.09] dark:bg-white/[0.07] dark:hover:bg-white/[0.12] text-slate-900 dark:text-white border border-slate-900/[0.08] dark:border-white/[0.08] rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition-colors shrink-0 font-medium text-xs"
-                          title={lang === 'bn' ? 'কন্টাক্ট নির্বাচন করুন' : 'Pick Contact'}
-                        >
-                          <SolarIcon icon={UserRoundedIcon} className="w-4 h-4" />
-                          <span className="hidden sm:inline">{lang === 'bn' ? 'কন্টাক্ট' : 'Contacts'}</span>
-                        </button>
+                    {newAccountType !== 'credit_card' && (
+                      <div className="space-y-1">
+                        <label className={lang === 'bn' ? 'text-[11px] font-medium tracking-normal text-slate-500 dark:text-slate-400 block' : 'micro-mono-label font-medium block'}>{t.phoneNumber}</label>
+                        <div className="flex gap-2">
+                          <input
+                            type="tel"
+                            placeholder="e.g. 01712345678"
+                            value={customerPhoneInput}
+                            onChange={(e) => setCustomerPhoneInput(cleanBangladeshiPhone(e.target.value))}
+                            onFocus={centerNativeInput}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                const amountInputEl = e.currentTarget.form?.querySelector('input[data-numpad="true"]') as HTMLInputElement | null;
+                                if (amountInputEl) amountInputEl.focus();
+                              }
+                            }}
+                            className="flex-1 px-3.5 py-2.5 border border-slate-900/[0.08] dark:border-white/[0.08] rounded-xl bg-white/60 dark:bg-white/[0.04] text-slate-950 dark:text-white text-sm outline-none font-mono font-medium"
+                          />
+                          <button
+                            type="button"
+                            onClick={handlePickContact}
+                            className="px-3.5 bg-slate-900/[0.05] hover:bg-slate-900/[0.09] dark:bg-white/[0.07] dark:hover:bg-white/[0.12] text-slate-900 dark:text-white border border-slate-900/[0.08] dark:border-white/[0.08] rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition-colors shrink-0 font-medium text-xs"
+                            title={lang === 'bn' ? 'কন্টাক্ট নির্বাচন করুন' : 'Pick Contact'}
+                          >
+                            <SolarIcon icon={UserRoundedIcon} className="w-4 h-4" />
+                            <span className="hidden sm:inline">{lang === 'bn' ? 'কন্টাক্ট' : 'Contacts'}</span>
+                          </button>
+                        </div>
                       </div>
-                    </div>
+                    )}
 
                     <AnimatePresence>
                       {newAccountType === 'credit_card' && (

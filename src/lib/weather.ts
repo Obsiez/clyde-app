@@ -33,7 +33,7 @@ export type WeatherIconKind =
 
 const STORAGE_LOCATION_KEY = 'clyde_weather_location_v1';
 const STORAGE_CACHE_KEY = 'clyde_weather_cache_v1';
-const CACHE_TTL_MS = 20 * 60 * 1000; // 20 minutes
+const CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours for reliable offline weather display
 
 export const DEFAULT_WEATHER_LOCATION: WeatherLocation = {
   name: 'Dhaka',
@@ -70,7 +70,7 @@ export function saveWeatherLocation(loc: WeatherLocation): void {
   }
 }
 
-export function loadCachedWeather(loc: WeatherLocation): WeatherData | null {
+export function loadCachedWeather(loc: WeatherLocation, options?: { allowStale?: boolean }): WeatherData | null {
   try {
     const raw = localStorage.getItem(STORAGE_CACHE_KEY);
     if (!raw) return null;
@@ -80,7 +80,10 @@ export function loadCachedWeather(loc: WeatherLocation): WeatherData | null {
       Math.abs(parsed.location.latitude - loc.latitude) < 0.02 &&
       Math.abs(parsed.location.longitude - loc.longitude) < 0.02;
     if (!sameCoords) return null;
-    if (Date.now() - parsed.fetchedAt > CACHE_TTL_MS) return null;
+    const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+    if (!options?.allowStale && !isOffline && Date.now() - parsed.fetchedAt > CACHE_TTL_MS) {
+      return null;
+    }
     return parsed;
   } catch {
     return null;

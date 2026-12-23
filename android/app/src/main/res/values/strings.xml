@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">CLYDE</string>
+    <string name="title_activity_main">CLYDE</string>
+    <string name="package_name">com.clyde.ledger</string>
+    <string name="custom_url_scheme">com.clyde.ledger</string>
+    <!-- Placeholder Web OAuth Client ID matching firebase-applet-config.json;
+         replace automatically by dropping your own google-services.json into android/app/ -->
+    <string name="default_web_client_id" translatable="false">880741388080-q2os39co77cktqo6o6djr4h8sipklbhk.apps.googleusercontent.com</string>
+</resources>

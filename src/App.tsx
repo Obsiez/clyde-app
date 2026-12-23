@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, startTransition } from 'react';
 import { flushSync } from 'react-dom';
 import {
   onAuthStateChanged,
@@ -73,7 +73,7 @@ import {
   Logout2Icon,
 } from '@solar-icons/react/dynamic';
 import { AppShellSkeleton, DashboardSkeleton  } from './components/AppSkeletonLoader';
-import { ViewTransition, usePrefersReducedMotion  } from './components/MotionPrimitives';
+import { usePrefersReducedMotion  } from './components/MotionPrimitives';
 import { TagIcon  } from './lib/tagSystem';
 import { CurrencyCode, getCurrencyInformalName, useCurrency, useNumberFormat } from './lib/currency';
 import { showNotification  } from './lib/notifications';
@@ -82,6 +82,21 @@ import { Toaster, toast  } from 'sonner';
 import { triggerHaptic  } from './lib/haptics';
 import { playSound } from './lib/sounds';
 import { setAppRoutePopHandler, useBackLayer } from './lib/backNavigation';
+import {
+  isNativeAndroid,
+  initNativeAppShell,
+  syncNativeStatusBar,
+  hideNativeSplashScreen,
+  signInWithNativeGoogle,
+  signOutNativeGoogleIfNeeded,
+  syncNativeReminderSchedules,
+  getNativeOnlineStatus,
+  subscribeNetworkStatus,
+  syncNativeBankSmsBindings,
+  drainPendingNativeBankSms,
+  subscribeNativeBankSms,
+} from './lib/nativePlatform';
+import { parseBankSms } from './lib/bankSmsParser';
 import { translations, Language, formatNumber  } from './lib/translations';
 
 const parseFirestoreDate = (dateVal: any): Date => {
@@ -572,7 +587,7 @@ const MobileBottomDock = React.memo(({
     }
 
     // Mutate pill & floating label transforms directly on next rAF for zero-re-render 60/120fps finger scrub
-    const nextTranslateX = pillCenterX - fullColWidth / 2;
+    const nextTranslateX = pillCenterX - activeColWidth / 2;
     const nextLabelCenterX = getClampedLabelCenterX(pillCenterX);
     if (dragRafRef.current !== null) {
       window.cancelAnimationFrame(dragRafRef.current);
@@ -636,17 +651,16 @@ const MobileBottomDock = React.memo(({
     }
   };
 
-  const pillTranslateX = restingPillCenterX - fullColWidth / 2;
-  const pillSideInset = Math.max(0, (fullColWidth - activeColWidth) / 2);
-  const pillRadius = Math.min(23, activeColWidth / 2);
+  const pillTranslateX = restingPillCenterX - activeColWidth / 2;
   const pillScale = hoveredDragTab ? 1.015 : 1;
 
+  // Transform-only sliding pill (zero clip-path recalculation on Android WebView GPU)
   const pillTransition =
     reducedMotion || hoveredDragTab
       ? 'none'
       : shouldAnimateMorph
-      ? `transform ${navDurationMs}ms ${indicatorMorphEasing} ${navDelayMs}ms, clip-path ${navDurationMs}ms ${capsuleMorphEasing} ${navDelayMs}ms`
-      : 'transform 300ms cubic-bezier(0.32, 1.32, 0.64, 1)';
+      ? `transform ${navDurationMs}ms ${indicatorMorphEasing} ${navDelayMs}ms, width ${navDurationMs}ms ${capsuleMorphEasing} ${navDelayMs}ms`
+      : 'transform 260ms cubic-bezier(0.32, 1.28, 0.64, 1)';
 
   const capsuleTransformTransition = reducedMotion
     ? 'none'
@@ -722,22 +736,20 @@ const MobileBottomDock = React.memo(({
           }}
         />
 
-        {/* Pure Compositor Morphing Glass Capsule Backdrop */}
+        {/* Zero-ClipPath GPU Morphing Glass Capsule Backdrop (transform-composited, avoids Android WebView blur thrash) */}
         <div
           aria-hidden="true"
           className="glass-chrome-bottom pointer-events-none absolute left-0 top-0 h-[56px] rounded-full"
           style={{
-            width: `${dockWidth}px`,
+            width: `${activeDockWidth}px`,
             boxShadow: 'none',
-            clipPath: `inset(0px ${capsuleShrinkOffset.toFixed(2)}px 0px 0px round 28px)`,
-            WebkitClipPath: `inset(0px ${capsuleShrinkOffset.toFixed(2)}px 0px 0px round 28px)`,
             transform: 'translate3d(0, 0, 0)',
-            willChange: 'clip-path, transform',
+            willChange: 'width, transform',
             backfaceVisibility: 'hidden',
             WebkitBackfaceVisibility: 'hidden',
             transition: reducedMotion
               ? 'none'
-              : `clip-path ${navDurationMs}ms ${capsuleMorphEasing} ${navDelayMs}ms`,
+              : `width ${navDurationMs}ms ${capsuleMorphEasing} ${navDelayMs}ms`,
           }}
         />
 
@@ -791,17 +803,15 @@ const MobileBottomDock = React.memo(({
           className="relative z-10 w-full h-[56px] p-[5px] flex items-center touch-none select-none pointer-events-auto"
         >
           <div ref={trackRef} className="relative w-full h-full">
-            {/* Borderless GPU Sliding Active Pill (clip-path preserves exact circular ends at any width) */}
+            {/* Borderless GPU Sliding Active Pill */}
             <div
               ref={pillRef}
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 z-0 bg-slate-950/[0.075] dark:bg-white/[0.11] border-0"
+              className="pointer-events-none absolute inset-y-0 left-0 z-0 rounded-full bg-slate-950/[0.075] dark:bg-white/[0.11] border-0"
               style={{
-                width: `${fullColWidth}px`,
+                width: `${activeColWidth}px`,
                 transformOrigin: 'center center',
                 transform: `translate3d(${pillTranslateX.toFixed(2)}px, 0, 0) scale(${pillScale})`,
-                clipPath: `inset(0px ${pillSideInset.toFixed(2)}px 0px ${pillSideInset.toFixed(2)}px round ${pillRadius.toFixed(1)}px)`,
-                WebkitClipPath: `inset(0px ${pillSideInset.toFixed(2)}px 0px ${pillSideInset.toFixed(2)}px round ${pillRadius.toFixed(1)}px)`,
                 willChange: 'transform',
                 backfaceVisibility: 'hidden',
                 WebkitBackfaceVisibility: 'hidden',
@@ -904,8 +914,18 @@ const MobileBottomDock = React.memo(({
           title={labels.recordEntry}
           id="fab_entry_btn"
         >
-          <span className="w-full h-full rounded-full flex items-center justify-center transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.86] hover:scale-[1.03]">
-            <AddIcon weight="Linear" size={22} strokeWidth={1.75} />
+          <span className="relative w-full h-full rounded-full flex items-center justify-center transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.86] hover:scale-[1.03]">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-[5px] rounded-full border border-slate-950/[0.06] dark:border-white/[0.11]"
+            />
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+              <path d="M12 5.25v13.5M5.25 12h13.5" />
+            </svg>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-[11px] right-[11px] w-[4px] h-[4px] rounded-full bg-accent opacity-90"
+            />
           </span>
         </button>
       </div>
@@ -922,7 +942,8 @@ function AppToaster({ theme, bottomOffset = 24, mobileBottomOffset = 76 }: { the
         offset={{ bottom: bottomOffset }}
         mobileOffset={{ bottom: mobileBottomOffset, left: 16, right: 16 }}
         duration={2500}
-        visibleToasts={2}
+        expand={true}
+        visibleToasts={4}
         gap={8}
         toastOptions={{
           className: 'sonner-custom-toast',
@@ -957,6 +978,9 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [currentTab, setCurrentTab] = useState<AppTab>('home');
+  const [visitedTabs, setVisitedTabs] = useState<Set<AppTab>>(() => new Set(['home']));
+  const visitedTabsRef = React.useRef<Set<AppTab>>(visitedTabs);
+  visitedTabsRef.current = visitedTabs;
   const [selectedCustomerIdForDetail, setSelectedCustomerIdForDetail] = useState<string | null>(null);
   const currentTabRef = React.useRef<AppTab>(currentTab);
   currentTabRef.current = currentTab;
@@ -1000,6 +1024,7 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
   }, []);
 
   const handleSwipeGesturesToggle = useCallback((val: boolean) => {
+    triggerHaptic('single');
     setSwipeGesturesEnabled(val);
     try {
       localStorage.setItem('swipe_gestures_enabled', val ? 'true' : 'false');
@@ -1127,6 +1152,15 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
     }
 
     const commitTabChange = () => {
+      const wasVisited = visitedTabsRef.current.has(tab);
+      if (!wasVisited) {
+        setVisitedTabs((prev) => {
+          if (prev.has(tab)) return prev;
+          const next = new Set(prev);
+          next.add(tab);
+          return next;
+        });
+      }
       React.startTransition(() => {
         setCurrentTab(tab);
         setSelectedCustomerIdForDetail(customerId);
@@ -1142,14 +1176,20 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
       } catch {}
     };
 
-    // Paint frame 0 of the dock animation first, then immediately mount the next tab cleanly
+    // Pause heavy card blurs briefly during dock transition & paint dock slide first before mounting new heavy panels
     if (isMobileDockVisible && !reducedMotionRef.current && !replace) {
+      document.documentElement.classList.add('perf-pause-blur');
+      const isAlreadyMounted = visitedTabsRef.current.has(tab);
+      const deferMs = isNativeAndroid() ? (isAlreadyMounted ? 18 : 110) : 0;
       navRafRef.current = window.requestAnimationFrame(() => {
         navRafRef.current = null;
         navTimerRef.current = window.setTimeout(() => {
           navTimerRef.current = null;
           commitTabChange();
-        }, 0);
+          window.setTimeout(() => {
+            document.documentElement.classList.remove('perf-pause-blur');
+          }, 190);
+        }, deferMs);
       });
       return;
     }
@@ -1663,6 +1703,149 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
     return () => clearInterval(interval);
   }, [user, reminders, lang]);
 
+  // Native Android: initialize app shell, status bar, hardware back button, splash hide & network sync indicator
+  const [isNetworkOnline, setIsNetworkOnline] = useState<boolean>(
+    () => (typeof navigator !== 'undefined' ? navigator.onLine : true)
+  );
+  const wasOfflineRef = useRef(false);
+
+  useEffect(() => {
+    void initNativeAppShell(theme);
+  }, []);
+
+  useEffect(() => {
+    void syncNativeStatusBar(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    if (!authLoading) {
+      void hideNativeSplashScreen();
+    }
+  }, [authLoading]);
+
+  // Network listener (no toast on login / biometric lock screen — only after user enters the app)
+  const offlineToastShownForSessionRef = useRef(false);
+
+  useEffect(() => {
+    let mounted = true;
+    void getNativeOnlineStatus().then((connected) => {
+      if (mounted) {
+        setIsNetworkOnline(connected);
+        wasOfflineRef.current = !connected;
+      }
+    });
+    const unsub = subscribeNetworkStatus((connected) => {
+      setIsNetworkOnline(connected);
+      const canShowToast =
+        Boolean(user) && (!isBiometricEnabled(user?.uid) || biometricUnlocked || isBiometricSessionUnlocked());
+      if (!connected) {
+        wasOfflineRef.current = true;
+        if (canShowToast) {
+          offlineToastShownForSessionRef.current = true;
+          toast.info(
+            lang === 'bn'
+              ? 'অফলাইন মোড — এন্ট্রি সংরক্ষিত থাকবে এবং ইন্টারনেট এলে সিঙ্ক হবে।'
+              : 'Offline mode — entries will save locally and sync when online.',
+            { id: 'clyde-network-status', duration: 3500 }
+          );
+        }
+      } else if (wasOfflineRef.current) {
+        wasOfflineRef.current = false;
+        offlineToastShownForSessionRef.current = false;
+        if (canShowToast) {
+          toast.success(
+            lang === 'bn'
+              ? 'ইন্টারনেট সংযুক্ত হয়েছে — ডেটা সিঙ্ক হচ্ছে।'
+              : 'Back online — syncing recorded entries.',
+            { id: 'clyde-network-status', duration: 3000 }
+          );
+        }
+      }
+    });
+    return () => {
+      mounted = false;
+      unsub();
+    };
+  }, [lang, user, biometricUnlocked]);
+
+  // Show single offline toast once the user finishes logging in and unlocks biometric lock
+  useEffect(() => {
+    if (!user) {
+      offlineToastShownForSessionRef.current = false;
+      return;
+    }
+    const unlocked = !isBiometricEnabled(user.uid) || biometricUnlocked || isBiometricSessionUnlocked();
+    if (!unlocked || isNetworkOnline || offlineToastShownForSessionRef.current) return;
+    offlineToastShownForSessionRef.current = true;
+    toast.info(
+      lang === 'bn'
+        ? 'আপনি এখন অফলাইনে আছেন — এন্ট্রি সংরক্ষিত থাকবে এবং ইন্টারনেট এলে সিঙ্ক হবে।'
+        : 'You are offline — entries will save locally and sync when reconnected.',
+      { id: 'clyde-network-status', duration: 3500 }
+    );
+  }, [user, biometricUnlocked, isNetworkOnline, lang]);
+
+  // Native Android: schedule exact OS-level reminder alarms with CLYDE logo icon (works even when app is closed)
+  useEffect(() => {
+    if (!user || !isNativeAndroid()) return;
+    void syncNativeReminderSchedules(reminders || [], lang, currencySymbol);
+  }, [user, reminders, lang, currencySymbol]);
+
+  // Native Android: keep bound Credit Card SMS senders synced offline & auto-record matching purchases
+  useEffect(() => {
+    if (!user || !isNativeAndroid()) return;
+    const bindings = (customers || [])
+      .filter((c) => c.accountType === 'credit_card' && c.linkedSmsSender && c.linkedSmsSender.trim())
+      .map((c) => ({
+        customerId: c.id,
+        customerName: c.name,
+        sender: c.linkedSmsSender!.trim(),
+      }));
+    void syncNativeBankSmsBindings(bindings);
+  }, [user, customers]);
+
+  useEffect(() => {
+    if (!user || !isNativeAndroid()) return;
+    const processSmsItem = async (item: { customerId: string; customerName: string; sender: string; body: string; receivedAt: number }) => {
+      if (!item?.customerId || !item?.body) return;
+      const parsed = parseBankSms(item.body, tagConfig, item.receivedAt);
+      if (!parsed) return;
+      try {
+        await addTransaction(
+          item.customerId,
+          parsed.type,
+          parsed.amount,
+          parsed.merchant,
+          parsed.date,
+          { name: item.customerName, phone: '', accountType: 'credit_card' },
+          parsed.matchedTagId,
+          parsed.matchedIconName
+        );
+        const msg =
+          lang === 'bn'
+            ? `${item.customerName}: ${parsed.merchant} (${currencySymbol}${formatNumber(parsed.amount, 'bn')}) স্বয়ংক্রিয়ভাবে যুক্ত হয়েছে।`
+            : `${item.customerName}: ${parsed.merchant} (${currencySymbol}${formatNumber(parsed.amount, 'en')}) auto-recorded.`;
+        showNotification(lang === 'bn' ? 'CLYDE · SMS এন্ট্রি যুক্ত হয়েছে' : 'CLYDE · Entry Recorded from SMS', {
+          body: msg,
+        });
+        toast.success(msg, { duration: 4000 });
+      } catch (err) {
+        console.warn('[bank-sms] Failed to record transaction from SMS:', err);
+      }
+    };
+
+    // Drain any SMS collected while app was closed or offline
+    void drainPendingNativeBankSms().then((items) => {
+      items.forEach((item) => void processSmsItem(item));
+    });
+
+    // Listen for live SMS arrivals while app is open
+    const unsub = subscribeNativeBankSms((item) => {
+      void processSmsItem(item);
+    });
+    return () => unsub();
+  }, [user, tagConfig, lang, currencySymbol, addTransaction]);
+
 
 
  // Virtual Custom Dialogue Popups to bypass sandboxed iframe alert()/confirm() blocks
@@ -1758,6 +1941,100 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
     const systemReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     const startViewTransition = (document as any).startViewTransition?.bind(document);
 
+    // On native Android: GPU-composited single-element expand/collapse circle ripple.
+    // - Going to DARK: circle EXPANDS outward from toggle button -> instant swap -> crisp fade.
+    // - Going to LIGHT: instant swap behind dark circle -> circle COLLAPSES inward to toggle button!
+    // Runs on a single compositor layer (zero software bitmap copies of backdrop-filter cards).
+    if (isNativeAndroid() && !reducedMotionRef.current && !systemReduced) {
+      const cx = origin ? Math.round(origin.x) : Math.round(window.innerWidth / 2);
+      const cy = origin ? Math.round(origin.y) : Math.round(window.innerHeight / 2);
+      const maxRadius = Math.ceil(
+        Math.hypot(Math.max(cx, window.innerWidth - cx), Math.max(cy, window.innerHeight - cy))
+      ) + 28;
+      const diameter = maxRadius * 2;
+
+      const veil = document.createElement('div');
+      veil.setAttribute('aria-hidden', 'true');
+      veil.style.cssText = [
+        'position:fixed',
+        `left:${cx - maxRadius}px`,
+        `top:${cy - maxRadius}px`,
+        `width:${diameter}px`,
+        `height:${diameter}px`,
+        'border-radius:9999px',
+        'background:#0D0D0E',
+        'pointer-events:none',
+        'z-index:2147483000',
+        `transform:translate3d(0,0,0) scale(${nextIsDark ? '0' : '1'})`,
+        'opacity:1',
+        'will-change:transform,opacity',
+      ].join(';');
+      document.body.appendChild(veil);
+
+      if (nextIsDark) {
+        // Lightweight GPU Expand: black circle grows cleanly outward at 60/120fps, then DOM swaps invisibly behind it
+        const expandAnim = veil.animate(
+          [
+            { transform: 'translate3d(0,0,0) scale(0)', opacity: 0.96 },
+            { transform: 'translate3d(0,0,0) scale(1)', opacity: 1 },
+          ],
+          { duration: 210, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+        );
+        expandAnim.onfinish = () => {
+          root.classList.add('theme-instant', 'perf-pause-blur', 'dark');
+          syncIconRootCssVariables(true);
+          emitIconThemeChange(true);
+          setTheme('dark');
+          try {
+            localStorage.setItem('theme', 'dark');
+          } catch {}
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              root.classList.remove('theme-instant', 'perf-pause-blur');
+              const fade = veil.animate([{ opacity: 1 }, { opacity: 0 }], {
+                duration: 120,
+                easing: 'ease-out',
+                fill: 'forwards',
+              });
+              fade.onfinish = () => veil.remove();
+            });
+          });
+        };
+      } else {
+        // Lightweight GPU Collapse: swap light theme behind opaque dark veil over 2 frames,
+        // then smoothly collapse the circle inward with ZERO main-thread layout work during animation!
+        root.classList.add('theme-instant', 'perf-pause-blur');
+        root.classList.remove('dark');
+        syncIconRootCssVariables(false);
+        emitIconThemeChange(false);
+        setTheme('light');
+        try {
+          localStorage.setItem('theme', 'light');
+        } catch {}
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            const collapseAnim = veil.animate(
+              [
+                { transform: 'translate3d(0,0,0) scale(1)', opacity: 1 },
+                { transform: 'translate3d(0,0,0) scale(0)', opacity: 0.92 },
+              ],
+              { duration: 225, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' }
+            );
+            collapseAnim.onfinish = () => {
+              veil.remove();
+              root.classList.remove('theme-instant', 'perf-pause-blur');
+            };
+          });
+        });
+      }
+
+      themeSwitchTimerRef.current = window.setTimeout(() => {
+        if (veil.isConnected) veil.remove();
+        root.classList.remove('theme-instant', 'perf-pause-blur');
+      }, 650);
+      return;
+    }
+
     if (typeof startViewTransition === 'function' && !reducedMotionRef.current && !systemReduced) {
       const cx = origin ? Math.round(origin.x) : Math.round(window.innerWidth / 2);
       const cy = origin ? Math.round(origin.y) : Math.round(window.innerHeight / 2);
@@ -1843,12 +2120,23 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
     setGoogleLoading(true);
     setAuthError(null);
     try {
-      await signInWithPopup(auth, googleProvider);
+      if (isNativeAndroid()) {
+        // Opens Android native Credential Manager account picker (no Chrome/browser redirect)
+        await signInWithNativeGoogle();
+      } else {
+        await signInWithPopup(auth, googleProvider);
+      }
     } catch (err: any) {
       const errCode = err?.code || '';
+      const errMsg = String(err?.message || '').toLowerCase();
 
-      // If user closed or cancelled the popup window, do not trigger a disruptive error alert
-      if (errCode === 'auth/popup-closed-by-user' || errCode === 'auth/cancelled-popup-request') {
+      // If user closed or cancelled the popup or native account picker, do not trigger a disruptive error alert
+      if (
+        errCode === 'auth/popup-closed-by-user' ||
+        errCode === 'auth/cancelled-popup-request' ||
+        errMsg.includes('cancel') ||
+        errMsg.includes('dismissed')
+      ) {
         setGoogleLoading(false);
         return;
       }
@@ -1910,7 +2198,7 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
  setBiometricSessionUnlocked(false);
  setBiometricUnlocked(false);
  setUser(null);
- await signOut(auth);
+ await signOutNativeGoogleIfNeeded();
  navigateTo('home', null, true);
  } catch (err) {
  console.error(err);
@@ -2003,7 +2291,7 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
               setBiometricUnlocked(false);
               setUser(null);
               setAuthLoading(false);
-              await signOut(auth);
+              await signOutNativeGoogleIfNeeded();
               navigateTo('home', null, true);
             } catch (err) {
               console.error(err);
@@ -2088,7 +2376,7 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
         <AppToaster theme={theme} />
 
         {/* Minimal Top Utility Bar — Wordmark Left, Compact Pill Controls Right */}
-        <header className="relative z-10 w-full max-w-5xl mx-auto px-5 md:px-0 flex items-center justify-between gap-3 shrink-0">
+        <header className="relative z-10 w-full max-w-5xl mx-auto px-5 md:px-0 pt-[var(--clyde-safe-top,0px)] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 text-slate-950 dark:text-white">
             <ClydeWordmark height={17} />
             <span className="hidden sm:inline-block h-3 w-[1px] bg-slate-900/15 dark:bg-white/15" aria-hidden="true" />
@@ -2220,13 +2508,6 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
                   {t.guestSignIn}
                 </button>
               </div>
-
-              {authError && (
-                <div className="bg-amber-500/10 dark:bg-amber-500/10 border border-amber-500/25 px-3.5 py-2.5 rounded-2xl text-xs text-amber-800 dark:text-amber-300 font-normal flex items-start gap-2">
-                  <SolarIcon icon={DangerTriangleIcon} size={14} className="shrink-0 mt-0.5" />
-                  <span className="leading-relaxed">{authError}</span>
-                </div>
-              )}
             </div>
           </div>
         </main>
@@ -2527,7 +2808,7 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
         />
 
         {/* Minimal Transparent Mobile Top Navbar — Wordmark Left, Circular Action Controls Right */}
-        <header className="md:hidden sticky top-0 z-30 px-4 pt-2.5 pb-1.5 pointer-events-none">
+        <header className="md:hidden sticky top-0 z-30 px-4 pt-[calc(var(--clyde-safe-top,0px)+10px)] pb-1.5 pointer-events-none">
           <div className="pointer-events-auto relative max-w-6xl mx-auto py-1 flex items-center justify-between gap-2">
             {/* Left: Standalone Wordmark Only */}
             <button
@@ -2597,11 +2878,11 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
    <DashboardSkeleton />
  )}
 
- {/* Dynamic Route/Component loading */}
+ {/* Dynamic Route/Component loading — keep visited tabs mounted so switching & bottom navbar stay locked at 60/120fps */}
  {!ledgerLoading && (
- <ViewTransition viewKey={`${currentTab}-${user.uid}`}>
  <div className="space-y-6">
- {currentTab === 'home' && (
+ {(visitedTabs.has('home') || currentTab === 'home') && (
+ <div className={currentTab === 'home' ? 'space-y-6' : 'hidden'}>
  <Dashboard 
   customers={customers}
   transactions={todayTransactions}
@@ -2621,11 +2902,11 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
   onOpenManageTags={() => setIsManageTagsOpen(true)}
   showTagChart={showTagChart}
   />
+ </div>
  )}
 
- {currentTab !== 'home' && currentTab !== 'daily_transactions' && (
-   <>
-     {currentTab === 'customers' && (
+     {(visitedTabs.has('customers') || currentTab === 'customers') && (
+     <div className={currentTab === 'customers' ? 'space-y-6' : 'hidden'}>
      <CustomerManager 
      customers={customers}
      transactions={customerTransactions}
@@ -2648,9 +2929,11 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
      archiveCustomerExcessStatements={archiveCustomerExcessStatements}
      exportArchivedStatements={exportArchivedStatements}
      />
+     </div>
      )}
 
-     {currentTab === 'reminders' && (
+     {(visitedTabs.has('reminders') || currentTab === 'reminders') && (
+     <div className={currentTab === 'reminders' ? 'space-y-6' : 'hidden'}>
      <RemindersManager 
      reminders={reminders}
      customers={customers}
@@ -2662,9 +2945,11 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
     updateSettings={updateSettings}
      lang={lang}
      />
+     </div>
      )}
 
-     {currentTab === 'goals' && (
+     {(visitedTabs.has('goals') || currentTab === 'goals') && (
+      <div className={currentTab === 'goals' ? 'space-y-6' : 'hidden'}>
       <GoalsManager 
       goals={goals}
       goalsSynced={goalsSynced}
@@ -2682,9 +2967,11 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
       deleteReminder={deleteReminder}
       lang={lang}
       />
+      </div>
       )}
 
-      {currentTab === 'settings' && (
+      {(visitedTabs.has('settings') || currentTab === 'settings') && (
+      <div className={currentTab === 'settings' ? 'space-y-6' : 'hidden'}>
       <SettingsManager 
               theme={theme}
               settings={settings}
@@ -2723,9 +3010,8 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
               saveTagConfig={saveTagConfig}
               onOpenPaymentStash={openPaymentDetails}
             />
+      </div>
       )}
-   </>
- )}
 
       {currentTab === 'daily_transactions' && (
         <div className="space-y-6 no-select animate-reveal pb-24">
@@ -2869,7 +3155,6 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
         </div>
       )}
     </div>
-  </ViewTransition>
   )}
   </main>
   </div>

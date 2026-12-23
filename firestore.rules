@@ -1,33 +1,721 @@
 rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: /test/connection
+//   Read-only server reachability check used on client startup.
+//
+// Collection: /users/{userId}
+// Document ID: Firebase Auth UID (matches {userId})
+// Fields:
+//   - uid: string (required, immutable, == userId)
+//   - email: string (required, <= 254 chars; valid email when non-empty)
+//   - displayName: string | null (optional, <= 100 chars)
+//   - theme: string (optional, 'light' | 'dark')
+//   - dailyReminderTime: string (optional, <= 10 chars, e.g. '09:00')
+//   - transactionsCount: number (optional, 0..100000000)
+//   - autoMergeStatements: bool (optional)
+//   - statementKeepCount: number (optional, 5..500)
+//   - biometricEnabled: bool (optional)
+//   - createdAt: timestamp | ISO-8601 string (required, immutable)
+//   - updatedAt: timestamp | ISO-8601 string (required; == request.time on update)
+//
+// Subcollection: /users/{userId}/customers/{customerId}
+// Document ID: [a-zA-Z0-9_-]{1,128}
+// Fields:
+//   - id: string (required, immutable, == customerId)
+//   - userId: string (required, immutable, == userId)
+//   - name: string (required, non-whitespace, 1..100 chars)
+//   - phone: string | null (optional, <= 30 chars)
+//   - photoUrl: string | null (optional, safe image data URL or http(s) URL, <= 26000 chars)
+//   - linkedSmsSender: string | null (optional, <= 100 chars)
+//   - outstandingDue: number (required, finite range -1e12..1e12; allows advance credit)
+//   - isDeleted: bool (optional)
+//   - deletedAt: timestamp | null (optional)
+//   - isPinned: bool (optional)
+//   - accountType: string (optional, 'standard' | 'credit_card')
+//   - billingDay: number | null (optional, 1..31)
+//   - createdAt: timestamp (required, immutable, <= request.time + 5m)
+//   - updatedAt: timestamp (required, <= request.time + 5m)
+//
+// Subcollection: /users/{userId}/transactions/{transactionId}
+// Document ID: [a-zA-Z0-9_-]{1,128}
+// Fields:
+//   - id: string (required, immutable, == transactionId)
+//   - userId: string (required, immutable, == userId)
+//   - customerId: string (required, immutable, 1..128 chars)
+//   - customerName: string (required, 1..120 chars)
+//   - type: string (required, 'due' | 'payment')
+//   - amount: number (required, > 0 and <= 1e12)
+//   - description: string (optional, <= 1000 chars)
+//   - tag: string | null (optional, <= 100 chars)
+//   - customIcon: string | null (optional, <= 120 chars)
+//   - date: timestamp (required)
+//   - createdAt: timestamp (required, immutable, <= request.time + 5m)
+//   - isEdited: bool (optional)
+//   - editedAt: timestamp | null (optional)
+//   - promisedDate: string | timestamp | null (optional, string <= 64 chars)
+//   - voiceNoteUrl: string | null (optional, http(s) URL, <= 2000 chars)
+//   - voiceDuration: number | null (optional, 0..3600)
+//   - auditHistory: list (optional, max 20 entries)
+//   - isArchived: bool (optional)
+//   - archivedAt: timestamp | null (optional)
+//
+// Subcollection: /users/{userId}/archived_transactions/{transactionId}
+// Same schema as transactions, with required archivedAt: timestamp.
+//
+// Subcollection: /users/{userId}/reminders/{reminderId}
+// Document ID: [a-zA-Z0-9_-]{1,128}
+// Fields:
+//   - id: string (required, immutable, == reminderId)
+//   - userId: string (required, immutable, == userId)
+//   - customerId: string (required, <= 128 chars; may be empty for EMI reminders)
+//   - customerName: string (required, 1..120 chars)
+//   - notes: string (optional, <= 1000 chars)
+//   - dueDate: timestamp (required)
+//   - active: bool (required)
+//   - createdAt: timestamp (required, immutable, <= request.time + 5m)
+//   - type: string (optional, 'customer' | 'emi')
+//   - goalId: string | null (optional, <= 128 chars)
+//   - emiDayOfMonth: number | null (optional, 1..31)
+//   - installmentAmount: number | null (optional, 0..1e12)
+//
+// Subcollection: /users/{userId}/goals/{goalId}
+// Document ID: [a-zA-Z0-9_-]{1,128}
+// Fields:
+//   - id: string (required, immutable, == goalId)
+//   - userId: string (required, immutable, == userId)
+//   - title: string (required, 1..150 chars)
+//   - targetAmount: number (required, 0..1e12)
+//   - savedAmount: number (required, 0..1e12)
+//   - frequency: string (optional, 'daily' | 'weekly' | 'monthly' | 'flexible')
+//   - type: string (optional, 'savings' | 'deposit')
+//   - status: string (required, 'active' | 'completed' | 'cancelled')
+//   - isOpenEnded: bool (optional)
+//   - installmentAmount: number | null (optional, 0..1e12)
+//   - customerId: string | null (optional, <= 128 chars)
+//   - customerName: string | null (optional, <= 120 chars)
+//   - notes: string | null (optional, <= 2000 chars)
+//   - principalAmount: number | null (optional, 0..1e12)
+//   - interestRate: number | null (optional, 0..1000)
+//   - interestAmount: number | null (optional, 0..1e12)
+//   - tenure: number | null (optional, 0..1200)
+//   - contributions: list (optional, max 1000 entries)
+//   - createdAt: timestamp (required, immutable, <= request.time + 5m)
+//   - updatedAt: timestamp (required, <= request.time + 5m)
+//
+// Subcollection: /users/{userId}/tag_config/{configId}
+// Document ID: 'default'
+// Fields:
+//   - disabledDueTags: list (required, max 50 items)
+//   - disabledPaymentTags: list (required, max 50 items)
+//   - sharedDefaultTags: list (optional, max 50 items)
+//   - customTags: list (required, max 100 items)
+//   - updatedAt: timestamp | ISO-8601 string (optional)
+//
+// Subcollection: /users/{userId}/analytics/{docId}
+// Document ID: 'six_month_chart'
+// Fields:
+//   - months: map (required, max 24 entries)
+//   - updatedAt: timestamp (required)
+//
+// Subcollection: /users/{userId}/monthly_summaries/{monthKey}
+// Document ID: YYYY-MM
+// Fields:
+//   - dues: number (required, -1e12..1e12)
+//   - payments: number (required, -1e12..1e12)
+//   - count: number (required, -1e6..1e8)
+//   - customerPayments: map (optional, max 2000 entries)
+//   - updatedAt: timestamp (required)
+//
+// Subcollection: /users/{userId}/daily_summaries/{dayKey}
+// Document ID: YYYY-MM-DD
+// Fields:
+//   - id: string (optional, == dayKey)
+//   - dateStr: string (optional, == dayKey)
+//   - dues: number (required, -1e12..1e12)
+//   - payments: number (required, -1e12..1e12)
+//   - count: number (required, -1e6..1e8)
+//   - updatedAt: timestamp (required)
+//
+// Subcollection: /users/{userId}/payment_stash/profile
+// Collection: /payment_stashes/{userId} (public direct GET via QR; no LIST)
+// Fields:
+//   - ownerUid: string (required, immutable, == userId)
+//   - qrId: string | null (optional, 4..32 chars matching ^[A-Za-z0-9_-]{4,32}$)
+//   - ownerName: string (required, 1..120 chars)
+//   - ownerPhotoUrl: string | null (optional, http(s) URL or safe image data URL, <= 60000 chars)
+//   - mfsAccounts: list (required, max 50 items)
+//   - bankAccounts: list (required, max 50 items)
+//   - updatedAt: timestamp | ISO-8601 string (required)
+//
+// Collection: /payment_qr_ids/{qrId} (public direct GET for QR ID lookup; no LIST)
+// Document ID: ^CL-[A-Z0-9]{4}-[A-Z0-9]{4}$
+// Fields:
+//   - ownerUid: string (required, immutable, == request.auth.uid)
+//   - qrId: string (required, immutable, == qrId)
+//   - updatedAt: timestamp | ISO-8601 string (required)
+//
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Allow reading the connection test document
-    match /test/connection {
-      allow read: if true;
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
     }
-    
-    // Ensure users can only read and write their own data
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidDocId(docId) {
+      return docId is string &&
+             docId.size() >= 1 &&
+             docId.size() <= 128 &&
+             docId.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidQrIdKey(qrId) {
+      return qrId is string &&
+             qrId.matches('^CL-[A-Z0-9]{4}-[A-Z0-9]{4}$');
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() <= 254 &&
+             email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+             (url.matches('^https://.*') || url.matches('^http://.*'));
+    }
+
+    function isSafeImageDataUrl(val, maxLen) {
+      return val is string &&
+             val.size() > 0 &&
+             val.size() <= maxLen &&
+             val.matches('^data:image/(webp|jpeg|jpg|png);base64,[A-Za-z0-9+/=]+$');
+    }
+
+    function isValidPhotoRef(val, maxLen) {
+      return val == null ||
+             (val is string && val.size() <= maxLen && (isValidUrl(val) || isSafeImageDataUrl(val, maxLen)));
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+             dateStr.size() >= 10 &&
+             dateStr.size() <= 64 &&
+             dateStr.matches('^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$');
+    }
+
+    function isValidTimestampOrIsoString(val) {
+      return val is timestamp || isValidDateString(val);
+    }
+
+    function isNotFarFutureTimestamp(val) {
+      return val is timestamp && val <= request.time + duration.value(5, 'm');
+    }
+
+    function isFiniteAmount(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) ||
+             (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidNullableString(data, field, maxLen) {
+      return !(field in data) ||
+             data[field] == null ||
+             (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isValidNullableNumber(data, field, minVal, maxVal) {
+      return !(field in data) ||
+             data[field] == null ||
+             isFiniteAmount(data[field], minVal, maxVal);
+    }
+
+    // ===============================================================
+    // Domain Validators (called in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidUser(data, userId) {
+      return hasRequiredFields(['uid', 'email', 'createdAt', 'updatedAt']) &&
+             hasOnlyAllowedFields([
+               'uid', 'displayName', 'email', 'theme', 'dailyReminderTime',
+               'transactionsCount', 'autoMergeStatements', 'statementKeepCount',
+               'biometricEnabled', 'createdAt', 'updatedAt'
+             ]) &&
+             data.uid is string && data.uid == userId &&
+             data.email is string && (data.email == '' || isValidEmail(data.email)) &&
+             isValidNullableString(data, 'displayName', 100) &&
+             (!('theme' in data) || data.theme in ['light', 'dark']) &&
+             isValidOptionalString(data, 'dailyReminderTime', 10) &&
+             isValidNullableNumber(data, 'transactionsCount', 0, 100000000) &&
+             isValidOptionalBool(data, 'autoMergeStatements') &&
+             isValidNullableNumber(data, 'statementKeepCount', 5, 500) &&
+             isValidOptionalBool(data, 'biometricEnabled') &&
+             isValidTimestampOrIsoString(data.createdAt) &&
+             isValidTimestampOrIsoString(data.updatedAt);
+    }
+
+    function isValidCustomer(data, userId, customerId) {
+      return hasRequiredFields(['id', 'userId', 'name', 'outstandingDue', 'createdAt', 'updatedAt']) &&
+             hasOnlyAllowedFields([
+               'id', 'userId', 'name', 'phone', 'photoUrl', 'linkedSmsSender',
+               'outstandingDue', 'isDeleted', 'deletedAt', 'isPinned',
+               'accountType', 'billingDay', 'createdAt', 'updatedAt'
+             ]) &&
+             data.id is string && data.id == customerId &&
+             data.userId is string && data.userId == userId &&
+             data.name is string && data.name.trim().size() > 0 && data.name.size() <= 100 &&
+             isValidNullableString(data, 'phone', 30) &&
+             (!('photoUrl' in data) || isValidPhotoRef(data.photoUrl, 26000)) &&
+             isValidNullableString(data, 'linkedSmsSender', 100) &&
+             isFiniteAmount(data.outstandingDue, -1000000000000, 1000000000000) &&
+             isValidOptionalBool(data, 'isDeleted') &&
+             (!('deletedAt' in data) || data.deletedAt == null || data.deletedAt is timestamp) &&
+             isValidOptionalBool(data, 'isPinned') &&
+             (!('accountType' in data) || data.accountType in ['standard', 'credit_card']) &&
+             isValidNullableNumber(data, 'billingDay', 1, 31) &&
+             isNotFarFutureTimestamp(data.createdAt) &&
+             isNotFarFutureTimestamp(data.updatedAt);
+    }
+
+    function isValidAuditEntry(entry) {
+      return entry is map &&
+             entry.keys().hasOnly(['amount', 'date', 'description', 'editedAt']) &&
+             isFiniteAmount(entry.amount, 0, 1000000000000) &&
+             isValidTimestampOrIsoString(entry.date) &&
+             isValidOptionalString(entry, 'description', 1000) &&
+             isValidTimestampOrIsoString(entry.editedAt);
+    }
+
+    function isValidTransactionBase(data, userId, transactionId) {
+      return hasRequiredFields(['id', 'userId', 'customerId', 'customerName', 'type', 'amount', 'date', 'createdAt']) &&
+             hasOnlyAllowedFields([
+               'id', 'userId', 'customerId', 'customerName', 'type', 'amount',
+               'description', 'tag', 'customIcon', 'date', 'createdAt',
+               'isEdited', 'editedAt', 'promisedDate', 'voiceNoteUrl',
+               'voiceDuration', 'auditHistory', 'isArchived', 'archivedAt'
+             ]) &&
+             data.id is string && data.id == transactionId &&
+             data.userId is string && data.userId == userId &&
+             data.customerId is string && data.customerId.size() >= 1 && data.customerId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+             data.type in ['due', 'payment'] &&
+             isFiniteAmount(data.amount, 0.000001, 1000000000000) &&
+             isValidOptionalString(data, 'description', 1000) &&
+             isValidNullableString(data, 'tag', 100) &&
+             isValidNullableString(data, 'customIcon', 120) &&
+             data.date is timestamp &&
+             isNotFarFutureTimestamp(data.createdAt) &&
+             isValidOptionalBool(data, 'isEdited') &&
+             (!('editedAt' in data) || data.editedAt == null || data.editedAt is timestamp) &&
+             (!('promisedDate' in data) || data.promisedDate == null || data.promisedDate is timestamp || (data.promisedDate is string && data.promisedDate.size() <= 64)) &&
+             (!('voiceNoteUrl' in data) || data.voiceNoteUrl == null || (isValidUrl(data.voiceNoteUrl) && data.voiceNoteUrl.size() <= 2000)) &&
+             isValidNullableNumber(data, 'voiceDuration', 0, 3600) &&
+             (!('auditHistory' in data) || (data.auditHistory is list && data.auditHistory.size() <= 20 && (data.auditHistory.size() == 0 || isValidAuditEntry(data.auditHistory[0])))) &&
+             isValidOptionalBool(data, 'isArchived') &&
+             (!('archivedAt' in data) || data.archivedAt == null || data.archivedAt is timestamp);
+    }
+
+    function isValidTransaction(data, userId, transactionId) {
+      return isValidTransactionBase(data, userId, transactionId);
+    }
+
+    function isValidArchivedTransaction(data, userId, transactionId) {
+      return isValidTransactionBase(data, userId, transactionId) &&
+             ('archivedAt' in data) &&
+             data.archivedAt is timestamp;
+    }
+
+    function isValidReminder(data, userId, reminderId) {
+      return hasRequiredFields(['id', 'userId', 'customerId', 'customerName', 'active', 'dueDate', 'createdAt']) &&
+             hasOnlyAllowedFields([
+               'id', 'userId', 'customerId', 'customerName', 'notes', 'dueDate',
+               'active', 'createdAt', 'type', 'goalId', 'emiDayOfMonth',
+               'installmentAmount'
+             ]) &&
+             data.id is string && data.id == reminderId &&
+             data.userId is string && data.userId == userId &&
+             data.customerId is string && data.customerId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+             isValidOptionalString(data, 'notes', 1000) &&
+             data.dueDate is timestamp &&
+             data.active is bool &&
+             isNotFarFutureTimestamp(data.createdAt) &&
+             (!('type' in data) || data.type in ['customer', 'emi']) &&
+             isValidNullableString(data, 'goalId', 128) &&
+             isValidNullableNumber(data, 'emiDayOfMonth', 1, 31) &&
+             isValidNullableNumber(data, 'installmentAmount', 0, 1000000000000);
+    }
+
+    function isValidGoalContribution(entry) {
+      return entry is map &&
+             entry.keys().hasOnly(['id', 'amount', 'date', 'note', 'type']) &&
+             isValidOptionalString(entry, 'id', 128) &&
+             isFiniteAmount(entry.amount, 0, 1000000000000) &&
+             isValidTimestampOrIsoString(entry.date) &&
+             isValidOptionalString(entry, 'note', 500) &&
+             (!('type' in entry) || entry.type in ['deposit', 'withdrawal']);
+    }
+
+    function isValidGoal(data, userId, goalId) {
+      return hasRequiredFields(['id', 'userId', 'title', 'targetAmount', 'savedAmount', 'status', 'createdAt', 'updatedAt']) &&
+             hasOnlyAllowedFields([
+               'id', 'userId', 'customerId', 'customerName', 'title',
+               'targetAmount', 'savedAmount', 'frequency', 'installmentAmount',
+               'notes', 'status', 'createdAt', 'updatedAt', 'type',
+               'isOpenEnded', 'principalAmount', 'interestRate',
+               'interestAmount', 'tenure', 'contributions'
+             ]) &&
+             data.id is string && data.id == goalId &&
+             data.userId is string && data.userId == userId &&
+             data.title is string && data.title.trim().size() > 0 && data.title.size() <= 150 &&
+             isFiniteAmount(data.targetAmount, 0, 1000000000000) &&
+             isFiniteAmount(data.savedAmount, 0, 1000000000000) &&
+             (!('frequency' in data) || data.frequency in ['daily', 'weekly', 'monthly', 'flexible']) &&
+             (!('type' in data) || data.type in ['savings', 'deposit']) &&
+             data.status in ['active', 'completed', 'cancelled'] &&
+             isValidOptionalBool(data, 'isOpenEnded') &&
+             isValidNullableNumber(data, 'installmentAmount', 0, 1000000000000) &&
+             isValidNullableString(data, 'customerId', 128) &&
+             isValidNullableString(data, 'customerName', 120) &&
+             isValidNullableString(data, 'notes', 2000) &&
+             isValidNullableNumber(data, 'principalAmount', 0, 1000000000000) &&
+             isValidNullableNumber(data, 'interestRate', 0, 1000) &&
+             isValidNullableNumber(data, 'interestAmount', 0, 1000000000000) &&
+             isValidNullableNumber(data, 'tenure', 0, 1200) &&
+             (!('contributions' in data) || (data.contributions is list && data.contributions.size() <= 1000 && (data.contributions.size() == 0 || isValidGoalContribution(data.contributions[0])))) &&
+             isNotFarFutureTimestamp(data.createdAt) &&
+             isNotFarFutureTimestamp(data.updatedAt);
+    }
+
+    function isValidCustomTag(tag) {
+      return tag is map &&
+             tag.keys().hasOnly([
+               'id', 'type', 'name', 'color', 'iconName', 'logoDataUrl',
+               'imageOnly', 'shared', 'enabled', 'createdAt', 'updatedAt'
+             ]) &&
+             tag.id is string && tag.id.size() >= 1 && tag.id.size() <= 64 &&
+             tag.type in ['due', 'payment'] &&
+             tag.name is string && tag.name.size() >= 1 && tag.name.size() <= 40 &&
+             tag.color is string && tag.color.size() <= 16 &&
+             isValidNullableString(tag, 'iconName', 100) &&
+             (!('logoDataUrl' in tag) || tag.logoDataUrl == null || isSafeImageDataUrl(tag.logoDataUrl, 52000)) &&
+             isValidOptionalBool(tag, 'imageOnly') &&
+             isValidOptionalBool(tag, 'shared') &&
+             isValidOptionalBool(tag, 'enabled') &&
+             (!('createdAt' in tag) || tag.createdAt == null || isValidTimestampOrIsoString(tag.createdAt)) &&
+             (!('updatedAt' in tag) || tag.updatedAt == null || isValidTimestampOrIsoString(tag.updatedAt));
+    }
+
+    function isValidTagConfig(data) {
+      return hasRequiredFields(['disabledDueTags', 'disabledPaymentTags', 'customTags']) &&
+             hasOnlyAllowedFields([
+               'disabledDueTags', 'disabledPaymentTags', 'sharedDefaultTags',
+               'customTags', 'updatedAt'
+             ]) &&
+             data.disabledDueTags is list && data.disabledDueTags.size() <= 50 &&
+             data.disabledPaymentTags is list && data.disabledPaymentTags.size() <= 50 &&
+             (!('sharedDefaultTags' in data) || (data.sharedDefaultTags is list && data.sharedDefaultTags.size() <= 50)) &&
+             data.customTags is list && data.customTags.size() <= 100 &&
+             (data.customTags.size() == 0 || isValidCustomTag(data.customTags[0])) &&
+             (!('updatedAt' in data) || isValidTimestampOrIsoString(data.updatedAt));
+    }
+
+    function isValidAnalyticsChart(data) {
+      return hasRequiredFields(['months', 'updatedAt']) &&
+             hasOnlyAllowedFields(['months', 'updatedAt']) &&
+             data.months is map && data.months.size() <= 24 &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidMonthlySummary(data) {
+      // Note: keys().size() cap is used instead of strict hasOnlyAllowedFields because
+      // src/hooks/useLedger.ts currently writes literal dotted keys
+      // ("customerPayments.<id>.name" / ".total") via batch.set(..., { merge: true }).
+      // Once useLedger.ts switches to nested maps or batch.update, tighten to hasOnlyAllowedFields.
+      return hasRequiredFields(['dues', 'payments', 'count', 'updatedAt']) &&
+             data.keys().size() <= 1000 &&
+             isFiniteAmount(data.dues, -1000000000000, 1000000000000) &&
+             isFiniteAmount(data.payments, -1000000000000, 1000000000000) &&
+             isFiniteAmount(data.count, -1000000, 100000000) &&
+             (!('customerPayments' in data) || (data.customerPayments is map && data.customerPayments.size() <= 2000)) &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidDailySummary(data, dayKey) {
+      return hasRequiredFields(['dues', 'payments', 'count', 'updatedAt']) &&
+             hasOnlyAllowedFields(['id', 'dateStr', 'dues', 'payments', 'count', 'updatedAt']) &&
+             (!('id' in data) || (data.id is string && data.id == dayKey)) &&
+             (!('dateStr' in data) || (data.dateStr is string && data.dateStr == dayKey)) &&
+             isFiniteAmount(data.dues, -1000000000000, 1000000000000) &&
+             isFiniteAmount(data.payments, -1000000000000, 1000000000000) &&
+             isFiniteAmount(data.count, -1000000, 100000000) &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidMfsAccountEntry(entry) {
+      return entry is map &&
+             entry.keys().hasAll(['id', 'provider', 'number']) &&
+             entry.keys().hasOnly(['id', 'provider', 'customName', 'customIcon', 'customLogoUrl', 'number', 'accountType']) &&
+             entry.id is string && entry.id.size() >= 1 && entry.id.size() <= 128 &&
+             entry.provider in ['bkash', 'mcash', 'nagad', 'upay', 'rocket', 'gpay', 'other'] &&
+             entry.number is string && entry.number.size() >= 1 && entry.number.size() <= 32 &&
+             isValidNullableString(entry, 'customName', 64) &&
+             isValidNullableString(entry, 'customIcon', 64) &&
+             (!('customLogoUrl' in entry) || isValidPhotoRef(entry.customLogoUrl, 60000)) &&
+             (!('accountType' in entry) || entry.accountType in ['personal', 'agent', 'merchant']);
+    }
+
+    function isValidBankAccountEntry(entry) {
+      return entry is map &&
+             entry.keys().hasAll(['id', 'bankId', 'bankName', 'accountName', 'accountNumber']) &&
+             entry.keys().hasOnly(['id', 'bankId', 'bankName', 'accountName', 'accountNumber', 'branchName', 'routingNumber', 'logoUrl']) &&
+             entry.id is string && entry.id.size() >= 1 && entry.id.size() <= 128 &&
+             entry.bankId is string && entry.bankId.size() >= 1 && entry.bankId.size() <= 64 &&
+             entry.bankName is string && entry.bankName.size() >= 1 && entry.bankName.size() <= 120 &&
+             entry.accountName is string && entry.accountName.size() >= 1 && entry.accountName.size() <= 120 &&
+             entry.accountNumber is string && entry.accountNumber.size() >= 1 && entry.accountNumber.size() <= 64 &&
+             isValidNullableString(entry, 'branchName', 120) &&
+             isValidNullableString(entry, 'routingNumber', 32) &&
+             (!('logoUrl' in entry) || isValidPhotoRef(entry.logoUrl, 60000));
+    }
+
+    function isValidPaymentStash(data, ownerUid) {
+      return hasRequiredFields(['ownerUid', 'ownerName', 'mfsAccounts', 'bankAccounts', 'updatedAt']) &&
+             hasOnlyAllowedFields([
+               'ownerUid', 'qrId', 'ownerName', 'ownerPhotoUrl',
+               'mfsAccounts', 'bankAccounts', 'updatedAt'
+             ]) &&
+             data.ownerUid is string && data.ownerUid == ownerUid &&
+             (!('qrId' in data) || data.qrId == null || (data.qrId is string && data.qrId.matches('^[A-Za-z0-9_-]{4,32}$'))) &&
+             data.ownerName is string && data.ownerName.trim().size() > 0 && data.ownerName.size() <= 120 &&
+             (!('ownerPhotoUrl' in data) || isValidPhotoRef(data.ownerPhotoUrl, 60000)) &&
+             data.mfsAccounts is list && data.mfsAccounts.size() <= 50 &&
+             (data.mfsAccounts.size() == 0 || isValidMfsAccountEntry(data.mfsAccounts[0])) &&
+             data.bankAccounts is list && data.bankAccounts.size() <= 50 &&
+             (data.bankAccounts.size() == 0 || isValidBankAccountEntry(data.bankAccounts[0])) &&
+             isValidTimestampOrIsoString(data.updatedAt);
+    }
+
+    function isValidPaymentQrId(data, qrId) {
+      return hasRequiredFields(['ownerUid', 'qrId', 'updatedAt']) &&
+             hasOnlyAllowedFields(['ownerUid', 'qrId', 'updatedAt']) &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.qrId is string && data.qrId == qrId &&
+             isValidTimestampOrIsoString(data.updatedAt);
+    }
+
+    // ===============================================================
+    // Connection Health Check (strictly read-only single document)
+    // ===============================================================
+
+    match /test/connection {
+      allow get: if true;
+      allow list: if false;
+      allow write: if false;
+    }
+
+    // ===============================================================
+    // Per-User Isolated Workspace (/users/{userId})
+    // ===============================================================
+
     match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
-      
-      // Apply the same rule to all subcollections (customers, transactions, reminders, etc.)
-      match /{document=**} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+                       isValidUser(request.resource.data, userId);
+      allow update: if isOwner(userId) &&
+                       isValidUser(request.resource.data, userId) &&
+                       areImmutableFieldsUnchanged(['uid', 'createdAt']) &&
+                       request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+
+      match /customers/{customerId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidDocId(customerId) &&
+                         isValidCustomer(request.resource.data, userId, customerId);
+        allow update: if isOwner(userId) &&
+                         isValidCustomer(request.resource.data, userId, customerId) &&
+                         areImmutableFieldsUnchanged(['id', 'userId', 'createdAt']);
+        allow delete: if isOwner(userId);
+      }
+
+      match /transactions/{transactionId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidDocId(transactionId) &&
+                         isValidTransaction(request.resource.data, userId, transactionId);
+        allow update: if isOwner(userId) &&
+                         isValidTransaction(request.resource.data, userId, transactionId) &&
+                         areImmutableFieldsUnchanged(['id', 'userId', 'customerId', 'createdAt']);
+        allow delete: if isOwner(userId);
+      }
+
+      match /archived_transactions/{transactionId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidDocId(transactionId) &&
+                         isValidArchivedTransaction(request.resource.data, userId, transactionId);
+        allow update: if isOwner(userId) &&
+                         isValidArchivedTransaction(request.resource.data, userId, transactionId) &&
+                         areImmutableFieldsUnchanged(['id', 'userId', 'customerId', 'createdAt']);
+        allow delete: if isOwner(userId);
+      }
+
+      match /reminders/{reminderId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidDocId(reminderId) &&
+                         isValidReminder(request.resource.data, userId, reminderId);
+        allow update: if isOwner(userId) &&
+                         isValidReminder(request.resource.data, userId, reminderId) &&
+                         areImmutableFieldsUnchanged(['id', 'userId', 'createdAt']);
+        allow delete: if isOwner(userId);
+      }
+
+      match /goals/{goalId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidDocId(goalId) &&
+                         isValidGoal(request.resource.data, userId, goalId);
+        allow update: if isOwner(userId) &&
+                         isValidGoal(request.resource.data, userId, goalId) &&
+                         areImmutableFieldsUnchanged(['id', 'userId', 'createdAt']);
+        allow delete: if isOwner(userId);
+      }
+
+      match /tag_config/{configId} {
+        allow read: if isOwner(userId) && configId == 'default';
+        allow create: if isOwner(userId) &&
+                         configId == 'default' &&
+                         isValidTagConfig(request.resource.data);
+        allow update: if isOwner(userId) &&
+                         configId == 'default' &&
+                         isValidTagConfig(request.resource.data);
+        allow delete: if isOwner(userId) && configId == 'default';
+      }
+
+      match /analytics/{docId} {
+        allow read: if isOwner(userId) && docId == 'six_month_chart';
+        allow create: if isOwner(userId) &&
+                         docId == 'six_month_chart' &&
+                         isValidAnalyticsChart(request.resource.data);
+        allow update: if isOwner(userId) &&
+                         docId == 'six_month_chart' &&
+                         isValidAnalyticsChart(request.resource.data);
+        allow delete: if isOwner(userId) && docId == 'six_month_chart';
+      }
+
+      match /monthly_summaries/{monthKey} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         monthKey.matches('^\\d{4}-\\d{2}$') &&
+                         isValidMonthlySummary(request.resource.data);
+        allow update: if isOwner(userId) &&
+                         monthKey.matches('^\\d{4}-\\d{2}$') &&
+                         isValidMonthlySummary(request.resource.data);
+        allow delete: if isOwner(userId) && monthKey.matches('^\\d{4}-\\d{2}$');
+      }
+
+      match /daily_summaries/{dayKey} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         dayKey.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+                         isValidDailySummary(request.resource.data, dayKey);
+        allow update: if isOwner(userId) &&
+                         dayKey.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+                         isValidDailySummary(request.resource.data, dayKey);
+        allow delete: if isOwner(userId) && dayKey.matches('^\\d{4}-\\d{2}-\\d{2}$');
+      }
+
+      match /payment_stash/{docId} {
+        allow read: if isOwner(userId) && docId == 'profile';
+        allow create: if isOwner(userId) &&
+                         docId == 'profile' &&
+                         isValidPaymentStash(request.resource.data, userId);
+        allow update: if isOwner(userId) &&
+                         docId == 'profile' &&
+                         isValidPaymentStash(request.resource.data, userId) &&
+                         areImmutableFieldsUnchanged(['ownerUid']);
+        allow delete: if isOwner(userId) && docId == 'profile';
       }
     }
 
-    // Public payment details profiles shared via owner QR codes
+    // ===============================================================
+    // Public Payment Details Profiles (direct GET via QR; no LIST)
+    // ===============================================================
+
     match /payment_stashes/{userId} {
-      allow read: if true;
-      allow write: if request.auth != null && request.auth.uid == userId;
+      allow get: if true;
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+                       isValidPaymentStash(request.resource.data, userId);
+      allow update: if isOwner(userId) &&
+                       isValidPaymentStash(request.resource.data, userId) &&
+                       areImmutableFieldsUnchanged(['ownerUid']);
+      allow delete: if isOwner(userId);
     }
 
-    // Short QR ID -> owner UID directory for Payment Details lookup
+    // ===============================================================
+    // Short QR ID -> Owner UID Directory (direct GET; no LIST)
+    // ===============================================================
+
     match /payment_qr_ids/{qrId} {
-      allow read: if true;
-      allow create: if request.auth != null && request.resource.data.ownerUid == request.auth.uid;
-      allow update: if request.auth != null && resource.data.ownerUid == request.auth.uid && request.resource.data.ownerUid == request.auth.uid;
-      allow delete: if request.auth != null && resource.data.ownerUid == request.auth.uid;
+      allow get: if true;
+      allow list: if false;
+      allow create: if isAuthenticated() &&
+                       isValidQrIdKey(qrId) &&
+                       isValidPaymentQrId(request.resource.data, qrId) &&
+                       request.resource.data.ownerUid == request.auth.uid;
+      allow update: if isAuthenticated() &&
+                       isValidQrIdKey(qrId) &&
+                       resource.data.ownerUid == request.auth.uid &&
+                       isValidPaymentQrId(request.resource.data, qrId) &&
+                       areImmutableFieldsUnchanged(['ownerUid', 'qrId']);
+      allow delete: if isAuthenticated() &&
+                       resource.data.ownerUid == request.auth.uid;
+    }
+
+    // ===============================================================
+    // Default Deny Fallback
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

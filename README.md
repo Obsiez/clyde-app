@@ -1,80 +1,93 @@
-# CLYDE — Minimalist Business Ledger
+# CLYDE — Minimalist Business Ledger (Web PWA + Native Android App)
 
-A modern, minimalist, offline-ready business ledger and credit-management workspace engineered for international freelancers and SMEs. Track client balances, automate reminders, generate clean statements, and sync seamlessly across devices.
-
-🚀 **Live App:** [https://obsiez.github.io/experimental-track2/](https://obsiez.github.io/experimental-track2/)
+A modern, minimalist, offline-ready business ledger and credit-management workspace engineered for freelancers and SMEs. Runs as a React + Vite PWA and as a native **Capacitor 9 Android app** (`com.clyde.ledger`).
 
 ---
 
-## ✨ Features
+## ✨ Core Features
 
-- **Intuitive Ledger & Dues Tracking**: Track customer balances, dues, and payments in real time.
-- **Goal-Based Savings**: Integrated savings goal and deposit tracker.
-- **Biometric Security**: Quick and secure app access using biometric authentication (fingerprint/face recognition).
-- **Instant Receipt Generation**: Generate clean, printable PDF receipts via jsPDF.
-- **Touch-Friendly Calculator Keypad**: Large, high-contrast keys for quick entry on mobile and tablet.
-- **Multi-language Support**: Full English and Bengali language localization with phonetic typing support.
-- **Dynamic Accent Themes**: Customizable color themes with dark and light mode support.
-- **Offline-First PWA**: Progressive Web App capabilities with offline local caching and installable home screen icon.
+- **Ledger, Credit Cards & Dues Tracking**: Track customer balances, billing cycles, partial settlements, and due receipts.
+- **Native Android Experience (Capacitor 9)**:
+  - **Native Google Sign-In**: Credential Manager account picker via `@capacitor-firebase/authentication` (`skipNativeAuth: true`) wired to Firebase Auth.
+  - **Bank SMS Auto-Entry**: Offline-capable credit card purchase detection (`ClydeSmsPlugin` + `ClydeSmsReceiver` + `bankSmsParser.ts`) with inbox sender selection and auto-tagging.
+  - **Biometric App Lock**: Native Android BiometricPrompt fingerprint/biometric verification (`ClydeBiometricPlugin`).
+  - **Contact Picker**: Pull customer phone numbers directly from Android Contacts (`ClydeContactsPlugin`).
+  - **Calibrated Haptics & Notification Audio**: 5-level calibrated vibration engine (`ClydeHapticsPlugin`) and RMS-normalized micro-tones on Android's Notification audio stream (`ClydeSoundPlugin`).
+  - **Edge-to-Edge UI & Interactive Bottom Sheets**: Translucent status-bar cutout/IME inset handling (`MainActivity.java`) and 1:1 finger-tracked pull-down bottom sheets (`bottomSheetEngine.ts`).
+  - **Reminders, Receipts & Sharing**: Scheduled notifications with CLYDE icon (`ClydeNotificationsPlugin`), PDF/PNG receipt generation & native Android share (`ClydeSharePlugin`).
+- **Offline Persistence**: Firestore `persistentLocalCache` + local queued mutations sync automatically when connectivity returns.
 
 ---
 
 ## 🛠️ Tech Stack
 
-- **Framework**: [React 19](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/)
-- **Bundler & Build Tool**: [Vite 8](https://vite.dev/)
-- **Styling**: [Tailwind CSS v4](https://tailwindcss.com/)
-- **Animation**: [Motion](https://motion.dev/)
-- **Database & Sync**: [Firebase 13 / Firestore](https://firebase.google.com/) with persistent local cache
-- **Icons**: [Lucide React](https://lucide.dev/)
-- **Deployment**: [GitHub Pages](https://pages.github.com/) via automated GitHub Actions CI/CD
+- **Web / UI**: React 19, TypeScript, Vite 8, Tailwind CSS v4, Motion, `@solar-icons/react`, `lucide-react`, `sonner`
+- **Backend**: Firebase 13 (Authentication + Cloud Firestore, project `challan-track`)
+- **Android Shell**: Capacitor 9 (`@capacitor/android` 9.2), Java native plugins in `android/app/src/main/java/com/clyde/ledger/`
 
 ---
 
-## 🚀 Getting Started
+## 🚀 Web & AI Studio Quickstart
 
 ### Prerequisites
+- Node.js 20+ (tested with Node 22)
+- npm
 
-- Node.js 18+ (Node.js 20+ recommended)
-- npm or bun
+### Commands
+```bash
+# Install dependencies (legacy-peer-deps avoids pre-existing Vite/esbuild peer mismatch)
+npm install --legacy-peer-deps
 
-### Installation
+# Start dev server (AI Studio / local web preview on port 3000)
+npm run dev
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/Obsiez/experimental-track2.git
-   cd experimental-track2
-   ```
-
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-
-3. (Optional) Set up your Firebase or Gemini keys in `.env.local`:
-   ```env
-   GEMINI_API_KEY=your_gemini_api_key
-   VITE_FIREBASE_API_KEY=your_firebase_api_key
-   VITE_FIREBASE_PROJECT_ID=clyde-ledger
-   ```
-
-4. Start development server:
-   ```bash
-   npm run dev
-   ```
-
-5. Build for production:
-   ```bash
-   npm run build
-   ```
+# Typecheck and build production web bundle
+npm run lint
+npm run build
+```
 
 ---
 
-## 🚢 Deployment
+## 📱 Android App Workflow (Capacitor + Gradle)
 
-Automated deployment is configured using GitHub Actions (`.github/workflows/deploy.yml`).
-Every push to `main` automatically triggers a build and publishes the site to GitHub Pages.
+### Prerequisites
+- Android Studio (includes JBR / JDK) & Android SDK
 
-To ensure GitHub Pages is enabled on your repo:
-1. Go to **Settings > Pages** on your GitHub repository.
-2. Under **Build and deployment > Source**, select **GitHub Actions**.
+### Sync Web Changes to Android
+Whenever web code (`src/`) changes:
+```bash
+npm run build
+npx cap sync android
+# Or combined:
+npm run cap:sync
+```
+
+### Build Debug APK (Windows PowerShell)
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+Set-Location android
+.\gradlew.bat assembleDebug --no-daemon
+```
+Output APK: `android/app/build/outputs/apk/debug/app-debug.apk`
+
+Or open in Android Studio:
+```bash
+npm run cap:open
+```
+
+### Regenerate Android Launcher Icons & Splash Assets
+```bash
+npm run cap:assets
+```
+
+---
+
+## 🔥 Firebase Configuration
+
+- **Firebase Project**: `challan-track`
+- **Web Config**: `firebase-applet-config.json` & `src/firebase.ts`
+- **Android Config**: `android/app/google-services.json` & `android/app/src/main/res/values/strings.xml` (`default_web_client_id`)
+- **Firestore Security Rules**: `firestore.rules` (deployed via `firebase deploy --only firestore:rules`)
+
+> Note for AI agents & contributors: See [`AGENTS.md`](./AGENTS.md) for architecture notes, native plugin contracts, and UI invariants.

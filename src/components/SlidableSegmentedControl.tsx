@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { triggerHaptic } from '../lib/haptics';
 import { playSound } from '../lib/sounds';
 
@@ -26,6 +26,7 @@ export interface SlidableSegmentedControlProps<T extends string = string> {
   compact?: boolean;
   variant?: 'accent' | 'neutral';
   playSounds?: boolean;
+  trackRadiusClassName?: string;
 }
 
 /**
@@ -45,6 +46,7 @@ export default function SlidableSegmentedControl<T extends string = string>({
   compact = false,
   variant = 'accent',
   playSounds = true,
+  trackRadiusClassName = 'rounded-full',
 }: SlidableSegmentedControlProps<T>) {
   const trackRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{
@@ -56,9 +58,17 @@ export default function SlidableSegmentedControl<T extends string = string>({
   } | null>(null);
   const suppressClickRef = useRef(false);
   const [dragStep, setDragStep] = useState<number | null>(null);
+  const [pendingValue, setPendingValue] = useState<T | null>(null);
+
+  useEffect(() => {
+    if (pendingValue !== null && value === pendingValue) {
+      setPendingValue(null);
+    }
+  }, [value, pendingValue]);
 
   const count = Math.max(1, options.length);
-  const currentIdx = Math.max(0, options.findIndex((o) => o.value === value));
+  const effectiveValue = pendingValue !== null ? pendingValue : value;
+  const currentIdx = Math.max(0, options.findIndex((o) => o.value === effectiveValue));
   const activeStep = dragStep !== null ? dragStep : currentIdx;
   const visualIdx = dragStep !== null ? Math.round(dragStep) : currentIdx;
 
@@ -80,6 +90,11 @@ export default function SlidableSegmentedControl<T extends string = string>({
     origin?: { x: number; y: number }
   ) => {
     if (nextValue === value) return;
+    // Pin indicator optimistically at target so async theme/view-transition commits never bounce back
+    setPendingValue(nextValue);
+    window.setTimeout(() => {
+      setPendingValue((prev) => (prev === nextValue ? null : prev));
+    }, 320);
     triggerHaptic('single');
     if (playSounds) {
       playSound('touch');
@@ -146,11 +161,11 @@ export default function SlidableSegmentedControl<T extends string = string>({
           const colW = Math.max(24, track ? track.getBoundingClientRect().width / count : 80);
           const finalStep = Math.max(0, Math.min(count - 1, drag.startStep + (e.clientX - drag.startX) / colW));
           const targetIdx = Math.max(0, Math.min(count - 1, Math.round(finalStep)));
-          setDragStep(null);
           const targetOpt = options[targetIdx];
           if (targetOpt && targetOpt.value !== value) {
             emitChange(targetOpt.value, targetIdx, 'swipe', { x: e.clientX, y: e.clientY });
           }
+          setDragStep(null);
         } else {
           setDragStep(null);
         }
@@ -159,7 +174,7 @@ export default function SlidableSegmentedControl<T extends string = string>({
         dragRef.current = null;
         setDragStep(null);
       }}
-      className={`relative ${inline ? 'inline-grid' : 'grid'} ${compact ? 'p-0.5' : 'p-1'} rounded-full surface-subcard border border-slate-900/[0.07] dark:border-white/[0.08] touch-pan-y select-none cursor-grab active:cursor-grabbing ${className}`}
+      className={`relative ${inline ? 'inline-grid' : 'grid'} ${compact ? 'p-0.5' : 'p-1'} ${trackRadiusClassName} surface-subcard border border-slate-900/[0.07] dark:border-white/[0.08] touch-pan-y select-none cursor-grab active:cursor-grabbing ${className}`}
       style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
     >
       <div

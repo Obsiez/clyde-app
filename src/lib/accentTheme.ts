@@ -509,8 +509,26 @@ const BG_TEXTURE_INTENSITY_KEY = 'clyde_bg_texture_intensity';
 const BG_TEXTURE_SCALE_KEY = 'clyde_bg_texture_scale';
 
 export const DEFAULT_BG_TEXTURE: BackgroundTextureId = 'grain';
-export const DEFAULT_BG_TEXTURE_INTENSITY = 45;
+export const DEFAULT_BG_TEXTURE_INTENSITY = 50;
 export const DEFAULT_BG_TEXTURE_SCALE = 20; // Locked at 20 * 6 = 120px tile size
+
+// One-time migration: old builds stored default grain intensity as 45; bump to 50 cleanly once
+if (typeof localStorage !== 'undefined') {
+  try {
+    const migKey = 'clyde_slider_defaults_v50';
+    if (localStorage.getItem(migKey) !== 'done') {
+      const existingGrain = localStorage.getItem(BG_TEXTURE_INTENSITY_KEY);
+      if (existingGrain === null || existingGrain === '45') {
+        localStorage.setItem(BG_TEXTURE_INTENSITY_KEY, '50');
+      }
+      const existingThemeInt = localStorage.getItem('clyde_theme_intensity');
+      if (existingThemeInt === null || existingThemeInt === '45') {
+        localStorage.setItem('clyde_theme_intensity', '50');
+      }
+      localStorage.setItem(migKey, 'done');
+    }
+  } catch {}
+}
 
 function migrateTextureId(raw: string | null): BackgroundTextureId {
   if (raw === 'none') return 'none';

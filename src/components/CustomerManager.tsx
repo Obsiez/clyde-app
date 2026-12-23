@@ -66,6 +66,15 @@ import { playSound } from '../lib/sounds';
 import { useBackLayer } from '../lib/backNavigation';
 import { openExternalLink } from '../lib/externalLinks';
 import { showNotification  } from '../lib/notifications';
+import {
+  isNativeAndroid,
+  pickNativeContact,
+  getPullContactPhotoEnabled,
+  setPullContactPhotoEnabled,
+  ensureNativeSmsPermission,
+  getRecentNativeSmsSenders,
+  type NativeSmsSenderOption,
+} from '../lib/nativePlatform';
 import ContactNumberPickerModal from './ContactNumberPickerModal';
 import { cleanBangladeshiPhone  } from '../lib/phoneUtils';
 import { StaggerReveal, SpotlightCard, ScrollParallaxStage, ClientCardStage  } from './MotionPrimitives';
@@ -432,7 +441,7 @@ const SwipeableCustomerItem = React.memo(({
 				className="pointer-events-none absolute inset-[2px] z-0 bg-[#E11900] flex items-center justify-end pr-6 text-white rounded-[22px] font-medium text-xs gap-2"
 			>
 				<span className="font-medium text-xs">{lang === 'bn' ? 'মুছুন' : 'Delete'}</span>
-				<SolarIcon icon={TrashBinMinimalisticIcon} className="w-6 h-6 text-white" />
+				<SolarIcon icon={TrashBinMinimalisticIcon} weight="Bold" className="w-6 h-6 text-white" />
 			</div>
 			<div
 				ref={innerRef}
@@ -727,7 +736,7 @@ interface CustomerManagerProps {
  createCustomer: (
    name: string,
    phone: string,
-   options?: { accountType?: 'standard' | 'credit_card'; billingDay?: number; photoUrl?: string | null }
+   options?: { accountType?: 'standard' | 'credit_card'; billingDay?: number; photoUrl?: string | null; linkedSmsSender?: string | null }
  ) => Promise<string | null | undefined>;
  addTransaction: (
  customerId: string, 
@@ -743,7 +752,7 @@ interface CustomerManagerProps {
    customerId: string,
    name: string,
    phone: string,
-   options?: { accountType?: 'standard' | 'credit_card'; billingDay?: number; photoUrl?: string | null }
+   options?: { accountType?: 'standard' | 'credit_card'; billingDay?: number; photoUrl?: string | null; linkedSmsSender?: string | null }
  ) => Promise<void>;
  editTransaction?: (transactionId: string, newType: 'due' | 'payment', newAmount: number, newDescription: string, newTag?: string | null, newDate?: Date, newCustomIcon?: string | null) => Promise<void>;
  deleteTransaction?: (transactionId: string) => Promise<void>;
@@ -929,11 +938,100 @@ const CustomerManager = React.memo(function CustomerManager({
  const newPhotoInputRef = useRef<HTMLInputElement>(null);
  const [newAccountType, setNewAccountType] = useState<'standard' | 'credit_card'>('standard');
  const [newBillingDay, setNewBillingDay] = useState<string>('');
+ const [newLinkedSmsSender, setNewLinkedSmsSender] = useState<string>('');
+ const [linkSmsModalCustomer, setLinkSmsModalCustomer] = useState<Customer | null>(null);
+ const [linkSmsDraft, setLinkSmsDraft] = useState<string>('');
+ const [smsSenders, setSmsSenders] = useState<NativeSmsSenderOption[]>([]);
+ const [smsSendersLoading, setSmsSendersLoading] = useState(false);
+
+ const loadNativeSmsSenders = async (requestPermIfMissing = true) => {
+   if (!isNativeAndroid()) return;
+   setSmsSendersLoading(true);
+   try {
+     let res = await getRecentNativeSmsSenders();
+     if (!res.granted && requestPermIfMissing) {
+       const granted = await ensureNativeSmsPermission();
+       if (granted) {
+         res = await getRecentNativeSmsSenders();
+       }
+     }
+     setSmsSenders(res.senders || []);
+   } catch {
+   } finally {
+     setSmsSendersLoading(false);
+   }
+ };
+
+ const renderSmsSenderPicker = (value: string, onSelect: (sender: string) => void) => (
+   <div className="space-y-2">
+     <div className="flex items-center justify-between gap-2">
+       <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+         {lang === 'bn' ? 'ফোন SMS থেকে প্রোভাইডার বেছে নিন' : 'Choose from Device SMS'}
+       </span>
+       <button
+         type="button"
+         onClick={() => {
+           triggerHaptic('tick');
+           void loadNativeSmsSenders(true);
+         }}
+         className="text-[11px] font-medium text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white flex items-center gap-1 cursor-pointer"
+       >
+         <SolarIcon icon={RefreshIcon} className={`w-3 h-3 ${smsSendersLoading ? 'animate-spin' : ''}`} />
+         <span>{lang === 'bn' ? 'SMS লোড করুন' : 'Load SMS'}</span>
+       </button>
+     </div>
+     {smsSenders.length > 0 && (
+       <div className="max-h-40 overflow-y-auto hide-scrollbar space-y-1.5 pr-0.5">
+         {smsSenders.map((item) => {
+           const active = value.trim().toUpperCase() === item.sender.toUpperCase();
+           return (
+             <button
+               key={item.sender}
+               type="button"
+               onClick={() => {
+                 triggerHaptic('tick');
+                 onSelect(active ? '' : item.sender);
+               }}
+               className={`w-full text-left px-3 py-2 rounded-2xl border transition-colors cursor-pointer flex items-center justify-between gap-2.5 touch-press ${
+                 active
+                   ? 'sig-btn-surface sig-no-shadow'
+                   : 'bg-white/60 dark:bg-white/[0.04] border-slate-900/[0.08] dark:border-white/[0.08] hover:bg-white/90 dark:hover:bg-white/[0.08]'
+               }`}
+             >
+               <div className="min-w-0 flex-1">
+                 <div className={`text-xs font-medium truncate ${active ? 'text-[var(--sig-text)]' : 'text-slate-950 dark:text-white'}`}>
+                   {item.sender}
+                 </div>
+                 {item.preview && (
+                   <div className={`text-[10.5px] truncate mt-0.5 ${active ? 'text-[var(--sig-text)]/75' : 'text-slate-500 dark:text-slate-400'}`}>
+                     {item.preview}
+                   </div>
+                 )}
+               </div>
+               {active && <SolarIcon icon={CheckCircleIcon} weight="Bold" className="w-4 h-4 shrink-0" />}
+             </button>
+           );
+         })}
+       </div>
+     )}
+     {smsSenders.length === 0 && (
+       <div className="px-3 py-2.5 rounded-2xl border border-dashed border-slate-900/12 dark:border-white/15 text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
+         <span>
+           {smsSendersLoading
+             ? (lang === 'bn' ? 'SMS পড়া হচ্ছে...' : 'Scanning device SMS...')
+             : (lang === 'bn' ? 'SMS তালিকা দেখতে "SMS লোড করুন" চাপুন' : 'Tap "Load SMS" to pick your bank SMS provider')}
+         </span>
+       </div>
+     )}
+   </div>
+ );
+ const [pullContactPhoto, setPullContactPhoto] = useState<boolean>(() => getPullContactPhotoEnabled());
  const [pendingContactChoice, setPendingContactChoice] = useState<{
    contactName: string;
    numbers: string[];
    isNewAccount?: boolean;
-   onSelect: (number: string, finalName?: string) => void;
+   contactPhotoUrl?: string | null;
+   onSelect: (number: string, finalName?: string, usePhoto?: boolean) => void;
  } | null>(null);
  const [formError, setFormError] = useState('');
  const [isCreatingCustomer, setIsCreatingCustomer] = useState(false);
@@ -1007,8 +1105,20 @@ const CustomerManager = React.memo(function CustomerManager({
  const [detailAvatarError, setDetailAvatarError] = useState(false);
  const [editAccountType, setEditAccountType] = useState<'standard' | 'credit_card'>('standard');
  const [editBillingDay, setEditBillingDay] = useState<string>('');
+ const [editLinkedSmsSender, setEditLinkedSmsSender] = useState<string>('');
  const [editError, setEditError] = useState('');
  const [isSavingEdit, setIsSavingEdit] = useState(false);
+
+ React.useEffect(() => {
+   if (
+     isNativeAndroid() &&
+     ((showAddForm && newAccountType === 'credit_card') ||
+       (isEditingCustomer && editAccountType === 'credit_card') ||
+       Boolean(linkSmsModalCustomer))
+   ) {
+     void loadNativeSmsSenders(false);
+   }
+ }, [showAddForm, newAccountType, isEditingCustomer, editAccountType, linkSmsModalCustomer]);
 
   // Selected message template for reminder alerts
   const [selectedTemplate, setSelectedTemplate] = useState<1 | 2 | 3>(() => {
@@ -1448,10 +1558,12 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
  };
 
  const openSnapshotModal = (tx: Transaction) => {
+   triggerHaptic('single');
    setSnapshotTx(tx);
  };
 
  const closeSnapshotModal = () => {
+   triggerHaptic('soft');
    setSnapshotTx(null);
  };
 
@@ -1760,7 +1872,11 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
     return map;
   }, [selectedCustomer, selectedCustomerAllTransactions, selectedCustomerMetrics]);
 
-  const handleAutoCreateAndOpenCustomer = async (customerName: string, phone: string) => {
+  const handleAutoCreateAndOpenCustomer = async (
+    customerName: string,
+    phone: string,
+    overridePhotoUrl?: string | null
+  ) => {
     const trimmedName = customerName.trim() || phone;
     const rawBillingDay = parseInt(newBillingDay, 10);
     if (newAccountType === 'credit_card' && (!rawBillingDay || rawBillingDay < 1 || rawBillingDay > 31)) {
@@ -1775,11 +1891,12 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
     setIsCreatingCustomer(true);
     setFormError('');
     try {
+      const resolvedPhoto = overridePhotoUrl !== undefined ? overridePhotoUrl : newPhotoUrl;
       const [newId] = await Promise.all([
         createCustomer(trimmedName, phone, {
           accountType: newAccountType,
           billingDay: newAccountType === 'credit_card' ? parsedBillingDay : undefined,
-          photoUrl: newPhotoUrl
+          photoUrl: resolvedPhoto
         }),
         new Promise(resolve => setTimeout(resolve, 300))
       ]);
@@ -1818,76 +1935,108 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   };
 
   const handlePickContact = async (
-    onPickPhone: (phone: string) => void, 
+    onPickPhone: (phone: string) => void,
     onPickName?: (name: string) => void,
-    isNewAccount: boolean = false
+    isNewAccount: boolean = false,
+    onPickPhoto?: (photoUrl: string | null) => void
   ) => {
     triggerHaptic('soft');
+
+    // Helper shared by native Android ContactsContract picker and Chrome Web Contact Picker
+    const processPickedContact = (rawName: string, rawTels: string[], rawPhotoUrl: string | null) => {
+      const cleanedNumbers = Array.from(
+        new Set(rawTels.map((t) => cleanBangladeshiPhone(t)).filter((t) => t.length > 0))
+      );
+
+      if (cleanedNumbers.length === 0) {
+        toast.error(lang === 'bn' ? 'কোনো ফোন নম্বর পাওয়া যায়নি।' : 'No phone number found in this contact.');
+        return;
+      }
+
+      if (isNewAccount) {
+        triggerHaptic('single');
+        const initialName = (newName.trim() || rawName || '').trim();
+        setPendingContactChoice({
+          contactName: initialName,
+          numbers: cleanedNumbers,
+          isNewAccount: true,
+          contactPhotoUrl: rawPhotoUrl,
+          onSelect: async (chosenNumber: string, finalName?: string, usePhoto?: boolean) => {
+            const targetName = (finalName || initialName || chosenNumber).trim();
+            const chosenPhoto = usePhoto && rawPhotoUrl ? rawPhotoUrl : (newPhotoUrl || null);
+            if (usePhoto && rawPhotoUrl) {
+              setNewPhotoUrl(rawPhotoUrl);
+            }
+            await handleAutoCreateAndOpenCustomer(targetName, chosenNumber, chosenPhoto);
+          },
+        });
+        return;
+      }
+
+      if (cleanedNumbers.length > 1 || (rawPhotoUrl && pullContactPhoto)) {
+        triggerHaptic('single');
+        setPendingContactChoice({
+          contactName: rawName,
+          numbers: cleanedNumbers,
+          isNewAccount: false,
+          contactPhotoUrl: rawPhotoUrl,
+          onSelect: (chosen: string, finalName?: string, usePhoto?: boolean) => {
+            if (usePhoto && rawPhotoUrl) {
+              setEditPhotoUrl(rawPhotoUrl);
+              if (onPickPhoto) onPickPhoto(rawPhotoUrl);
+            }
+            onPickPhone(chosen);
+            if (onPickName && (finalName || rawName)) onPickName(finalName || rawName);
+          },
+        });
+        return;
+      }
+
+      const singleNumber = cleanedNumbers[0];
+      if (rawPhotoUrl && pullContactPhoto) {
+        setEditPhotoUrl(rawPhotoUrl);
+        if (onPickPhoto) onPickPhoto(rawPhotoUrl);
+      }
+      onPickPhone(singleNumber);
+      if (onPickName && rawName) {
+        onPickName(rawName);
+      }
+      triggerHaptic('single');
+    };
+
+    // 1. Native Android Contact Picker (supports pulling real contact photo!)
+    if (isNativeAndroid()) {
+      try {
+        const contact = await pickNativeContact(pullContactPhoto);
+        if (contact) {
+          processPickedContact(contact.name, contact.phoneNumbers, contact.photoDataUrl || null);
+        }
+      } catch (err: any) {
+        console.warn('Native contact picker failed:', err);
+        toast.error(
+          lang === 'bn'
+            ? 'কন্টাক্ট অ্যাক্সেস করতে সমস্যা হয়েছে। অনুগ্রহ করে পারমিশন যাচাই করুন।'
+            : 'Unable to open contacts. Please check contact permission in Settings.'
+        );
+      }
+      return;
+    }
+
+    // 2. Web Contact Picker API fallback (mobile Chrome PWA)
     if (typeof navigator !== 'undefined' && 'contacts' in navigator && (navigator as any).contacts?.select) {
       try {
         const props = ['name', 'tel'];
         const options = { multiple: false };
         const contacts = await (navigator as any).contacts.select(props, options);
         if (contacts && contacts.length > 0) {
-          // Strictly limit to single contact
           const contact = contacts[0];
-          const rawName = (contact.name && contact.name[0]) ? contact.name[0] : '';
+          const rawName = contact.name && contact.name[0] ? contact.name[0] : '';
           const rawTels: string[] = contact.tel || [];
-
-          // Clean all numbers (stripping +88 / +880) and deduplicate
-          const cleanedNumbers = Array.from(new Set(
-            rawTels
-              .map(t => cleanBangladeshiPhone(t))
-              .filter(t => t.length > 0)
-          ));
-
-          if (cleanedNumbers.length === 0) {
-            toast.error(lang === 'bn' ? 'কোনো ফোন নম্বর পাওয়া যায়নি।' : 'No phone number found in this contact.');
-            return;
-          }
-
-          // If coming from "New account details", always open the custom confirmation/number picker modal
-          if (isNewAccount) {
-            triggerHaptic('single');
-            const initialName = (newName.trim() || rawName || '').trim();
-            setPendingContactChoice({
-              contactName: initialName,
-              numbers: cleanedNumbers,
-              isNewAccount: true,
-              onSelect: async (chosenNumber: string, finalName?: string) => {
-                const targetName = (finalName || initialName || chosenNumber).trim();
-                await handleAutoCreateAndOpenCustomer(targetName, chosenNumber);
-              }
-            });
-            return;
-          }
-
-          // If contact has multiple numbers (for existing customer edit/view)
-          if (cleanedNumbers.length > 1) {
-            triggerHaptic('single');
-            setPendingContactChoice({
-              contactName: rawName,
-              numbers: cleanedNumbers,
-              isNewAccount: false,
-              onSelect: (chosen: string, finalName?: string) => {
-                onPickPhone(chosen);
-                if (onPickName && (finalName || rawName)) onPickName(finalName || rawName);
-              }
-            });
-            return;
-          }
-
-          // Exactly one number: set directly
-          const singleNumber = cleanedNumbers[0];
-          onPickPhone(singleNumber);
-          if (onPickName && rawName) {
-            onPickName(rawName);
-          }
-          triggerHaptic('single');
+          processPickedContact(rawName, rawTels, null);
         }
       } catch (err: any) {
         if (err?.name !== 'AbortError') {
-          console.warn("Contact picker failed:", err);
+          console.warn('Contact picker failed:', err);
         }
       }
     } else {
@@ -2224,10 +2373,11 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
 
  setIsCreatingCustomer(true);
  try {
- const newId = await createCustomer(newName, newPhone, {
+ const newId = await createCustomer(newName, newAccountType === 'credit_card' ? '' : newPhone, {
    accountType: newAccountType,
    billingDay: newAccountType === 'credit_card' ? parsedBillingDay : undefined,
-   photoUrl: newPhotoUrl
+   photoUrl: newPhotoUrl,
+   linkedSmsSender: newAccountType === 'credit_card' ? (newLinkedSmsSender.trim() || null) : undefined,
  });
  if (newId) {
  setNewName('');
@@ -2235,6 +2385,7 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
  setNewPhotoUrl(null);
  setNewAccountType('standard');
  setNewBillingDay('');
+ setNewLinkedSmsSender('');
  setShowAddForm(false);
  setSelectedCustomerId(newId as string); // open their profile immediately!
  toast.success(
@@ -2501,27 +2652,36 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
                       required
                     />
                   </div>
-                  <div className="space-y-1.5">
-                    <label className={lang === 'bn' ? 'text-[11px] text-slate-500 dark:text-slate-400 font-medium tracking-normal' : 'micro-mono-label text-slate-600 dark:text-slate-300 font-medium'}>{t.phoneNumber}</label>
-                    <div className="flex gap-2">
-                      <input
-                        type="tel"
-                        placeholder={t.phoneSmsNotice}
-                        value={newPhone}
-                        onChange={(e) => setNewPhone(cleanBangladeshiPhone(e.target.value))}
-                        className="flex-1 px-4 py-2.5 bg-white/60 dark:bg-white/[0.05] border border-slate-900/[0.1] dark:border-white/[0.1] rounded-2xl text-slate-950 dark:text-white text-sm focus:outline-none focus:border-slate-950 dark:focus:border-white font-mono transition-colors"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handlePickContact(setNewPhone, (name) => { if (!newName.trim()) setNewName(name); }, true)}
-                        className="px-3.5 bg-white/60 hover:bg-white/90 dark:bg-white/[0.06] dark:hover:bg-white/[0.12] text-slate-900 dark:text-white border-2 border-slate-900/[0.1] dark:border-white/[0.1] rounded-2xl flex items-center justify-center gap-1.5 cursor-pointer transition-colors shrink-0 font-medium text-xs"
-                        title={lang === 'bn' ? 'কন্টাক্ট নির্বাচন করুন' : 'Pick Contact'}
-                      >
-                        <SolarIcon icon={UserRoundedIcon} className="w-3.5 h-3.5 text-slate-700 dark:text-slate-300" />
-                        <span className="hidden sm:inline">{lang === 'bn' ? 'কন্টাক্ট' : 'Contacts'}</span>
-                      </button>
+                  {newAccountType === 'credit_card' ? (
+                    <div className="space-y-2">
+                      <label className={lang === 'bn' ? 'text-[11px] text-slate-500 dark:text-slate-400 font-medium tracking-normal' : 'micro-mono-label text-slate-600 dark:text-slate-300 font-medium'}>
+                        {lang === 'bn' ? 'ব্যাংক SMS লিংক' : 'Link Bank SMS'}
+                      </label>
+                      {renderSmsSenderPicker(newLinkedSmsSender, setNewLinkedSmsSender)}
                     </div>
-                  </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <label className={lang === 'bn' ? 'text-[11px] text-slate-500 dark:text-slate-400 font-medium tracking-normal' : 'micro-mono-label text-slate-600 dark:text-slate-300 font-medium'}>{t.phoneNumber}</label>
+                      <div className="flex gap-2">
+                        <input
+                          type="tel"
+                          placeholder={t.phoneSmsNotice}
+                          value={newPhone}
+                          onChange={(e) => setNewPhone(cleanBangladeshiPhone(e.target.value))}
+                          className="flex-1 px-4 py-2.5 bg-white/60 dark:bg-white/[0.05] border border-slate-900/[0.1] dark:border-white/[0.1] rounded-2xl text-slate-950 dark:text-white text-sm focus:outline-none focus:border-slate-950 dark:focus:border-white font-mono transition-colors"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handlePickContact(setNewPhone, (name) => { if (!newName.trim()) setNewName(name); }, true)}
+                          className="px-3.5 bg-white/60 hover:bg-white/90 dark:bg-white/[0.06] dark:hover:bg-white/[0.12] text-slate-900 dark:text-white border-2 border-slate-900/[0.1] dark:border-white/[0.1] rounded-2xl flex items-center justify-center gap-1.5 cursor-pointer transition-colors shrink-0 font-medium text-xs"
+                          title={lang === 'bn' ? 'কন্টাক্ট নির্বাচন করুন' : 'Pick Contact'}
+                        >
+                          <SolarIcon icon={UserRoundedIcon} className="w-3.5 h-3.5 text-slate-700 dark:text-slate-300" />
+                          <span className="hidden sm:inline">{lang === 'bn' ? 'কন্টাক্ট' : 'Contacts'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Apple-style Contact Photo Picker */}
@@ -2892,6 +3052,7 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
           setEditPhotoUrl(selectedCustomer.photoUrl || null);
           setEditAccountType(selectedCustomer.accountType || 'standard');
           setEditBillingDay(selectedCustomer.billingDay ? String(selectedCustomer.billingDay) : '');
+          setEditLinkedSmsSender(selectedCustomer.linkedSmsSender || '');
           setEditError('');
           setIsEditingCustomer(true);
         }}
@@ -2925,10 +3086,11 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
      setIsSavingEdit(true);
      try {
        const parsedBilling = rawBilling ? Math.min(31, Math.max(1, rawBilling)) : undefined;
-       await updateCustomerDetails(selectedCustomer.id, editName, editPhone, {
+       await updateCustomerDetails(selectedCustomer.id, editName, editAccountType === 'credit_card' ? '' : editPhone, {
          accountType: editAccountType,
          billingDay: editAccountType === 'credit_card' ? parsedBilling : undefined,
-         photoUrl: editPhotoUrl
+         photoUrl: editPhotoUrl,
+         linkedSmsSender: editAccountType === 'credit_card' ? (editLinkedSmsSender.trim() || null) : null,
        });
        setIsEditingCustomer(false);
      } catch (err) {
@@ -3006,55 +3168,78 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
        />
      </div>
 
-     <div>
-       <label className={`block mb-1.5 ${lang === 'bn' ? 'text-[11px] font-medium text-slate-500 dark:text-slate-400 tracking-normal' : 'micro-mono-label text-slate-500 dark:text-slate-400 font-medium'}`}>
-         {lang === 'bn' ? 'মোবাইল নম্বর' : 'Mobile Number'}
-       </label>
-       <div className="flex gap-2">
-         <input
-           type="tel"
-           id="edit_customer_phone"
-           value={editPhone}
-           onChange={(e) => setEditPhone(cleanBangladeshiPhone(e.target.value))}
-           className="flex-1 px-4 py-2.5 border border-slate-200/80 dark:border-white/[0.1] rounded-2xl bg-slate-50/80 dark:bg-white/[0.04] text-slate-950 dark:text-white focus:outline-none focus:border-slate-900 dark:focus:border-white text-sm font-medium font-mono transition-colors"
-           placeholder={lang === 'bn' ? 'যেমন: ০১৭...' : 'e.g. 017...'}
-         />
-         <button
-           type="button"
-           onClick={() => handlePickContact(async (pickedPhone) => {
-             setEditPhone(pickedPhone);
-             if (selectedCustomer) {
-               setIsSavingEdit(true);
-               try {
-                 const rawBilling = parseInt(editBillingDay, 10);
-                 const parsedBilling = rawBilling ? Math.min(31, Math.max(1, rawBilling)) : (selectedCustomer.billingDay || 15);
-                 await updateCustomerDetails(selectedCustomer.id, editName.trim() || selectedCustomer.name, pickedPhone, {
-                   accountType: editAccountType,
-                   billingDay: editAccountType === 'credit_card' ? parsedBilling : undefined,
-                   photoUrl: editPhotoUrl
-                 });
-                 setIsEditingCustomer(false);
-                 triggerHaptic('single');
-                 toast.success(lang === 'bn' ? 'মোবাইল নম্বর ও প্রোফাইল স্বয়ংক্রিয়ভাবে সংরক্ষিত হয়েছে' : 'Profile saved automatically');
-               } catch (err: any) {
-                 if (err && (err as any).message === 'DUPLICATE_NAME') {
-                   setEditError(lang === 'bn' ? 'এই নামের গ্রাহক ইতিমধ্যে খতিয়ানে সংরক্ষিত আছে।' : 'A customer with this name already exists.');
-                 } else {
-                   setEditError(lang === 'bn' ? 'সংরক্ষণ করতে ব্যর্থ হয়েছে' : 'Failed to save changes');
-                 }
-               } finally {
-                 setIsSavingEdit(false);
-               }
-             }
-           })}
-           className="w-11 h-11 md:w-auto md:h-auto md:px-3.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-2 border-emerald-500/25 rounded-2xl flex items-center justify-center md:gap-1.5 cursor-pointer transition-all shrink-0 touch-press"
-           title={lang === 'bn' ? 'কন্টাক্ট নির্বাচন করুন' : 'Pick Contact'}
-         >
-           <SolarIcon icon={UserRoundedIcon} className="w-5 h-5 md:w-4 md:h-4 text-emerald-600 dark:text-emerald-400" />
-           <span className="hidden md:inline text-xs font-medium">{lang === 'bn' ? 'কন্টাক্ট' : 'Contacts'}</span>
-         </button>
+     {editAccountType === 'credit_card' ? (
+       <div className="space-y-2">
+         <div className="flex items-center justify-between gap-2">
+           <label className={`block ${lang === 'bn' ? 'text-[11px] font-medium text-slate-500 dark:text-slate-400 tracking-normal' : 'micro-mono-label text-slate-500 dark:text-slate-400 font-medium'}`}>
+             {lang === 'bn' ? 'ব্যাংক SMS লিংক' : 'Link Bank SMS'}
+           </label>
+           {editLinkedSmsSender.trim() && (
+             <button
+               type="button"
+               onClick={() => setEditLinkedSmsSender('')}
+               className="px-2.5 py-1 rounded-full border border-rose-500/30 text-rose-600 dark:text-rose-400 text-[11px] font-medium cursor-pointer touch-press shrink-0"
+             >
+               {lang === 'bn' ? 'আনলিংক' : 'Unbind'}
+             </button>
+           )}
+         </div>
+         {renderSmsSenderPicker(editLinkedSmsSender, setEditLinkedSmsSender)}
        </div>
-     </div>
+     ) : (
+       <div>
+         <label className={`block mb-1.5 ${lang === 'bn' ? 'text-[11px] font-medium text-slate-500 dark:text-slate-400 tracking-normal' : 'micro-mono-label text-slate-500 dark:text-slate-400 font-medium'}`}>
+           {lang === 'bn' ? 'মোবাইল নম্বর' : 'Mobile Number'}
+         </label>
+         <div className="flex gap-2">
+           <input
+             type="tel"
+             id="edit_customer_phone"
+             value={editPhone}
+             onChange={(e) => setEditPhone(cleanBangladeshiPhone(e.target.value))}
+             className="flex-1 px-4 py-2.5 border border-slate-200/80 dark:border-white/[0.1] rounded-2xl bg-slate-50/80 dark:bg-white/[0.04] text-slate-950 dark:text-white focus:outline-none focus:border-slate-900 dark:focus:border-white text-sm font-medium font-mono transition-colors"
+             placeholder={lang === 'bn' ? 'যেমন: ০১৭...' : 'e.g. 017...'}
+           />
+           <button
+             type="button"
+             onClick={() => {
+               let pickedPhoto: string | null | undefined = undefined;
+               handlePickContact(async (pickedPhone) => {
+                 setEditPhone(pickedPhone);
+                 if (selectedCustomer) {
+                   setIsSavingEdit(true);
+                   try {
+                     const rawBilling = parseInt(editBillingDay, 10);
+                     const parsedBilling = rawBilling ? Math.min(31, Math.max(1, rawBilling)) : (selectedCustomer.billingDay || 15);
+                     await updateCustomerDetails(selectedCustomer.id, editName.trim() || selectedCustomer.name, pickedPhone, {
+                       accountType: editAccountType,
+                       billingDay: undefined,
+                       photoUrl: pickedPhoto !== undefined ? pickedPhoto : editPhotoUrl
+                     });
+                     setIsEditingCustomer(false);
+                     triggerHaptic('single');
+                     toast.success(lang === 'bn' ? 'মোবাইল নম্বর ও প্রোফাইল স্বয়ংক্রিয়ভাবে সংরক্ষিত হয়েছে' : 'Profile saved automatically');
+                   } catch (err: any) {
+                     if (err && (err as any).message === 'DUPLICATE_NAME') {
+                       setEditError(lang === 'bn' ? 'এই নামের গ্রাহক ইতিমধ্যে খতিয়ানে সংরক্ষিত আছে।' : 'A customer with this name already exists.');
+                     } else {
+                       setEditError(lang === 'bn' ? 'সংরক্ষণ করতে ব্যর্থ হয়েছে' : 'Failed to save changes');
+                     }
+                   } finally {
+                     setIsSavingEdit(false);
+                   }
+                 }
+               }, undefined, false, (photoUrl) => { pickedPhoto = photoUrl; });
+             }}
+             className="w-11 h-11 md:w-auto md:h-auto md:px-3.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-2 border-emerald-500/25 rounded-2xl flex items-center justify-center md:gap-1.5 cursor-pointer transition-all shrink-0 touch-press"
+             title={lang === 'bn' ? 'কন্টাক্ট নির্বাচন করুন' : 'Pick Contact'}
+           >
+             <SolarIcon icon={UserRoundedIcon} className="w-5 h-5 md:w-4 md:h-4 text-emerald-600 dark:text-emerald-400" />
+             <span className="hidden md:inline text-xs font-medium">{lang === 'bn' ? 'কন্টাক্ট' : 'Contacts'}</span>
+           </button>
+         </div>
+       </div>
+     )}
    </div>
 
    {editAccountType === 'credit_card' && (
@@ -3162,7 +3347,7 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
        )}
        <h2 className="font-display text-2xl sm:text-3xl font-light tracking-tight text-slate-950 dark:text-white truncate">{selectedCustomer.name}</h2>
      </div>
- {selectedCustomer.phone ? (
+ {selectedCustomer.accountType === 'credit_card' ? null : selectedCustomer.phone ? (
  <a
    href={`tel:${cleanBangladeshiPhone(selectedCustomer.phone)}`}
    onClick={(e) => {
@@ -3179,18 +3364,22 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
 ) : (
 <button
 type="button"
-onClick={() => handlePickContact(async (pickedPhone) => {
-  try {
-    await updateCustomerDetails(selectedCustomer.id, selectedCustomer.name, pickedPhone, {
-      accountType: selectedCustomer.accountType,
-      billingDay: selectedCustomer.billingDay
-    });
-    triggerHaptic('single');
-    toast.success(lang === 'bn' ? 'মোবাইল নম্বর স্বয়ংক্রিয়ভাবে সংরক্ষিত হয়েছে' : 'Phone number saved automatically');
-  } catch (e) {
-    toast.error(lang === 'bn' ? 'সংরক্ষণ ব্যর্থ হয়েছে' : 'Failed to save phone number');
-  }
-})}
+onClick={() => {
+  let pickedPhoto: string | null | undefined = undefined;
+  handlePickContact(async (pickedPhone) => {
+    try {
+      await updateCustomerDetails(selectedCustomer.id, selectedCustomer.name, pickedPhone, {
+        accountType: selectedCustomer.accountType,
+        billingDay: selectedCustomer.billingDay,
+        ...(pickedPhoto !== undefined ? { photoUrl: pickedPhoto } : {}),
+      });
+      triggerHaptic('single');
+      toast.success(lang === 'bn' ? 'মোবাইল নম্বর স্বয়ংক্রিয়ভাবে সংরক্ষিত হয়েছে' : 'Phone number saved automatically');
+    } catch (e) {
+      toast.error(lang === 'bn' ? 'সংরক্ষণ ব্যর্থ হয়েছে' : 'Failed to save phone number');
+    }
+  }, undefined, false, (photoUrl) => { pickedPhoto = photoUrl; });
+}}
 className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1.5 cursor-pointer"
 >
 <SolarIcon icon={PhoneRoundedIcon} className="w-3.5 h-3.5" />
@@ -3368,7 +3557,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
                  <p className="text-[10px] text-slate-400 dark:text-slate-500 font-mono truncate">
                    {selectedCustomer.accountType === 'credit_card'
                      ? (lang === 'bn' ? 'মোট নিষ্পত্তিকৃত বিল' : 'Total settled')
-                     : (lang === 'bn' ? 'মোট প্রাপ্ত অর্থ' : 'Total paid')}
+                     : (lang === 'bn' ? 'এ পর্যন্ত জমা হয়েছে' : 'Received to date')}
                  </p>
                </div>
              </div>
@@ -3529,32 +3718,55 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
 
  {/* SEND REMINDERS / ACTIONS */}
  <div className="!mt-3 pt-3 border-t border-slate-900/[0.06] dark:border-white/[0.06] flex flex-wrap gap-2.5 relative z-10">
- {selectedCustomer.phone && selectedCustomer.outstandingDue > 0 && (
- <>
- <button
- type="button"
- onClick={(e) => {
-   triggerHaptic('single');
-   openExternalLink(getShareLink(selectedCustomer, 'whatsapp'), e);
- }}
- className="w-full basis-full sm:w-auto sm:basis-auto sm:flex-1 sm:min-w-[150px] py-2.5 px-4 bg-[#25D366] hover:bg-[#20ba59] font-medium text-white rounded-full shadow-xs flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm transition-all touch-press"
- >
- <SolarIcon icon={ChatRoundDotsIcon} className="w-4 h-4 shrink-0" />
- <span>{t.remindWhatsApp}</span>
- </button>
+ {selectedCustomer.accountType === 'credit_card' ? (
+   <button
+     type="button"
+     onClick={() => {
+       triggerHaptic('single');
+       setLinkSmsDraft(selectedCustomer.linkedSmsSender || '');
+       setLinkSmsModalCustomer(selectedCustomer);
+     }}
+     className={`flex-1 min-w-[180px] py-2.5 px-4 rounded-full font-medium flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm transition-all touch-press border ${
+       selectedCustomer.linkedSmsSender
+         ? 'bg-emerald-600/15 hover:bg-emerald-600/22 text-emerald-700 dark:text-emerald-300 border-emerald-600/30'
+         : 'sig-btn-surface shadow-xs'
+     }`}
+   >
+     <SolarIcon icon={PlaneIcon} weight="Bold" className="w-4 h-4 shrink-0" />
+     <span className="truncate">
+       {selectedCustomer.linkedSmsSender
+         ? (lang === 'bn' ? 'সেন্ডার সংযুক্ত' : 'Sender Connected')
+         : (lang === 'bn' ? 'ব্যাংক SMS লিংক করুন' : 'Link Bank SMS')}
+     </span>
+   </button>
+ ) : (
+   selectedCustomer.phone && selectedCustomer.outstandingDue > 0 && (
+   <>
+   <button
+   type="button"
+   onClick={(e) => {
+     triggerHaptic('single');
+     openExternalLink(getShareLink(selectedCustomer, 'whatsapp'), e);
+   }}
+   className="w-full basis-full sm:w-auto sm:basis-auto sm:flex-1 sm:min-w-[150px] py-2.5 px-4 bg-[#1E9E52] hover:bg-[#198746] font-medium text-white rounded-full shadow-xs flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm transition-all touch-press"
+   >
+   <SolarIcon icon={ChatRoundDotsIcon} weight="Bold" className="w-4 h-4 shrink-0" />
+   <span>{t.remindWhatsApp}</span>
+   </button>
 
- <button
- type="button"
- onClick={(e) => {
-   triggerHaptic('single');
-   openExternalLink(getShareLink(selectedCustomer, 'sms'), e);
- }}
- className="flex-1 min-w-[140px] py-2.5 px-4 bg-blue-600 hover:bg-blue-700 font-medium text-white rounded-full shadow-xs flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm transition-all touch-press"
- >
- <SolarIcon icon={PlaneIcon} className="w-4 h-4 shrink-0" />
- <span>{t.sendSmsReminder}</span>
- </button>
- </>
+   <button
+   type="button"
+   onClick={(e) => {
+     triggerHaptic('single');
+     openExternalLink(getShareLink(selectedCustomer, 'sms'), e);
+   }}
+   className="flex-1 min-w-[140px] py-2.5 px-4 bg-blue-600 hover:bg-blue-700 font-medium text-white rounded-full shadow-xs flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm transition-all touch-press"
+   >
+   <SolarIcon icon={PlaneIcon} weight="Bold" className="w-4 h-4 shrink-0" />
+   <span>{t.sendSmsReminder}</span>
+   </button>
+   </>
+   )
  )}
  
  {/* DELETE ACCOUNT BUTTON */}
@@ -3565,7 +3777,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
    }}
    className="py-2.5 px-4 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 rounded-full flex items-center justify-center gap-2 cursor-pointer text-xs font-medium transition-all touch-press"
  >
- <SolarIcon icon={TrashBinMinimalisticIcon} className="w-3.5 h-3.5 shrink-0" />
+ <SolarIcon icon={TrashBinMinimalisticIcon} weight="Bold" className="w-3.5 h-3.5 shrink-0" />
  <span>{t.deleteAccount}</span>
  </button>
  </div>
@@ -3820,6 +4032,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
  key={preset}
  type="button"
  onClick={() => {
+ triggerHaptic('soft');
  setPaymentQuickFillIntent(null);
  const cleaned = actionAmount.replace(/,/g, '');
  const currentVal = parseFloat(cleaned) || 0;
@@ -5420,7 +5633,7 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
               <span className="hidden sm:inline">{isCopiedReceipt ? (lang === 'bn' ? 'কপি হয়েছে' : 'Copied!') : (lang === 'bn' ? 'কপি' : 'Copy')}</span>
             </button>
 
-            {typeof navigator !== 'undefined' && 'canShare' in navigator && (
+            {(isNativeAndroid() || (typeof navigator !== 'undefined' && 'canShare' in navigator)) && (
               <button
                 type="button"
                 onClick={async () => {
@@ -5543,8 +5756,10 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
       contactName={pendingContactChoice.contactName}
       numbers={pendingContactChoice.numbers}
       isNewAccount={pendingContactChoice.isNewAccount}
-      onSelectNumber={(chosen, finalName) => {
-        pendingContactChoice.onSelect(chosen, finalName);
+      contactPhotoUrl={pendingContactChoice.contactPhotoUrl}
+      defaultUsePhoto={pullContactPhoto}
+      onSelectNumber={(chosen, finalName, usePhoto) => {
+        pendingContactChoice.onSelect(chosen, finalName, usePhoto);
         setPendingContactChoice(null);
       }}
       onClose={() => setPendingContactChoice(null)}
@@ -5887,6 +6102,87 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
           </div>
         </div>
       </div>
+      </div>
+    </ModalPortal>
+  )}
+  {linkSmsModalCustomer && (
+    <ModalPortal lockScroll={true}>
+      <div className="fixed inset-0 z-[130] flex items-end sm:items-center justify-center p-0 sm:p-4 no-select overflow-hidden">
+        <div
+          className="absolute inset-0 bg-slate-950/35 dark:bg-black/50 animate-backdrop-blur"
+          onClick={() => setLinkSmsModalCustomer(null)}
+        />
+        <div
+          onClick={(e) => e.stopPropagation()}
+          role="dialog"
+          aria-modal="true"
+          className="animate-slide-up relative z-10 glass-modal w-full sm:max-w-sm rounded-t-[2rem] sm:rounded-3xl border shadow-2xl p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-6 space-y-4"
+        >
+          <div className="flex justify-center -mt-2 pb-1 sm:hidden">
+            <div className="w-10 h-1 bg-slate-400/40 dark:bg-white/20 rounded-full" />
+          </div>
+          <div className="space-y-1">
+            <h3 className="font-display text-lg font-medium text-slate-950 dark:text-white">
+              {lang === 'bn' ? 'ব্যাংক SMS লিংক করুন' : 'Link Bank SMS'}
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              {lang === 'bn'
+                ? 'এই কার্ডের ব্যাংক SMS প্রোভাইডার নির্বাচন করুন। অফলাইনেও নতুন খরচ স্বয়ংক্রিয়ভাবে যুক্ত হবে।'
+                : 'Select the SMS provider for this card. Purchases will be recorded automatically, even offline.'}
+            </p>
+          </div>
+          {renderSmsSenderPicker(linkSmsDraft, setLinkSmsDraft)}
+          <div className="flex gap-2">
+            {linkSmsModalCustomer.linkedSmsSender && (
+              <button
+                type="button"
+                onClick={async () => {
+                  triggerHaptic('soft');
+                  await updateCustomerDetails(linkSmsModalCustomer.id, linkSmsModalCustomer.name, '', {
+                    accountType: 'credit_card',
+                    billingDay: linkSmsModalCustomer.billingDay,
+                    linkedSmsSender: null,
+                  });
+                  toast.info(lang === 'bn' ? 'ব্যাংক SMS সংযোগ বিচ্ছিন্ন হয়েছে' : 'Bank SMS unlinked');
+                  setLinkSmsModalCustomer(null);
+                }}
+                className="px-4 py-2.5 rounded-full border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-medium cursor-pointer touch-press"
+              >
+                {lang === 'bn' ? 'আনলিংক' : 'Unbind'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={async () => {
+                const sender = linkSmsDraft.trim();
+                if (!sender) {
+                  toast.error(lang === 'bn' ? 'একটি SMS প্রোভাইডার নির্বাচন করুন' : 'Please select an SMS provider');
+                  return;
+                }
+                triggerHaptic('single');
+                if (isNativeAndroid()) {
+                  const granted = await ensureNativeSmsPermission();
+                  if (!granted) {
+                    toast.error(lang === 'bn' ? 'SMS পারমিশন অনুমতি দেওয়া হয়নি' : 'SMS permission was denied');
+                    return;
+                  }
+                }
+                await updateCustomerDetails(linkSmsModalCustomer.id, linkSmsModalCustomer.name, '', {
+                  accountType: 'credit_card',
+                  billingDay: linkSmsModalCustomer.billingDay,
+                  linkedSmsSender: sender,
+                });
+                toast.success(
+                  lang === 'bn' ? 'সেন্ডার সংযুক্ত হয়েছে' : 'Sender Connected'
+                );
+                setLinkSmsModalCustomer(null);
+              }}
+              className="flex-1 py-2.5 rounded-full sig-btn-surface border text-xs font-medium cursor-pointer touch-press"
+            >
+              {lang === 'bn' ? 'সংযুক্ত করুন' : 'Connect Sender'}
+            </button>
+          </div>
+        </div>
       </div>
     </ModalPortal>
   )}

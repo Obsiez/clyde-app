@@ -13,15 +13,18 @@ import { useBackLayer } from '../lib/backNavigation';
 import { Language, formatNumber } from '../lib/translations';
 import { cleanBangladeshiPhone, formatPhoneDisplay, getBdOperator, preloadOperatorLogos } from '../lib/phoneUtils';
 import ModalPortal, { useModalScrollLock } from './ModalPortal';
+import NeumorphicToggle from './NeumorphicToggle';
 
 interface ContactNumberPickerModalProps {
   isOpen: boolean;
   contactName: string;
   numbers: string[];
-  onSelectNumber: (number: string, finalName?: string) => void;
+  onSelectNumber: (number: string, finalName?: string, usePhoto?: boolean) => void;
   onClose: () => void;
   lang: Language;
   isNewAccount?: boolean;
+  contactPhotoUrl?: string | null;
+  defaultUsePhoto?: boolean;
 }
 
 export default function ContactNumberPickerModal({
@@ -32,6 +35,8 @@ export default function ContactNumberPickerModal({
   onClose,
   lang,
   isNewAccount = false,
+  contactPhotoUrl = null,
+  defaultUsePhoto = true,
 }: ContactNumberPickerModalProps) {
   const cleanedNumbers = useMemo(
     () =>
@@ -43,13 +48,15 @@ export default function ContactNumberPickerModal({
 
   const [selectedNumber, setSelectedNumber] = useState<string>(cleanedNumbers[0] || '');
   const [editableName, setEditableName] = useState<string>(contactName || '');
+  const [usePhoto, setUsePhoto] = useState<boolean>(defaultUsePhoto);
 
   useEffect(() => {
     if (cleanedNumbers.length > 0) {
       setSelectedNumber(cleanedNumbers[0]);
     }
     setEditableName(contactName || '');
-  }, [cleanedNumbers, contactName, isOpen]);
+    setUsePhoto(Boolean(contactPhotoUrl) && defaultUsePhoto);
+  }, [cleanedNumbers, contactName, contactPhotoUrl, defaultUsePhoto, isOpen]);
 
   useModalScrollLock(isOpen);
   useBackLayer(isOpen, onClose, 'contact-number-picker');
@@ -72,7 +79,7 @@ export default function ContactNumberPickerModal({
     triggerHaptic('single');
     playSound('click');
     const finalName = editableName.trim() || contactName.trim() || selectedNumber;
-    onSelectNumber(selectedNumber, finalName);
+    onSelectNumber(selectedNumber, finalName, Boolean(contactPhotoUrl) && usePhoto);
     onClose();
   };
 
@@ -109,7 +116,7 @@ export default function ContactNumberPickerModal({
             {/* Header */}
             <div className="px-5 pt-3 sm:pt-5 pb-4 border-b border-slate-900/[0.06] dark:border-white/[0.06] flex items-center justify-between gap-3 shrink-0">
               <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-11 h-11 rounded-2xl sig-btn-surface border font-display font-medium text-lg flex items-center justify-center shrink-0 shadow-xs">
+                <div className="w-11 h-11 rounded-full sig-btn-surface border font-display font-medium text-lg flex items-center justify-center shrink-0 shadow-xs">
                   {firstLetter}
                 </div>
                 <div className="min-w-0">
@@ -118,8 +125,8 @@ export default function ContactNumberPickerModal({
                       {editableName || contactName || (isBn ? 'নির্বাচিত কন্টাক্ট' : 'Selected Contact')}
                     </h3>
                     {isNewAccount && (
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-[10px] font-medium shrink-0">
-                        {isBn ? 'নতুন হিসাব' : 'New'}
+                      <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400 shrink-0">
+                        {isBn ? 'নতুন অ্যাকাউন্ট' : 'New Account'}
                       </span>
                     )}
                   </div>
@@ -150,6 +157,42 @@ export default function ContactNumberPickerModal({
 
             {/* Body */}
             <div className="flex-1 min-h-0 p-5 space-y-4 overflow-y-auto overscroll-contain hide-scrollbar">
+              {/* Optional contact photo import toggle when device contact includes an image */}
+              {contactPhotoUrl && (
+                <div className="w-full p-3 surface-subcard border rounded-2xl flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <img
+                      src={contactPhotoUrl}
+                      alt={editableName || contactName || 'Contact'}
+                      className={`w-10 h-10 rounded-full object-cover shrink-0 transition-opacity ${
+                        usePhoto ? 'opacity-100' : 'opacity-35 grayscale'
+                      }`}
+                    />
+                    <div className="text-left min-w-0">
+                      <div className="text-xs font-medium text-slate-900 dark:text-white truncate">
+                        {isBn ? 'কন্টাক্টের ছবি যুক্ত করুন' : 'Pull Contact Photo'}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        {usePhoto
+                          ? isBn
+                            ? 'গ্রাহকের প্রোফাইল ছবি হিসেবে সংরক্ষিত হবে'
+                            : 'Will be saved as customer avatar'
+                          : isBn
+                          ? 'ছবিটি বাদ দেওয়া হবে'
+                          : 'Skip importing photo'}
+                      </div>
+                    </div>
+                  </div>
+                  <NeumorphicToggle
+                    size="sm"
+                    tone="emerald"
+                    checked={usePhoto}
+                    ariaLabel={isBn ? 'কন্টাক্টের ছবি যুক্ত করুন' : 'Pull Contact Photo'}
+                    onClick={() => setUsePhoto((prev) => !prev)}
+                  />
+                </div>
+              )}
+
               {/* Customer Name Input when creating account from contact */}
               {isNewAccount && (
                 <div className="p-3.5 surface-subcard border rounded-2xl space-y-2">
@@ -216,13 +259,13 @@ export default function ContactNumberPickerModal({
                         key={num}
                         type="button"
                         onClick={() => handleSelectCard(num)}
-                        className={`w-full text-left px-4 py-3.5 min-h-[60px] rounded-2xl transition-all cursor-pointer flex items-center justify-between gap-3 touch-manipulation touch-press border ${
+                        className={`w-full text-left pl-4 pr-0 py-0 min-h-[64px] rounded-2xl overflow-hidden transition-all cursor-pointer flex items-stretch justify-between gap-3 touch-manipulation touch-press border ${
                           isSelected
                             ? 'sig-btn-surface sig-no-shadow border'
                             : 'surface-subcard hover:bg-white/75 dark:hover:bg-white/[0.08] text-slate-900 dark:text-white'
                         }`}
                       >
-                        <div className="flex items-center gap-3.5 min-w-0">
+                        <div className="flex items-center gap-3.5 min-w-0 py-3.5 flex-1">
                           <div
                             className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-colors ${
                               isSelected
@@ -246,42 +289,19 @@ export default function ContactNumberPickerModal({
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-2.5 shrink-0">
+                        {/* Entire right-side area is pure white so all operator logos stand out uniformly */}
+                        <div className="w-[104px] self-stretch bg-white flex items-center justify-center px-3 py-2 shrink-0 border-l border-slate-900/[0.07]">
                           {operator.logoLight && operator.logoDark && (
-                            operator.logoLight === operator.logoDark ? (
-                              <img
-                                src={operator.logoLight}
-                                alt={operator.name}
-                                loading="eager"
-                                decoding="sync"
-                                className={`h-5 max-w-[60px] w-auto object-contain block shrink-0 pointer-events-none select-none ${
-                                  operator.logoLightClass || ''
-                                }`}
-                              />
-                            ) : (
-                              <>
-                                <img
-                                  src={isSelected ? operator.logoDark : operator.logoLight}
-                                  alt={operator.name}
-                                  loading="eager"
-                                  decoding="sync"
-                                  className={`h-5 max-w-[60px] w-auto object-contain block dark:hidden shrink-0 pointer-events-none select-none ${
-                                    isSelected ? operator.logoDarkClass || '' : operator.logoLightClass || ''
-                                  }`}
-                                />
-                                <img
-                                  src={isSelected ? operator.logoLight : operator.logoDark}
-                                  alt={operator.name}
-                                  loading="eager"
-                                  decoding="sync"
-                                  className={`h-5 max-w-[60px] w-auto object-contain hidden dark:block shrink-0 pointer-events-none select-none ${
-                                    isSelected ? operator.logoLightClass || '' : operator.logoDarkClass || ''
-                                  }`}
-                                />
-                              </>
-                            )
+                            <img
+                              src={operator.logoLight}
+                              alt={operator.name}
+                              loading="eager"
+                              decoding="sync"
+                              className={`max-h-[30px] max-w-[78px] min-h-[20px] w-auto object-contain block shrink-0 pointer-events-none select-none ${
+                                operator.logoLightClass || ''
+                              }`}
+                            />
                           )}
-                          {isSelected && <SolarIcon icon={CheckCircleIcon} weight="Bold" className="w-4 h-4 shrink-0" />}
                         </div>
                       </button>
                     );

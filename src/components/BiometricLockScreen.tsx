@@ -168,7 +168,7 @@ export default function BiometricLockScreen({
       )}
 
       {/* Clean Top Utility Row — Theme & Language Controls */}
-      <header className="relative z-10 w-full max-w-4xl mx-auto flex items-center justify-end pt-0.5">
+      <header className="relative z-10 w-full max-w-4xl mx-auto flex items-center justify-end pt-[calc(var(--clyde-safe-top,0px)+4px)]">
         <div className="hidden md:flex items-center gap-2">
           <button
             type="button"

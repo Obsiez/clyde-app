@@ -1,3 +1,5 @@
+import { isNativeAndroid, showNativeImmediateNotification } from './nativePlatform';
+
 /**
  * Helper to display system notifications safely across devices and browsers.
  * Ensures explicit CLYDE brand naming and absolute same-origin logo/badge URLs
@@ -30,6 +32,15 @@ export function showNotification(title: string, options?: NotificationOptions) {
     icon: iconUrl,
     badge: badgeUrl,
   };
+
+  if (isNativeAndroid()) {
+    void showNativeImmediateNotification(
+      brandedTitle,
+      options?.body || '',
+      options?.tag
+    );
+    return;
+  }
 
   try {
     if ('serviceWorker' in navigator && navigator.serviceWorker.ready) {

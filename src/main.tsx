@@ -3,7 +3,165 @@ import {createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { ErrorBoundary  } from './ErrorBoundary.tsx';
 import { prefetchPaymentStashFromSearch } from './lib/paymentStash';
+import { initBottomSheetEngine } from './lib/bottomSheetEngine';
+import { isNativePlatform } from './lib/nativePlatform';
 import './index.css';
+
+// Enable native Instagram/Facebook-style pull-down bottom sheet drag gestures globally on mobile
+if (typeof window !== 'undefined') {
+  initBottomSheetEngine();
+
+  // Keep focused native-keyboard inputs centered & visible above the Android soft keyboard
+  if (isNativePlatform()) {
+    let imePaddingEl: { el: HTMLElement; origPadBottom: string } | null = null;
+    let imeShiftedModal: { el: HTMLElement; origTransform: string; origTransition: string } | null = null;
+
+    const clearImeAdjustments = () => {
+      if (imePaddingEl) {
+        const { el, origPadBottom } = imePaddingEl;
+        imePaddingEl = null;
+        if (document.body.contains(el)) {
+          el.style.paddingBottom = origPadBottom;
+        }
+      }
+      if (imeShiftedModal) {
+        const { el, origTransform, origTransition } = imeShiftedModal;
+        imeShiftedModal = null;
+        if (document.body.contains(el)) {
+          el.style.transition = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)';
+          if (origTransform) {
+            el.style.setProperty('transform', origTransform);
+          } else {
+            el.style.removeProperty('transform');
+          }
+          window.setTimeout(() => {
+            if (document.body.contains(el)) {
+              el.style.transition = origTransition;
+            }
+          }, 190);
+        }
+      }
+    };
+
+    const alignFocusedNativeInput = () => {
+      const target = document.activeElement as HTMLElement | null;
+      if (!target) return;
+      const tag = target.tagName;
+      if (tag !== 'INPUT' && tag !== 'TEXTAREA') return;
+      const mode = target.getAttribute('inputmode');
+      if (mode === 'none') return;
+
+      // Find nearest vertically scrollable container (modal body or main document)
+      let scrollContainer: HTMLElement | null = null;
+      let curr: HTMLElement | null = target.parentElement;
+      while (curr && curr !== document.body && curr !== document.documentElement) {
+        const style = window.getComputedStyle(curr);
+        if (
+          (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
+          curr.scrollHeight > curr.clientHeight + 2
+        ) {
+          scrollContainer = curr;
+          break;
+        }
+        curr = curr.parentElement;
+      }
+
+      const viewH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+      const rect = target.getBoundingClientRect();
+      const safeTop = (typeof (window as any).__clydeSafeTop === 'number' ? (window as any).__clydeSafeTop : 28) + 20;
+      const safeBottom = viewH - 24;
+
+      if (scrollContainer) {
+        const cRect = scrollContainer.getBoundingClientRect();
+        if (rect.bottom > safeBottom) {
+          const overflow = Math.ceil(rect.bottom - safeBottom + 48);
+          if (!imePaddingEl || imePaddingEl.el !== scrollContainer) {
+            if (imePaddingEl && document.body.contains(imePaddingEl.el)) {
+              imePaddingEl.el.style.paddingBottom = imePaddingEl.origPadBottom;
+            }
+            imePaddingEl = {
+              el: scrollContainer,
+              origPadBottom: scrollContainer.style.paddingBottom || '',
+            };
+          }
+          scrollContainer.style.paddingBottom = `${overflow}px`;
+        }
+        const visTop = Math.max(safeTop, cRect.top);
+        const visBot = Math.min(safeBottom, cRect.bottom);
+        const visMid = (visTop + visBot) / 2;
+        const inpMid = rect.top + rect.height / 2;
+        const delta = inpMid - visMid;
+        if (rect.bottom > visBot || rect.top < visTop || Math.abs(delta) > 28) {
+          scrollContainer.scrollBy({ top: delta, behavior: 'smooth' });
+        }
+        return;
+      }
+
+      // Non-scrollable fixed modal card: shift the sheet upward if the input is near/below viewport bottom
+      const modalCard = target.closest('.glass-modal, [data-bottom-sheet="true"]') as HTMLElement | null;
+      if (modalCard) {
+        if (rect.bottom > safeBottom) {
+          const shift = Math.min(Math.max(0, rect.top - safeTop), Math.ceil(rect.bottom - safeBottom + 24));
+          if (shift > 4) {
+            if (!imeShiftedModal || imeShiftedModal.el !== modalCard) {
+              imeShiftedModal = {
+                el: modalCard,
+                origTransform: modalCard.style.transform || '',
+                origTransition: modalCard.style.transition || '',
+              };
+            }
+            modalCard.style.transition = 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)';
+            modalCard.style.setProperty('transform', `translate3d(0, -${shift}px, 0)`, 'important');
+          }
+        }
+        return;
+      }
+
+      if (rect.bottom > safeBottom || rect.top < safeTop) {
+        const targetMid = rect.top + rect.height / 2;
+        const desiredMid = Math.max(safeTop + 30, (safeTop + safeBottom) / 2);
+        window.scrollBy({ top: targetMid - desiredMid, behavior: 'smooth' });
+      }
+    };
+
+    document.addEventListener(
+      'focusin',
+      (e: FocusEvent) => {
+        const target = e.target as HTMLElement | null;
+        if (!target) return;
+        const tag = target.tagName;
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA') return;
+        if ((target as HTMLInputElement).getAttribute('inputmode') === 'none') return;
+        window.setTimeout(alignFocusedNativeInput, 120);
+        window.setTimeout(alignFocusedNativeInput, 300);
+      },
+      true
+    );
+
+    document.addEventListener(
+      'focusout',
+      () => {
+        window.setTimeout(() => {
+          const active = document.activeElement as HTMLElement | null;
+          if (!active || (active.tagName !== 'INPUT' && active.tagName !== 'TEXTAREA')) {
+            clearImeAdjustments();
+          }
+        }, 140);
+      },
+      true
+    );
+
+    window.addEventListener('clyde-ime-changed', (ev: Event) => {
+      const imeHeight = (ev as CustomEvent)?.detail?.imeHeight ?? 0;
+      if (imeHeight > 0) {
+        window.requestAnimationFrame(alignFocusedNativeInput);
+        window.setTimeout(alignFocusedNativeInput, 160);
+      } else {
+        clearImeAdjustments();
+      }
+    });
+  }
+}
 
 // Immediately prefetch public payment details via direct REST GET before React mounts
 // so first-time / non-PWA visitors scanning a payment QR see live details as fast as possible.
@@ -23,8 +181,8 @@ if (typeof window !== 'undefined') {
   });
 }
 
-// Register Service Worker for reliable cross-device PWA installability (WebAPK on Pixel/Android & offline shell)
-if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+// Register Service Worker for web/PWA installability (skip inside native Capacitor shell where assets are bundled locally)
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator && !isNativePlatform()) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register('./sw.js', { scope: './' })

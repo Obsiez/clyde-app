@@ -29,6 +29,21 @@ export function useLedger(
   selectedDailyDate?: Date,
   activeCustomerId?: string | null
 ) {
+  // Firestore persistentLocalCache queues writes locally in IndexedDB immediately and syncs on reconnect,
+  // but its write Promises wait for server ACK. This helper keeps UI saves instant offline & on flaky networks.
+  const commitOfflineSafe = async (promise: Promise<unknown>, label: string): Promise<void> => {
+    promise.catch((err) => {
+      console.warn(`[offline-sync] Queued Firestore write "${label}" failed:`, err);
+    });
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      return;
+    }
+    await Promise.race([
+      promise,
+      new Promise<void>((resolve) => setTimeout(resolve, 2500)),
+    ]);
+  };
+
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [trashCustomers, setTrashCustomers] = useState<Customer[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -1728,7 +1743,7 @@ const lastSubmitRef = useRef<{
  const createCustomer = async (
    name: string,
    phone: string,
-   options?: { accountType?: 'standard' | 'credit_card'; billingDay?: number; photoUrl?: string | null }
+   options?: { accountType?: 'standard' | 'credit_card'; billingDay?: number; photoUrl?: string | null; linkedSmsSender?: string | null }
  ) => {
  if (!userId) return null;
  
@@ -1747,17 +1762,23 @@ const lastSubmitRef = useRef<{
      : undefined;
  const safePhotoUrl = isSafeCustomerPhotoDataUrl(options?.photoUrl) ? options!.photoUrl! : null;
 
+ const safeLinkedSms =
+   acctType === 'credit_card' && options?.linkedSmsSender?.trim()
+     ? options.linkedSmsSender.trim()
+     : null;
+
  const newCustomer: Customer = {
  id: customId,
  userId,
  name: trimmedName,
- phone: cleanBangladeshiPhone(phone),
+ phone: acctType === 'credit_card' ? '' : cleanBangladeshiPhone(phone),
  ...(safePhotoUrl ? { photoUrl: safePhotoUrl } : {}),
  outstandingDue: 0,
  createdAt: new Date(),
  updatedAt: new Date(),
  accountType: acctType,
- ...(validBillingDay !== undefined ? { billingDay: validBillingDay } : {})
+ ...(validBillingDay !== undefined ? { billingDay: validBillingDay } : {}),
+ ...(safeLinkedSms ? { linkedSmsSender: safeLinkedSms } : {})
  };
 
  const updatedList = [newCustomer, ...customers];
@@ -1771,11 +1792,14 @@ const lastSubmitRef = useRef<{
  const customersRef = collection(db, 'users', userId, 'customers');
  const newDocRef = doc(customersRef, customId);
  try {
- await setDoc(newDocRef, {
- ...newCustomer,
- createdAt: serverTimestamp(),
- updatedAt: serverTimestamp()
- });
+ await commitOfflineSafe(
+   setDoc(newDocRef, {
+     ...newCustomer,
+     createdAt: serverTimestamp(),
+     updatedAt: serverTimestamp()
+   }),
+   'createCustomer'
+ );
  return customId;
  } catch (err) {
  console.warn("Firestore createCustomer failed, saved locally:", err);
@@ -2139,8 +2163,8 @@ const lastSubmitRef = useRef<{
  });
 
  try {
- await batch.commit();
- if (settings?.autoMergeStatements) {
+ await commitOfflineSafe(batch.commit(), 'addTransaction');
+ if (settings?.autoMergeStatements && (typeof navigator === 'undefined' || navigator.onLine)) {
    await archiveCustomerExcessStatements(customerId, settings.statementKeepCount || 15);
  }
  } catch (err) {
@@ -2234,7 +2258,7 @@ const lastSubmitRef = useRef<{
  }
 
  try {
- await setDoc(newReminderRef, firestoreReminder);
+ await commitOfflineSafe(setDoc(newReminderRef, firestoreReminder), 'addReminder');
  } catch (err) {
  console.warn("Firestore addReminder failed, saved locally:", err);
  }
@@ -2253,7 +2277,7 @@ const lastSubmitRef = useRef<{
 
  const reminderRef = doc(db, 'users', userId, 'reminders', reminderId);
  try {
- await updateDoc(reminderRef, { active });
+ await commitOfflineSafe(updateDoc(reminderRef, { active }), 'toggleReminder');
  } catch (err) {
  console.warn("Firestore toggleReminder failed, saved locally:", err);
  }
@@ -2299,10 +2323,13 @@ const lastSubmitRef = useRef<{
 
     const customerDocRef = doc(db, 'users', userId, 'customers', customerId);
     try {
-      await updateDoc(customerDocRef, {
-        isDeleted: true,
-        deletedAt: serverTimestamp()
-      });
+      await commitOfflineSafe(
+        updateDoc(customerDocRef, {
+          isDeleted: true,
+          deletedAt: serverTimestamp()
+        }),
+        'deleteCustomer'
+      );
     } catch (err) {
       console.warn("Firestore soft deleteCustomer failed, saved locally:", err);
     }
@@ -2467,7 +2494,7 @@ const lastSubmitRef = useRef<{
     customerId: string,
     name: string,
     phone: string,
-    options?: { accountType?: 'standard' | 'credit_card'; billingDay?: number; photoUrl?: string | null }
+    options?: { accountType?: 'standard' | 'credit_card'; billingDay?: number; photoUrl?: string | null; linkedSmsSender?: string | null }
   ) => {
     if (!userId) return;
     const trimmedName = name.trim();
@@ -2488,6 +2515,11 @@ const lastSubmitRef = useRef<{
       ? (isSafeCustomerPhotoDataUrl(options?.photoUrl) ? options!.photoUrl! : null)
       : undefined;
 
+    const hasSmsUpdate = options?.linkedSmsSender !== undefined;
+    const nextLinkedSms = hasSmsUpdate
+      ? (options?.linkedSmsSender?.trim() ? options.linkedSmsSender.trim() : null)
+      : undefined;
+
     const updatedList = customers.map(c => {
       if (c.id !== customerId) return c;
       const nextAcctType = options?.accountType ?? c.accountType ?? 'standard';
@@ -2498,8 +2530,9 @@ const lastSubmitRef = useRef<{
       return {
         ...c,
         name: trimmedName,
-        phone: trimmedPhone,
+        phone: nextAcctType === 'credit_card' ? '' : trimmedPhone,
         ...(hasPhotoUpdate ? { photoUrl: nextSafePhoto } : {}),
+        ...(hasSmsUpdate ? { linkedSmsSender: nextLinkedSms } : {}),
         accountType: nextAcctType,
         billingDay: nextBillingDay,
         updatedAt: new Date()
@@ -2607,10 +2640,13 @@ const lastSubmitRef = useRef<{
       if (hasPhotoUpdate) {
         firestoreUpdates.photoUrl = nextSafePhoto ?? null;
       }
+      if (hasSmsUpdate) {
+        firestoreUpdates.linkedSmsSender = nextLinkedSms ?? null;
+      }
       if (targetCust?.accountType === 'credit_card' && targetCust.billingDay) {
         firestoreUpdates.billingDay = targetCust.billingDay;
       }
-      await updateDoc(customerDocRef, firestoreUpdates);
+      await commitOfflineSafe(updateDoc(customerDocRef, firestoreUpdates), 'updateCustomerDetails');
 
       if (didNameChange) {
         const txIdsToSync = new Set(renamedTxIds);
