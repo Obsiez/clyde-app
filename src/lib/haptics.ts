@@ -132,50 +132,49 @@ export const triggerHaptic = (type: HapticType = 'single') => {
   const clampedIntensity = Number.isFinite(rawIntensity) ? Math.max(1, Math.min(5, rawIntensity)) : 3;
   const intensity = type === 'level3' ? 3 : clampedIntensity;
 
-  // Calibrated 1..5 intensity curve:
-  // Level 1 (~10ms/65) preserved; old Level 2 (22ms/118) is now Level 4;
-  // Levels 2 & 3 step evenly in between, and Level 5 is firmer/harsher.
-  const LEVEL_DURATION_MS = [0, 10, 13, 17, 22, 34][intensity];
-  const LEVEL_AMPLITUDE = [0, 65, 82, 100, 118, 195][intensity];
+  // Wide physical duration + amplitude spread so Level 1 always engages Android actuators cleanly
+  // (min >= 15ms) and Levels 1 -> 5 feel unmistakably stronger on both ERM and LRA hardware.
+  const LEVEL_DURATION_MS = [0, 16, 26, 38, 52, 70][intensity];
+  const LEVEL_AMPLITUDE = [0, 95, 135, 175, 215, 255][intensity];
 
   let nativePattern: number | number[];
   let nativeAmplitude = LEVEL_AMPLITUDE;
   let webPattern: number | number[];
 
   if (typeof type === 'number') {
-    const scale = [0, 0.35, 0.50, 0.66, 0.85, 1.35][intensity];
-    const ms = Math.max(10, Math.round(type * scale));
+    const scale = [0, 0.55, 0.78, 1.05, 1.38, 1.8][intensity];
+    const ms = Math.max(15, Math.round(type * scale));
     nativePattern = ms;
     webPattern = ms;
   } else if (Array.isArray(type)) {
-    const scale = [0, 0.35, 0.50, 0.66, 0.85, 1.35][intensity];
+    const scale = [0, 0.55, 0.78, 1.05, 1.38, 1.8][intensity];
     const scaled = type.map((val, idx) =>
-      idx % 2 === 0 ? Math.max(10, Math.round(val * scale)) : Math.max(36, Math.round(val))
+      idx % 2 === 0 ? Math.max(15, Math.round(val * scale)) : Math.max(38, Math.round(val))
     );
     nativePattern = scaled;
     webPattern = scaled;
   } else if (type === 'keypad') {
-    nativePattern = [0, 10, 13, 17, 22, 32][intensity];
-    nativeAmplitude = [0, 60, 78, 96, 115, 190][intensity];
+    nativePattern = [0, 16, 25, 36, 48, 64][intensity];
+    nativeAmplitude = [0, 95, 135, 175, 215, 255][intensity];
     webPattern = nativePattern;
   } else if (type === 'tick') {
-    nativePattern = [0, 8, 10, 13, 17, 24][intensity];
-    nativeAmplitude = [0, 52, 68, 84, 102, 165][intensity];
+    nativePattern = [0, 15, 22, 31, 42, 56][intensity];
+    nativeAmplitude = [0, 90, 128, 168, 208, 248][intensity];
     webPattern = nativePattern;
   } else if (type === 'soft') {
-    nativePattern = [0, 9, 12, 15, 19, 28][intensity];
-    nativeAmplitude = [0, 60, 76, 94, 112, 180][intensity];
+    nativePattern = [0, 15, 24, 34, 46, 62][intensity];
+    nativeAmplitude = [0, 92, 132, 172, 212, 252][intensity];
     webPattern = nativePattern;
   } else if (type === 'medium') {
-    nativePattern = [0, 11, 15, 19, 24, 38][intensity];
-    nativeAmplitude = [0, 72, 90, 108, 132, 215][intensity];
+    nativePattern = [0, 18, 28, 42, 56, 74][intensity];
+    nativeAmplitude = [0, 105, 145, 185, 225, 255][intensity];
     webPattern = nativePattern;
   } else if (type === 'punchy') {
-    nativePattern = [0, 13, 18, 24, 30, 46][intensity];
-    nativeAmplitude = [0, 82, 102, 124, 150, 240][intensity];
+    nativePattern = [0, 22, 34, 48, 64, 84][intensity];
+    nativeAmplitude = [0, 120, 160, 198, 232, 255][intensity];
     webPattern = nativePattern;
   } else if (type === 'double') {
-    const pulse = [0, 10, 13, 17, 22, 34][intensity];
+    const pulse = [0, 16, 26, 38, 52, 68][intensity];
     nativePattern = [pulse, 58, pulse];
     webPattern = nativePattern;
   } else {

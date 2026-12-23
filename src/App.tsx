@@ -914,18 +914,10 @@ const MobileBottomDock = React.memo(({
           title={labels.recordEntry}
           id="fab_entry_btn"
         >
-          <span className="relative w-full h-full rounded-full flex items-center justify-center transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.86] hover:scale-[1.03]">
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-[5px] rounded-full border border-slate-950/[0.06] dark:border-white/[0.11]"
-            />
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
-              <path d="M12 5.25v13.5M5.25 12h13.5" />
+          <span className="w-full h-full rounded-full flex items-center justify-center transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.86] hover:scale-[1.03]">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
             </svg>
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute top-[11px] right-[11px] w-[4px] h-[4px] rounded-full bg-accent opacity-90"
-            />
           </span>
         </button>
       </div>
@@ -942,8 +934,8 @@ function AppToaster({ theme, bottomOffset = 24, mobileBottomOffset = 76 }: { the
         offset={{ bottom: bottomOffset }}
         mobileOffset={{ bottom: mobileBottomOffset, left: 16, right: 16 }}
         duration={2500}
-        expand={true}
-        visibleToasts={4}
+        expand={false}
+        visibleToasts={3}
         gap={8}
         toastOptions={{
           className: 'sonner-custom-toast',
@@ -1723,8 +1715,10 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
     }
   }, [authLoading]);
 
-  // Network listener (no toast on login / biometric lock screen — only after user enters the app)
+  // Network listener with hard cooldown limiter (never spams repeated offline toasts)
   const offlineToastShownForSessionRef = useRef(false);
+  const lastOfflineToastAtRef = useRef(0);
+  const OFFLINE_TOAST_COOLDOWN_MS = 120_000;
 
   useEffect(() => {
     let mounted = true;
@@ -1738,10 +1732,18 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
       setIsNetworkOnline(connected);
       const canShowToast =
         Boolean(user) && (!isBiometricEnabled(user?.uid) || biometricUnlocked || isBiometricSessionUnlocked());
+      const now = Date.now();
       if (!connected) {
+        const transitionedToOffline = !wasOfflineRef.current;
         wasOfflineRef.current = true;
-        if (canShowToast) {
+        if (
+          canShowToast &&
+          transitionedToOffline &&
+          !offlineToastShownForSessionRef.current &&
+          now - lastOfflineToastAtRef.current >= OFFLINE_TOAST_COOLDOWN_MS
+        ) {
           offlineToastShownForSessionRef.current = true;
+          lastOfflineToastAtRef.current = now;
           toast.info(
             lang === 'bn'
               ? 'অফলাইন মোড — এন্ট্রি সংরক্ষিত থাকবে এবং ইন্টারনেট এলে সিঙ্ক হবে।'
@@ -1752,7 +1754,8 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
       } else if (wasOfflineRef.current) {
         wasOfflineRef.current = false;
         offlineToastShownForSessionRef.current = false;
-        if (canShowToast) {
+        if (canShowToast && now - lastOfflineToastAtRef.current >= 3000) {
+          lastOfflineToastAtRef.current = now;
           toast.success(
             lang === 'bn'
               ? 'ইন্টারনেট সংযুক্ত হয়েছে — ডেটা সিঙ্ক হচ্ছে।'
@@ -1775,8 +1778,17 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
       return;
     }
     const unlocked = !isBiometricEnabled(user.uid) || biometricUnlocked || isBiometricSessionUnlocked();
-    if (!unlocked || isNetworkOnline || offlineToastShownForSessionRef.current) return;
+    const now = Date.now();
+    if (
+      !unlocked ||
+      isNetworkOnline ||
+      offlineToastShownForSessionRef.current ||
+      now - lastOfflineToastAtRef.current < OFFLINE_TOAST_COOLDOWN_MS
+    ) {
+      return;
+    }
     offlineToastShownForSessionRef.current = true;
+    lastOfflineToastAtRef.current = now;
     toast.info(
       lang === 'bn'
         ? 'আপনি এখন অফলাইনে আছেন — এন্ট্রি সংরক্ষিত থাকবে এবং ইন্টারনেট এলে সিঙ্ক হবে।'
@@ -2348,18 +2360,17 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
           <div className="app-ambient-noise" />
         </div>
 
-        {/* Architectural Geometrical Canvas Lines */}
+        {/* Fixed Architectural Geometrical Canvas Lines (no horizontal line, locked during scroll) */}
         <svg
           aria-hidden="true"
           viewBox="0 0 1200 900"
           fill="none"
           preserveAspectRatio="xMidYMid slice"
-          className="pointer-events-none absolute inset-0 w-full h-full opacity-[0.05] dark:opacity-[0.06]"
+          className="pointer-events-none fixed inset-0 w-full h-[100dvh] opacity-[0.05] dark:opacity-[0.06] z-0"
         >
           <circle cx="900" cy="240" r="320" stroke="currentColor" strokeWidth="0.75" />
           <circle cx="900" cy="240" r="460" stroke="currentColor" strokeWidth="0.6" strokeDasharray="5 7" />
           <circle cx="240" cy="720" r="280" stroke="currentColor" strokeWidth="0.6" />
-          <line x1="0" y1="240" x2="1200" y2="240" stroke="currentColor" strokeWidth="0.5" />
           <line x1="900" y1="0" x2="900" y2="900" stroke="currentColor" strokeWidth="0.5" />
           <path d="M120 820 L980 60" stroke="currentColor" strokeWidth="0.55" />
         </svg>
@@ -2530,18 +2541,17 @@ function AppContent({ reducedMotion }: { reducedMotion: boolean }) {
         <div className="app-ambient-noise" />
       </div>
 
-      {/* Architectural Geometrical Canvas Lines clipped inside canvas bounds */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden z-0">
+      {/* Fixed Architectural Geometrical Canvas Lines (remains stationary during scroll, no horizontal line) */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 h-[100dvh] overflow-hidden z-0">
         <svg
           viewBox="0 0 1200 900"
           fill="none"
           preserveAspectRatio="xMidYMin slice"
-          className="pointer-events-none w-full h-[108dvh] opacity-[0.05] dark:opacity-[0.06]"
+          className="pointer-events-none w-full h-full opacity-[0.05] dark:opacity-[0.06]"
         >
           <circle cx="900" cy="240" r="320" stroke="currentColor" strokeWidth="0.75" />
           <circle cx="900" cy="240" r="460" stroke="currentColor" strokeWidth="0.6" strokeDasharray="5 7" />
           <circle cx="240" cy="720" r="280" stroke="currentColor" strokeWidth="0.6" />
-          <line x1="0" y1="240" x2="1200" y2="240" stroke="currentColor" strokeWidth="0.5" />
           <line x1="900" y1="0" x2="900" y2="900" stroke="currentColor" strokeWidth="0.5" />
           <path d="M120 820 L980 60" stroke="currentColor" strokeWidth="0.55" />
         </svg>

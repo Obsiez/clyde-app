@@ -4,7 +4,7 @@ import { Language, formatNumber  } from './translations';
 import { getCurrencySymbol  } from './currency';
 import { getTagMeta, TagMeta  } from './tagSystem';
 import { auth } from '../firebase';
-import { isNativeAndroid, shareNativeFile } from './nativePlatform';
+import { isNativeAndroid, shareNativeFile, saveNativeOrWebDownload } from './nativePlatform';
 import {
   buildPaymentStashUrl,
   getDefaultPaymentStash,
@@ -1236,20 +1236,7 @@ export async function generateReceiptPng(
  * Triggers download of the generated receipt PNG on user action.
  */
 export function downloadReceiptImage(dataUrl: string, fileName: string) {
-  try {
-    const link = document.createElement('a');
-    link.download = fileName;
-    link.href = dataUrl;
-    document.body.appendChild(link);
-    link.click();
-    setTimeout(() => {
-      if (link.parentNode) {
-        link.parentNode.removeChild(link);
-      }
-    }, 200);
-  } catch (err) {
-    console.warn('downloadReceiptImage error:', err);
-  }
+  void saveNativeOrWebDownload(dataUrl, fileName, 'image/png');
 }
 
 /**
@@ -1964,20 +1951,7 @@ export async function generateCreditCardStatementPdf(
  * Triggers download of a generated PDF Blob.
  */
 export function downloadReceiptPdf(blob: Blob, fileName: string) {
-  try {
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.download = fileName;
-    link.href = url;
-    document.body.appendChild(link);
-    link.click();
-    setTimeout(() => {
-      if (link.parentNode) link.parentNode.removeChild(link);
-      try { URL.revokeObjectURL(url); } catch {}
-    }, 500);
-  } catch (err) {
-    console.warn('downloadReceiptPdf error:', err);
-  }
+  void saveNativeOrWebDownload(blob, fileName, 'application/pdf');
 }
 
 /**

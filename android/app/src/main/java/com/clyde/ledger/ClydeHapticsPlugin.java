@@ -61,8 +61,8 @@ public class ClydeHapticsPlugin extends Plugin {
             call.resolve();
             return;
         }
-        long duration = Math.max(8L, Math.min(400L, call.getInt("duration", 32)));
-        int amplitude = Math.max(50, Math.min(255, call.getInt("amplitude", 180)));
+        long duration = Math.max(15L, Math.min(400L, call.getInt("duration", 34)));
+        int amplitude = Math.max(75, Math.min(255, call.getInt("amplitude", 180)));
 
         if (vibrator.hasAmplitudeControl()) {
             playEffect(vibrator, VibrationEffect.createOneShot(duration, amplitude));

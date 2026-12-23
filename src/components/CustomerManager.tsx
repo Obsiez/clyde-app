@@ -25,6 +25,7 @@ import {
 	CheckCircleIcon,
 	UsersGroupRoundedIcon,
 	PlaneIcon,
+	TranslationIcon,
 	ArrowLeftIcon,
 	SortVerticalIcon,
 	BackspaceIcon,
@@ -73,6 +74,7 @@ import {
   setPullContactPhotoEnabled,
   ensureNativeSmsPermission,
   getRecentNativeSmsSenders,
+  saveNativeOrWebDownload,
   type NativeSmsSenderOption,
 } from '../lib/nativePlatform';
 import ContactNumberPickerModal from './ContactNumberPickerModal';
@@ -2665,6 +2667,7 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
                       <div className="flex gap-2">
                         <input
                           type="tel"
+                          inputMode={numpadNumericMode}
                           placeholder={t.phoneSmsNotice}
                           value={newPhone}
                           onChange={(e) => setNewPhone(cleanBangladeshiPhone(e.target.value))}
@@ -3194,6 +3197,7 @@ const [editingTx, setEditingTx] = useState<Transaction | null>(null);
          <div className="flex gap-2">
            <input
              type="tel"
+             inputMode={numpadNumericMode}
              id="edit_customer_phone"
              value={editPhone}
              onChange={(e) => setEditPhone(cleanBangladeshiPhone(e.target.value))}
@@ -3726,16 +3730,14 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
        setLinkSmsDraft(selectedCustomer.linkedSmsSender || '');
        setLinkSmsModalCustomer(selectedCustomer);
      }}
-     className={`flex-1 min-w-[180px] py-2.5 px-4 rounded-full font-medium flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm transition-all touch-press border ${
-       selectedCustomer.linkedSmsSender
-         ? 'bg-emerald-600/15 hover:bg-emerald-600/22 text-emerald-700 dark:text-emerald-300 border-emerald-600/30'
-         : 'sig-btn-surface shadow-xs'
-     }`}
+     className="w-full basis-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white border border-blue-500/30 rounded-full font-medium flex items-center justify-center gap-2 cursor-pointer text-xs sm:text-sm shadow-xs transition-all touch-press"
    >
-     <SolarIcon icon={PlaneIcon} weight="Bold" className="w-4 h-4 shrink-0" />
+     <SolarIcon icon={TranslationIcon} weight="Bold" className="w-4 h-4 shrink-0" />
      <span className="truncate">
        {selectedCustomer.linkedSmsSender
-         ? (lang === 'bn' ? 'সেন্ডার সংযুক্ত' : 'Sender Connected')
+         ? (lang === 'bn'
+             ? `সেন্ডার সংযুক্ত: ${selectedCustomer.linkedSmsSender}`
+             : `Sender Connected: ${selectedCustomer.linkedSmsSender}`)
          : (lang === 'bn' ? 'ব্যাংক SMS লিংক করুন' : 'Link Bank SMS')}
      </span>
    </button>
@@ -3769,13 +3771,13 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
    )
  )}
  
- {/* DELETE ACCOUNT BUTTON */}
+ {/* DELETE ACCOUNT BUTTON (placed cleanly below Sender Connected / actions) */}
  <button
    onClick={() => {
      triggerHaptic('double');
      handleDelete(selectedCustomer);
    }}
-   className="py-2.5 px-4 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 rounded-full flex items-center justify-center gap-2 cursor-pointer text-xs font-medium transition-all touch-press"
+   className={`${selectedCustomer.accountType === 'credit_card' ? 'w-full basis-full' : ''} py-2.5 px-4 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 rounded-full flex items-center justify-center gap-2 cursor-pointer text-xs font-medium transition-all touch-press`}
  >
  <SolarIcon icon={TrashBinMinimalisticIcon} weight="Bold" className="w-3.5 h-3.5 shrink-0" />
  <span>{t.deleteAccount}</span>
@@ -4733,16 +4735,14 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
                     totalArchivedEntries: records.length,
                     archivedTransactions: records
                   };
-                  const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement('a');
                   const safeName = selectedCustomer.name.replace(/[^a-zA-Z0-9_-]/g, '_') || 'client';
-                  a.href = url;
-                  a.download = `clyde-archive-${safeName}-${new Date().toISOString().split('T')[0]}.json`;
-                  document.body.appendChild(a);
-                  a.click();
-                  document.body.removeChild(a);
-                  URL.revokeObjectURL(url);
+                  const fileName = `clyde-archive-${safeName}-${new Date().toISOString().split('T')[0]}.json`;
+                  const ok = await saveNativeOrWebDownload(
+                    JSON.stringify(exportPayload, null, 2),
+                    fileName,
+                    'application/json'
+                  );
+                  if (!ok) throw new Error('Archive download failed');
                   toast.success(
                     lang === 'bn'
                       ? `${formatNumber(records.length, lang)}টি আর্কাইভ এন্ট্রি ডাউনলোড সম্পন্ন হয়েছে`
@@ -5927,16 +5927,14 @@ className="mt-2 text-xs sm:text-sm font-medium text-emerald-600 dark:text-emeral
                     activeStatements: selectedCustomerTransactions,
                     previousArchives: existingArchives
                   };
-                  const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement('a');
                   const safeName = selectedCustomer.name.replace(/[^a-zA-Z0-9_-]/g, '_') || 'client';
-                  a.href = url;
-                  a.download = `clyde-fresh-ledger-${safeName}-${new Date().toISOString().split('T')[0]}.json`;
-                  document.body.appendChild(a);
-                  a.click();
-                  document.body.removeChild(a);
-                  URL.revokeObjectURL(url);
+                  const fileName = `clyde-fresh-ledger-${safeName}-${new Date().toISOString().split('T')[0]}.json`;
+                  const ok = await saveNativeOrWebDownload(
+                    JSON.stringify(backupPayload, null, 2),
+                    fileName,
+                    'application/json'
+                  );
+                  if (!ok) throw new Error('Fresh ledger download failed');
 
                   // 2. Archive all active entries (keepCount = 0)
                   const count = await archiveCustomerExcessStatements(selectedCustomer.id, 0);

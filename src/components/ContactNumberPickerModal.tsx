@@ -259,13 +259,13 @@ export default function ContactNumberPickerModal({
                         key={num}
                         type="button"
                         onClick={() => handleSelectCard(num)}
-                        className={`w-full text-left pl-4 pr-0 py-0 min-h-[64px] rounded-2xl overflow-hidden transition-all cursor-pointer flex items-stretch justify-between gap-3 touch-manipulation touch-press border ${
+                        className={`w-full text-left px-4 py-3.5 min-h-[60px] rounded-2xl transition-all cursor-pointer flex items-center justify-between gap-3 touch-manipulation touch-press border ${
                           isSelected
                             ? 'sig-btn-surface sig-no-shadow border'
                             : 'surface-subcard hover:bg-white/75 dark:hover:bg-white/[0.08] text-slate-900 dark:text-white'
                         }`}
                       >
-                        <div className="flex items-center gap-3.5 min-w-0 py-3.5 flex-1">
+                        <div className="flex items-center gap-3.5 min-w-0">
                           <div
                             className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-colors ${
                               isSelected
@@ -289,18 +289,19 @@ export default function ContactNumberPickerModal({
                           </span>
                         </div>
 
-                        {/* Entire right-side area is pure white so all operator logos stand out uniformly */}
-                        <div className="w-[104px] self-stretch bg-white flex items-center justify-center px-3 py-2 shrink-0 border-l border-slate-900/[0.07]">
+                        <div className="flex items-center shrink-0">
                           {operator.logoLight && operator.logoDark && (
-                            <img
-                              src={operator.logoLight}
-                              alt={operator.name}
-                              loading="eager"
-                              decoding="sync"
-                              className={`max-h-[30px] max-w-[78px] min-h-[20px] w-auto object-contain block shrink-0 pointer-events-none select-none ${
-                                operator.logoLightClass || ''
-                              }`}
-                            />
+                            <div className="w-[78px] h-[34px] rounded-xl bg-white border border-slate-900/[0.08] shadow-xs flex items-center justify-center px-2.5 py-1.5 shrink-0">
+                              <img
+                                src={operator.logoLight}
+                                alt={operator.name}
+                                loading="eager"
+                                decoding="sync"
+                                className={`max-h-[22px] max-w-[58px] min-h-[16px] w-auto object-contain block shrink-0 pointer-events-none select-none ${
+                                  operator.logoLightClass || ''
+                                }`}
+                              />
+                            </div>
                           )}
                         </div>
                       </button>

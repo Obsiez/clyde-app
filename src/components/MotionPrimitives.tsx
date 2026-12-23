@@ -216,7 +216,9 @@ export function ScrollParallaxStage({
 
   useEffect(() => {
     const el = ref.current;
-    if (disabled || reducedMotion || typeof window === 'undefined') {
+    const isAndroidApp =
+      typeof document !== 'undefined' && document.documentElement.classList.contains('capacitor-android');
+    if (disabled || reducedMotion || isAndroidApp || typeof window === 'undefined') {
       if (el) {
         el.style.transform = '';
         el.style.opacity = '';

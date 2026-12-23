@@ -349,6 +349,52 @@ html.capacitor-android .app-ambient-backdrop {
   will-change: auto;
 }
 
+/* Android GPU Pipeline Architecture:
+   - Never run N scrolling backdrop-filter blur passes across stacked cards (major Android WebView Skia bottleneck).
+   - Cards use crisp high-craft translucent surfaces while fixed header/dock/modals retain real frosted glass.
+   - Top progressive blur uses lightweight gradient fade (no mask+blur composite stall). */
+html.capacitor-android .surface-hero-glass,
+html.capacitor-android .surface-glass,
+html.capacitor-android .surface-glass-interactive,
+html.capacitor-android .surface-card-glass {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background-color: rgba(var(--theme-light-surface-rgb, 255, 255, 255), 0.92);
+}
+
+html.capacitor-android.dark .surface-hero-glass,
+html.capacitor-android.dark .surface-glass,
+html.capacitor-android.dark .surface-glass-interactive,
+html.capacitor-android.dark .surface-card-glass {
+  background-color: rgba(var(--theme-bg-surface-rgb, 22, 21, 20), 0.88);
+}
+
+html.capacitor-android .top-navbar-progressive-blur {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-mask-image: none;
+  mask-image: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(var(--theme-light-surface-rgb, 244, 245, 246), 0.96) 0%,
+    rgba(var(--theme-light-surface-rgb, 244, 245, 246), 0.72) 55%,
+    transparent 100%
+  );
+}
+
+html.capacitor-android.dark .top-navbar-progressive-blur {
+  background: linear-gradient(
+    to bottom,
+    rgba(var(--theme-bg-canvas-rgb, 13, 13, 14), 0.94) 0%,
+    rgba(var(--theme-bg-canvas-rgb, 13, 13, 14), 0.68) 55%,
+    transparent 100%
+  );
+}
+
+html.capacitor-android .customer-card-cv {
+  contain: layout style;
+}
+
 @layer base {
   button, input, select, textarea, code, pre, kbd, samp {
     font-family: var(--font-sans);
@@ -1067,43 +1113,33 @@ html[data-bg-texture="none"] .app-ambient-grid::before {
     0 4px 12px -4px rgba(0, 0, 0, 0.36);
 }
 
-/* Liquid Glass Detached "+" Action Circle matching Bottom Dock */
+/* Liquid Glass Detached "+" Action Circle — restrained minimalist studio finish */
 .glass-fab-btn {
   color: #111214;
-  background:
-    radial-gradient(92% 92% at 32% 18%, rgba(var(--accent-rgb, 15, 23, 42), 0.16) 0%, transparent 60%),
-    radial-gradient(
-      88% 88% at 50% 22%,
-      rgba(255, 255, 255, 0.94) 0%,
-      rgba(248, 249, 251, 0.78) 62%,
-      rgba(232, 235, 241, 0.76) 100%
-    );
-  -webkit-backdrop-filter: blur(12px) saturate(138%);
-  backdrop-filter: blur(12px) saturate(138%);
-  border: 1px solid rgba(var(--accent-rgb, 15, 23, 42), 0.18);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(241, 243, 247, 0.84) 100%
+  );
+  -webkit-backdrop-filter: blur(12px) saturate(132%);
+  backdrop-filter: blur(12px) saturate(132%);
+  border: 1px solid rgba(15, 23, 42, 0.09);
   box-shadow:
-    0 12px 26px -10px rgba(var(--accent-rgb, 15, 23, 42), 0.22),
-    0 4px 12px -4px rgba(15, 14, 12, 0.08),
-    inset 0 1px 1.5px rgba(255, 255, 255, 0.98),
-    inset 0 -2px 5px rgba(15, 23, 42, 0.05);
+    0 12px 24px -10px rgba(15, 14, 12, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .dark .glass-fab-btn {
   color: #FFFFFF;
-  background:
-    radial-gradient(90% 90% at 30% 18%, rgba(var(--accent-rgb, 255, 255, 255), 0.24) 0%, transparent 62%),
-    radial-gradient(
-      88% 88% at 50% 20%,
-      rgba(255, 255, 255, 0.18) 0%,
-      rgba(44, 44, 50, 0.66) 56%,
-      rgba(18, 18, 21, 0.78) 100%
-    );
-  border: 1px solid rgba(255, 255, 255, 0.20);
+  background: linear-gradient(
+    180deg,
+    rgba(42, 42, 48, 0.78) 0%,
+    rgba(20, 20, 24, 0.84) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow:
-    0 14px 28px -10px rgba(0, 0, 0, 0.68),
-    0 0 0 1px rgba(var(--accent-rgb, 255, 255, 255), 0.14),
-    inset 0 1px 1.5px rgba(255, 255, 255, 0.28),
-    inset 0 -2px 6px rgba(0, 0, 0, 0.34);
+    0 12px 26px -10px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 /* Signature Hero Smoked Obsidian / Alabaster Glass (Soft Bottom-Cast Hovering Shadow) */

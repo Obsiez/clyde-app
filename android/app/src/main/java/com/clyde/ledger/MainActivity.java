@@ -1,8 +1,10 @@
 package com.clyde.ledger;
 
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import androidx.core.graphics.Insets;
@@ -16,6 +18,12 @@ public class MainActivity extends BridgeActivity {
     private int lastTopDp = 0;
     private int lastBottomDp = 0;
     private int lastImeDp = -1;
+    private int lastNavBottomPx = 0;
+    private int lastLeftBarPx = 0;
+    private int lastRightBarPx = 0;
+    private int lastInsetsImePx = 0;
+
+    private ViewTreeObserver.OnGlobalLayoutListener imeLayoutListener;
 
     private void pushSafeInsetsToWeb(int topDp, int bottomDp, int imeDp) {
         if (getBridge() == null || getBridge().getWebView() == null) return;
@@ -30,6 +38,25 @@ public class MainActivity extends BridgeActivity {
             "document.documentElement.style.setProperty('--clyde-ime-bottom','" + imeDp + "px');" +
             (imeChanged ? "window.dispatchEvent(new CustomEvent('clyde-ime-changed',{detail:{imeHeight:" + imeDp + "}}));" : "");
         wv.post(() -> wv.evaluateJavascript(js, null));
+    }
+
+    private void applyEffectiveBottomPadding(View contentView, int imePx) {
+        float density = getResources().getDisplayMetrics().density;
+        int bottomBarDp = Math.max(0, Math.round(lastNavBottomPx / density));
+        int imeDp = Math.max(0, Math.round(imePx / density));
+        int effectiveBottomPx = Math.max(lastNavBottomPx, imePx);
+        int effectiveBottomCss = imePx > lastNavBottomPx ? 0 : bottomBarDp;
+
+        if (contentView.getPaddingBottom() != effectiveBottomPx
+            || contentView.getPaddingLeft() != lastLeftBarPx
+            || contentView.getPaddingRight() != lastRightBarPx) {
+            contentView.setPadding(lastLeftBarPx, 0, lastRightBarPx, effectiveBottomPx);
+        }
+
+        if (imeDp != lastImeDp || effectiveBottomCss != lastBottomDp) {
+            lastBottomDp = effectiveBottomCss;
+            pushSafeInsetsToWeb(lastTopDp, effectiveBottomCss, imeDp);
+        }
     }
 
     @Override
@@ -61,10 +88,6 @@ public class MainActivity extends BridgeActivity {
             wv.setHorizontalScrollBarEnabled(false);
         }
 
-        // Seamless edge-to-edge background & texture under status bar + glitch-free IME inset handling:
-        // - Top inset is exposed to CSS as --clyde-safe-top so the background & grain pass right through
-        //   while sticky navbars & headers stay strictly below the clock and notification icons.
-        // - Bottom inset pads IME keyboard cleanly with windowSoftInputMode="adjustNothing".
         View contentView = findViewById(android.R.id.content);
         if (contentView != null) {
             contentView.setBackgroundColor(Color.parseColor("#0D0D0E"));
@@ -75,21 +98,41 @@ public class MainActivity extends BridgeActivity {
                 Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
 
                 float density = getResources().getDisplayMetrics().density;
-                int topDp = Math.max(0, Math.round(bars.top / density));
-                int bottomBarDp = Math.max(0, Math.round(bars.bottom / density));
-                int imeDp = Math.max(0, Math.round(ime.bottom / density));
-                int effectiveBottomCss = ime.bottom > 0 ? 0 : bottomBarDp;
+                lastTopDp = Math.max(0, Math.round(bars.top / density));
+                lastNavBottomPx = bars.bottom;
+                lastLeftBarPx = bars.left;
+                lastRightBarPx = bars.right;
+                lastInsetsImePx = ime.bottom;
 
-                view.setPadding(bars.left, 0, bars.right, ime.bottom > 0 ? ime.bottom : bars.bottom);
-
-                lastTopDp = topDp;
-                lastBottomDp = effectiveBottomCss;
-                pushSafeInsetsToWeb(topDp, effectiveBottomCss, imeDp);
-
+                applyEffectiveBottomPadding(view, ime.bottom);
                 return WindowInsetsCompat.CONSUMED;
             });
+
+            // Fallback IME observer for OEM Android devices where WindowInsetsCompat.Type.ime() lags or reports 0
+            imeLayoutListener = () -> {
+                Rect visibleFrame = new Rect();
+                contentView.getWindowVisibleDisplayFrame(visibleFrame);
+                int rootHeight = contentView.getRootView().getHeight();
+                if (rootHeight <= 0) return;
+                int keypadHeightPx = rootHeight - visibleFrame.bottom;
+                float density = getResources().getDisplayMetrics().density;
+                int thresholdPx = Math.round(110 * density);
+                int fallbackImePx = keypadHeightPx > thresholdPx ? keypadHeightPx : 0;
+                int resolvedImePx = Math.max(lastInsetsImePx, fallbackImePx);
+                applyEffectiveBottomPadding(contentView, resolvedImePx);
+            };
+            contentView.getViewTreeObserver().addOnGlobalLayoutListener(imeLayoutListener);
             ViewCompat.requestApplyInsets(contentView);
         }
+    }
+
+    @Override
+    public void onDestroy() {
+        View contentView = findViewById(android.R.id.content);
+        if (contentView != null && imeLayoutListener != null) {
+            contentView.getViewTreeObserver().removeOnGlobalLayoutListener(imeLayoutListener);
+        }
+        super.onDestroy();
     }
 
     @Override

@@ -77,6 +77,12 @@ interface ClydeSharePlugin {
     title: string;
     text?: string;
   }): Promise<{ shared: boolean }>;
+  saveToDownloads(options: {
+    base64?: string;
+    textContent?: string;
+    fileName: string;
+    mimeType: string;
+  }): Promise<{ saved: boolean; fileName?: string; path?: string }>;
 }
 
 export interface PendingBankSmsItem {
@@ -177,6 +183,81 @@ export function subscribeNativeBankSms(cb: (item: PendingBankSmsItem) => void): 
   return () => {
     if (removeFn) removeFn();
   };
+}
+
+export async function saveNativeOrWebDownload(
+  data: Blob | string,
+  fileName: string,
+  mimeType = 'application/octet-stream'
+): Promise<boolean> {
+  if (isNativeAndroid()) {
+    try {
+      if (typeof data === 'string') {
+        if (data.startsWith('data:')) {
+          const res = await ClydeShare.saveToDownloads({
+            base64: data,
+            fileName,
+            mimeType,
+          });
+          return Boolean(res?.saved);
+        }
+        const res = await ClydeShare.saveToDownloads({
+          textContent: data,
+          fileName,
+          mimeType,
+        });
+        return Boolean(res?.saved);
+      }
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(reader.error || new Error('Failed to read blob'));
+        reader.readAsDataURL(data);
+      });
+      const res = await ClydeShare.saveToDownloads({
+        base64,
+        fileName,
+        mimeType: data.type || mimeType,
+      });
+      return Boolean(res?.saved);
+    } catch (err) {
+      console.warn('[nativePlatform] Native saveToDownloads failed:', err);
+      return false;
+    }
+  }
+
+  try {
+    let href: string;
+    let revokeLater = false;
+    if (typeof data === 'string') {
+      if (data.startsWith('data:')) {
+        href = data;
+      } else {
+        href = URL.createObjectURL(new Blob([data], { type: mimeType }));
+        revokeLater = true;
+      }
+    } else {
+      href = URL.createObjectURL(data);
+      revokeLater = true;
+    }
+    const link = document.createElement('a');
+    link.download = fileName;
+    link.href = href;
+    document.body.appendChild(link);
+    link.click();
+    window.setTimeout(() => {
+      if (link.parentNode) link.parentNode.removeChild(link);
+      if (revokeLater) {
+        try {
+          URL.revokeObjectURL(href);
+        } catch {}
+      }
+    }, 350);
+    return true;
+  } catch (err) {
+    console.warn('[nativePlatform] Web download failed:', err);
+    return false;
+  }
 }
 
 export async function shareNativeFile(

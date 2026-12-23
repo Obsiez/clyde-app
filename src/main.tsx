@@ -66,15 +66,22 @@ if (typeof window !== 'undefined') {
         curr = curr.parentElement;
       }
 
-      const viewH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+      const rawWinH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+      const reportedIme = typeof (window as any).__clydeImeHeight === 'number' ? (window as any).__clydeImeHeight : 0;
+      const screenH = window.screen?.height || rawWinH;
+      // Failsafe: if WebView height hasn't shrunk yet while keyboard is reported open, subtract imeHeight
+      const viewH =
+        reportedIme > 60 && rawWinH > screenH - reportedIme + 40
+          ? Math.max(220, rawWinH - reportedIme)
+          : rawWinH;
       const rect = target.getBoundingClientRect();
-      const safeTop = (typeof (window as any).__clydeSafeTop === 'number' ? (window as any).__clydeSafeTop : 28) + 20;
-      const safeBottom = viewH - 24;
+      const safeTop = (typeof (window as any).__clydeSafeTop === 'number' ? (window as any).__clydeSafeTop : 28) + 18;
+      const safeBottom = Math.max(safeTop + 72, viewH - 22);
 
       if (scrollContainer) {
         const cRect = scrollContainer.getBoundingClientRect();
         if (rect.bottom > safeBottom) {
-          const overflow = Math.ceil(rect.bottom - safeBottom + 48);
+          const overflow = Math.ceil(rect.bottom - safeBottom + 72);
           if (!imePaddingEl || imePaddingEl.el !== scrollContainer) {
             if (imePaddingEl && document.body.contains(imePaddingEl.el)) {
               imePaddingEl.el.style.paddingBottom = imePaddingEl.origPadBottom;
@@ -88,10 +95,10 @@ if (typeof window !== 'undefined') {
         }
         const visTop = Math.max(safeTop, cRect.top);
         const visBot = Math.min(safeBottom, cRect.bottom);
-        const visMid = (visTop + visBot) / 2;
-        const inpMid = rect.top + rect.height / 2;
-        const delta = inpMid - visMid;
-        if (rect.bottom > visBot || rect.top < visTop || Math.abs(delta) > 28) {
+        // Place focused field comfortably in upper/middle visible zone above the keyboard
+        const desiredTop = visTop + Math.min(68, Math.max(16, (visBot - visTop) * 0.24));
+        const delta = rect.top - desiredTop;
+        if (rect.bottom > visBot || rect.top < visTop || delta > 18) {
           scrollContainer.scrollBy({ top: delta, behavior: 'smooth' });
         }
         return;
@@ -101,7 +108,7 @@ if (typeof window !== 'undefined') {
       const modalCard = target.closest('.glass-modal, [data-bottom-sheet="true"]') as HTMLElement | null;
       if (modalCard) {
         if (rect.bottom > safeBottom) {
-          const shift = Math.min(Math.max(0, rect.top - safeTop), Math.ceil(rect.bottom - safeBottom + 24));
+          const shift = Math.min(Math.max(0, rect.top - safeTop), Math.ceil(rect.bottom - safeBottom + 28));
           if (shift > 4) {
             if (!imeShiftedModal || imeShiftedModal.el !== modalCard) {
               imeShiftedModal = {
@@ -110,7 +117,7 @@ if (typeof window !== 'undefined') {
                 origTransition: modalCard.style.transition || '',
               };
             }
-            modalCard.style.transition = 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)';
+            modalCard.style.transition = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)';
             modalCard.style.setProperty('transform', `translate3d(0, -${shift}px, 0)`, 'important');
           }
         }
@@ -118,9 +125,8 @@ if (typeof window !== 'undefined') {
       }
 
       if (rect.bottom > safeBottom || rect.top < safeTop) {
-        const targetMid = rect.top + rect.height / 2;
-        const desiredMid = Math.max(safeTop + 30, (safeTop + safeBottom) / 2);
-        window.scrollBy({ top: targetMid - desiredMid, behavior: 'smooth' });
+        const desiredTop = safeTop + Math.min(64, Math.max(16, (safeBottom - safeTop) * 0.22));
+        window.scrollBy({ top: rect.top - desiredTop, behavior: 'smooth' });
       }
     };
 

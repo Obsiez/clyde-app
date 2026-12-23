@@ -1159,6 +1159,7 @@ function QuickEntryModalInner({
                         <div className="flex gap-2">
                           <input
                             type="tel"
+                            inputMode={numpadNumericMode}
                             placeholder="e.g. 01712345678"
                             value={customerPhoneInput}
                             onChange={(e) => setCustomerPhoneInput(cleanBangladeshiPhone(e.target.value))}

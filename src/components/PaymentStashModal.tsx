@@ -30,6 +30,7 @@ import {
   PaymentStashProfile,
 } from '../types';
 import { triggerHaptic  } from '../lib/haptics';
+import { saveNativeOrWebDownload } from '../lib/nativePlatform';
 import {
   buildPaymentStashUrl,
   cleanMfsNumberInput,
@@ -953,10 +954,12 @@ export default function PaymentStashModal({
       ctx.font = '400 16px "Outfit", "Inter", system-ui, sans-serif';
       ctx.fillText('CLYDE PAYMENT STASH', cardW / 2, 800);
 
-      const link = document.createElement('a');
-      link.download = `Payment_QR_${(profile.ownerName || 'Owner').replace(/\s+/g, '_')}.png`;
-      link.href = canvas.toDataURL('image/png');
-      link.click();
+      const fileName = `Payment_QR_${(profile.ownerName || 'Owner').replace(/\s+/g, '_')}.png`;
+      const ok = await saveNativeOrWebDownload(canvas.toDataURL('image/png'), fileName, 'image/png');
+      if (!ok) {
+        toast.error(lang === 'bn' ? 'QR সেভ করা যায়নি' : 'Could not save QR');
+        return;
+      }
       toast.success(lang === 'bn' ? 'QR সেভ করা হয়েছে' : 'QR saved');
     } catch {
       toast.error(lang === 'bn' ? 'QR সেভ করা যায়নি' : 'Could not save QR');
@@ -1163,8 +1166,9 @@ export default function PaymentStashModal({
         </div>
         <div className="flex gap-2">
           <input
-            type="tel"
+            type="text"
             inputMode="numeric"
+            pattern="[0-9]*"
             data-numpad="false"
             value={mfsNumber}
             onChange={(e) => setMfsNumber(cleanMfsNumberInput(e.target.value, mfsProvider))}
@@ -1387,6 +1391,7 @@ export default function PaymentStashModal({
         <input
           type="text"
           inputMode="numeric"
+          pattern="[0-9]*"
           data-numpad="false"
           value={accountNumber}
           onChange={(e) => setAccountNumber(e.target.value)}
@@ -1425,6 +1430,7 @@ export default function PaymentStashModal({
           <input
             type="text"
             inputMode="numeric"
+            pattern="[0-9]*"
             data-numpad="false"
             value={routingNumber}
             onChange={(e) => setRoutingNumber(e.target.value)}

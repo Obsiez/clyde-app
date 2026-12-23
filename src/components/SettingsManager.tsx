@@ -4,6 +4,7 @@ import {
   MoonIcon,
   Sun2Icon,
   CloudIcon,
+  CloudSyncIcon,
   DownloadMinimalisticIcon,
   UploadMinimalisticIcon,
   Logout2Icon,
@@ -103,7 +104,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { translations, formatNumber, Language  } from '../lib/translations';
 import { triggerHaptic, isIOSDevice, isHapticsEnabled  } from '../lib/haptics';
 import { showNotification  } from '../lib/notifications';
-import { isNativePlatform } from '../lib/nativePlatform';
+import { isNativePlatform, saveNativeOrWebDownload } from '../lib/nativePlatform';
 import { isCustomKeypadEnabled, setCustomKeypadEnabledState  } from './CalculatorKeypad';
 import ScrollSafeSlider from './ScrollSafeSlider';
 import NeumorphicToggle from './NeumorphicToggle';
@@ -944,15 +945,12 @@ const SettingsManager = React.memo(function SettingsManager({
           totalArchivedRecords: records.length,
           records
         };
-        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `CLYDE_Archived_Statements_${dateStamp}.json`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        const ok = await saveNativeOrWebDownload(
+          JSON.stringify(payload, null, 2),
+          `CLYDE_Archived_Statements_${dateStamp}.json`,
+          'application/json'
+        );
+        if (!ok) throw new Error('Archive download failed');
       } else {
         const headers = ['Date', 'Customer Name', 'Type', 'Amount (BDT)', 'Description'];
         const rows = records.map((r: any) => [
@@ -963,15 +961,12 @@ const SettingsManager = React.memo(function SettingsManager({
           `"${String(r.description || '').replace(/"/g, '""')}"`
         ]);
         const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `CLYDE_Archived_Statements_${dateStamp}.csv`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        const ok = await saveNativeOrWebDownload(
+          csvContent,
+          `CLYDE_Archived_Statements_${dateStamp}.csv`,
+          'text/csv;charset=utf-8;'
+        );
+        if (!ok) throw new Error('Archive CSV download failed');
       }
 
       triggerHaptic('double');
@@ -1072,16 +1067,15 @@ const SettingsManager = React.memo(function SettingsManager({
     setExporting(true);
     try {
       const backupData = await exportBackup();
-      const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
       const fileName = `CLYDE_Backup_${new Date().toISOString().slice(0, 10)}.json`;
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      const ok = await saveNativeOrWebDownload(
+        JSON.stringify(backupData, null, 2),
+        fileName,
+        'application/json'
+      );
+      if (!ok) {
+        throw new Error('Download failed');
+      }
       triggerHaptic('double');
       showNotification(lang === 'bn' ? 'ডাউনলোড সম্পন্ন হয়েছে' : 'Download Complete', {
         body: lang === 'bn' ? `${fileName} ব্যাকআপ ফাইল সফলভাবে ডাউনলোড হয়েছে` : `${fileName} backup downloaded successfully.`,
@@ -2247,13 +2241,30 @@ const SettingsManager = React.memo(function SettingsManager({
               </div>
             </div>
 
-            {/* Cloud Sync & JSON Backup */}
+            {/* Cloud Sync & JSON Backup (tapping status header opens Wipe User Data and Reset) */}
             <div className="p-5 space-y-4">
-              <div className="flex items-start gap-3">
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  triggerHaptic('single');
+                  setFactoryResetText('');
+                  setShowFactoryResetModal(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    triggerHaptic('single');
+                    setFactoryResetText('');
+                    setShowFactoryResetModal(true);
+                  }
+                }}
+                className="flex items-start gap-3 rounded-2xl p-2 -m-2 cursor-pointer transition-colors hover:bg-slate-900/[0.03] dark:hover:bg-white/[0.04] touch-press"
+              >
                 <div className="w-9 h-9 rounded-full bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
-                  <SolarIcon icon={CloudIcon} className="w-4 h-4" />
+                  <SolarIcon icon={CloudSyncIcon} className="w-4 h-4" />
                 </div>
-                <div>
+                <div className="min-w-0 flex-1">
                   <div className="font-display text-sm font-medium text-slate-950 dark:text-white flex items-center gap-2">
                     <span>{t.databaseSafety}</span>
                     <SolarIcon icon={CheckCircleIcon} className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -2476,58 +2487,13 @@ const SettingsManager = React.memo(function SettingsManager({
           </div>
         </div>
 
-        {/* Factory Reset Card */}
-        <div>
-          <div className="surface-settings-card border border-rose-500/20 dark:border-rose-400/20 p-5 rounded-[28px] space-y-4 overflow-hidden relative">
-            <div className="flex items-start justify-between gap-3.5">
-              <div className="flex items-start gap-3.5 min-w-0">
-                <div className="w-11 h-11 rounded-2xl bg-rose-500/12 dark:bg-rose-500/15 border border-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-                  <SolarIcon icon={RestartIcon} weight="Bold" className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <h2 className="font-display text-sm font-medium text-slate-950 dark:text-white">
-                    {lang === 'bn' ? 'ফ্যাক্টরি রিসেট' : 'Factory Reset'}
-                  </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                    {lang === 'bn'
-                      ? 'এই ডিভাইস থেকে সমস্ত সংরক্ষিত ডেটা, লগইন সেশন ও পছন্দসমূহ মুছে নতুন অবস্থায় ফিরিয়ে নিন।'
-                      : 'Erase all local preferences, cached data, and active session on this device.'}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-slate-900/[0.06] dark:border-white/[0.06]">
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                <span className="px-2.5 py-1 rounded-full bg-slate-900/[0.04] dark:bg-white/[0.05]">
-                  {lang === 'bn' ? 'সেটিংস রিসেট' : 'Reset Settings'}
-                </span>
-                <span className="px-2.5 py-1 rounded-full bg-slate-900/[0.04] dark:bg-white/[0.05]">
-                  {lang === 'bn' ? 'স্থানীয় ক্যাশ পরিষ্কার' : 'Clear Local Cache'}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  triggerHaptic('double');
-                  setFactoryResetText('');
-                  setShowFactoryResetModal(true);
-                }}
-                className="px-4 py-2 bg-rose-600/10 hover:bg-rose-600/18 border border-rose-500/35 text-rose-600 dark:text-rose-400 font-medium rounded-full text-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5 shrink-0 touch-press"
-              >
-                <SolarIcon icon={RestartIcon} weight="Bold" className="w-3.5 h-3.5" />
-                <span>{lang === 'bn' ? 'ফ্যাক্টরি রিসেট' : 'Reset App'}</span>
-              </button>
-            </div>
-          </div>
-        </div>
       </div>
         </div>
       ) : (
         <div aria-hidden="true" className="min-h-[100dvh]" />
       )}
 
-      {/* Factory Reset Confirmation Modal (requires typed RESET confirmation) */}
+      {/* Wipe User Data and Reset Confirmation Modal (inspired by Move Customer to Trash) */}
       {showFactoryResetModal && (
         <ModalPortal lockScroll={true}>
           <div className="fixed inset-0 z-[130] flex items-end sm:items-center justify-center p-0 sm:p-4 no-select overflow-hidden">
@@ -2539,40 +2505,51 @@ const SettingsManager = React.memo(function SettingsManager({
               onClick={(e) => e.stopPropagation()}
               role="dialog"
               aria-modal="true"
-              className="animate-slide-up relative z-10 glass-modal w-full sm:max-w-sm rounded-t-[2rem] sm:rounded-3xl border shadow-2xl p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-6 space-y-4"
+              className="animate-slide-up relative z-10 glass-modal w-full sm:max-w-sm rounded-t-[2rem] sm:rounded-3xl border shadow-2xl p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-6 max-h-[90dvh] overflow-y-auto hide-scrollbar"
             >
-              <div className="flex justify-center -mt-2 pb-1 sm:hidden">
-                <div className="w-10 h-1 bg-slate-400/40 dark:bg-white/20 rounded-full" />
-              </div>
-              <div className="space-y-1.5 text-center">
-                <div className="w-12 h-12 rounded-2xl bg-rose-500/12 border border-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
-                  <SolarIcon icon={RestartIcon} weight="Bold" className="w-5 h-5" />
+              <div className="sm:hidden w-10 h-1 bg-slate-400/40 dark:bg-white/20 rounded-full mx-auto -mt-2 mb-4" />
+              <div className="text-center mb-5">
+                <div className="w-14 h-14 bg-rose-500/10 border border-rose-500/20 rounded-full flex items-center justify-center mx-auto mb-3.5">
+                  <SolarIcon icon={CloudSyncIcon} className="w-6 h-6 text-rose-600 dark:text-rose-400" />
                 </div>
-                <h3 className="font-display text-lg font-medium text-slate-950 dark:text-white">
-                  {lang === 'bn' ? 'ফ্যাক্টরি রিসেট নিশ্চিত করুন' : 'Confirm Factory Reset'}
+                <h3 className="font-display text-lg font-medium text-rose-600 dark:text-rose-400 mb-1.5">
+                  {lang === 'bn' ? 'ব্যবহারকারীর ডেটা মুছে রিসেট করুন' : 'Wipe User Data and Reset'}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                   {lang === 'bn'
-                    ? 'এই ডিভাইসের সমস্ত সেটিংস ও স্থানীয় ডেটা স্থায়ীভাবে মুছে যাবে। নিশ্চিত করতে নিচে RESET লিখুন।'
-                    : 'This will permanently erase all saved preferences and local data on this device. Type RESET below to continue.'}
+                    ? 'আপনি কি নিশ্চিত এই ডিভাইস থেকে আপনার সব স্থানীয় ডেটা, পছন্দসমূহ এবং ক্যাশ স্থায়ীভাবে মুছে ফেলতে চান?'
+                    : 'Are you sure you want to permanently wipe all saved local data, preferences, and cached records from this device?'}
                 </p>
+
+                <div className="surface-subcard border border-slate-200/70 dark:border-white/[0.08] rounded-2xl p-4 text-left space-y-2.5 mt-4">
+                  <div className="flex justify-between items-baseline">
+                    <span className={`text-xs font-medium text-slate-500 dark:text-slate-400 ${lang === 'bn' ? 'tracking-normal' : 'micro-mono-label'}`}>
+                      {lang === 'bn' ? 'অ্যাকাউন্ট প্রোফাইল' : 'Client Accounts'}
+                    </span>
+                    <span className="text-xs font-mono font-medium text-slate-900 dark:text-white">
+                      {formatNumber(customers.length, lang)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-baseline">
+                    <span className={`text-xs font-medium text-slate-500 dark:text-slate-400 ${lang === 'bn' ? 'tracking-normal' : 'micro-mono-label'}`}>
+                      {lang === 'bn' ? 'ডেটাবেস অবস্থা' : 'Storage Action'}
+                    </span>
+                    <span className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {lang === 'bn' ? 'সম্পূর্ণ মুছে ফেলা হবে' : 'Full Wipe & Reset'}
+                    </span>
+                  </div>
+                </div>
               </div>
-              <input
-                type="text"
-                autoComplete="off"
-                placeholder="RESET"
-                value={factoryResetText}
-                onChange={(e) => setFactoryResetText(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-2xl border border-slate-900/12 dark:border-white/15 bg-white/60 dark:bg-white/[0.05] text-slate-950 dark:text-white text-center font-mono text-sm tracking-widest focus:outline-none focus:border-rose-500"
-              />
-              <div className="flex gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setShowFactoryResetModal(false)}
-                  className="flex-1 py-2.5 rounded-full surface-subcard border text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer touch-press"
-                >
-                  {lang === 'bn' ? 'বাতিল' : 'Cancel'}
-                </button>
+
+              <div className="space-y-2.5">
+                <input
+                  type="text"
+                  autoComplete="off"
+                  placeholder={lang === 'bn' ? 'নিশ্চিত করতে RESET লিখুন' : 'Type RESET to confirm'}
+                  value={factoryResetText}
+                  onChange={(e) => setFactoryResetText(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-2xl border border-slate-900/12 dark:border-white/15 bg-white/60 dark:bg-white/[0.05] text-slate-950 dark:text-white text-center font-mono text-xs tracking-widest focus:outline-none focus:border-rose-500"
+                />
                 <button
                   type="button"
                   disabled={factoryResetText.trim().toUpperCase() !== 'RESET'}
@@ -2585,9 +2562,16 @@ const SettingsManager = React.memo(function SettingsManager({
                     setShowFactoryResetModal(false);
                     window.location.reload();
                   }}
-                  className="flex-1 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs font-medium cursor-pointer touch-press"
+                  className="w-full py-3 bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white font-medium rounded-full cursor-pointer text-xs transition-colors touch-press"
                 >
-                  {lang === 'bn' ? 'রিসেট করুন' : 'Reset Everything'}
+                  {lang === 'bn' ? 'সব ডেটা মুছে রিসেট করুন' : 'Wipe User Data and Reset'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowFactoryResetModal(false)}
+                  className="w-full py-2.5 rounded-full surface-subcard border text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer touch-press"
+                >
+                  {lang === 'bn' ? 'বাতিল করুন' : 'Cancel'}
                 </button>
               </div>
             </div>
